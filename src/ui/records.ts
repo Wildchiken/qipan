@@ -1,0 +1,111 @@
+// 棋谱页：本机保存的所有对局，点开逐手回放。
+
+import { h } from './dom.ts';
+import { miniBoard } from './board.ts';
+import { tabBar } from './tabbar.ts';
+import { levelName, t } from '../i18n.ts';
+import { BLACK } from '../game/rules.ts';
+import { listRecords, outcome, type GameRecord, type RecordMode } from '../store/records.ts';
+import { whenText } from '../modes/format.ts';
+import type { Navigate, Screen } from '../modes/types.ts';
+
+type Filter = 'all' | RecordMode;
+
+export function recordTitle(r: GameRecord): string {
+  if (r.mode === 'ai') return `${t('computerShort')} · ${levelName(r.level ?? 2)}`;
+  if (r.mode === 'online') return r.opponent ?? t('friend');
+  return t('localTitle');
+}
+
+export function recordSeal(r: GameRecord): { text: string; cls: string } {
+  const o = outcome(r);
+  if (o === 'win') return { text: '胜', cls: 'stamp sm' };
+  if (o === 'loss') return { text: '负', cls: 'stamp sm hollow' };
+  if (o === 'draw') return { text: '和', cls: 'stamp sm grey' };
+  return { text: o === 'black' ? '黑胜' : '白胜', cls: 'stamp sm two' };
+}
+
+export class RecordsScreen implements Screen {
+  readonly el = h('main', { class: 'page records' });
+  private filter: Filter = 'all';
+
+  constructor(private readonly nav: Navigate) {
+    this.render();
+  }
+
+  rerender(): void {
+    this.render();
+  }
+
+  dispose(): void {
+    // 无
+  }
+
+  private render(): void {
+    const all = listRecords();
+    const list = this.filter === 'all' ? all : all.filter((r) => r.mode === this.filter);
+    const mine = all.filter((r) => r.me !== undefined);
+    const win = mine.filter((r) => outcome(r) === 'win').length;
+    const loss = mine.filter((r) => outcome(r) === 'loss').length;
+    const draw = all.filter((r) => outcome(r) === 'draw').length;
+
+    const chip = (f: Filter, label: string) =>
+      h('button', {
+        type: 'button',
+        class: f === this.filter ? 'chip on' : 'chip',
+        'aria-pressed': f === this.filter ? 'true' : 'false',
+        text: label,
+        on: {
+          click: () => {
+            this.filter = f;
+            this.render();
+          },
+        },
+      });
+
+    const rows = list.map((r) => {
+      const seal = recordSeal(r);
+      const side = r.me === undefined ? '' : r.me === BLACK ? t('playsBlack') : t('playsWhite');
+      const kind = r.mode === 'online' ? t('onlineShort') : '';
+      const meta = [kind, side, t('movesCount', { n: r.moves.length }), whenText(r.endedAt)].filter(Boolean).join(' · ');
+      return h(
+        'a',
+        {
+          href: `/records/${r.id}`,
+          class: 'rec',
+          on: {
+            click: (e: MouseEvent) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+              e.preventDefault();
+              this.nav(`/records/${r.id}`);
+            },
+          },
+        },
+        h('span', { class: 'rec-art' }, miniBoard(r.moves)),
+        h('span', { class: 'rec-text' }, h('span', { class: 'rec-title', text: recordTitle(r) }), h('span', { class: 'rec-meta', text: meta })),
+        h('span', { class: seal.cls, 'aria-label': seal.text, text: seal.text }),
+      );
+    });
+
+    this.el.replaceChildren(
+      h(
+        'header',
+        { class: 'page-head' },
+        h('h1', { text: t('tabRecords') }),
+        h('p', { class: 'muted', text: t('recordsSummary', { n: all.length, w: win, l: loss, d: draw }) }),
+      ),
+      h('div', { class: 'chips' }, chip('all', t('filterAll')), chip('ai', t('computerShort')), chip('online', t('onlineShort')), chip('local', t('localShort'))),
+      rows.length
+        ? h('div', { class: 'rec-list' }, ...rows)
+        : h(
+            'div',
+            { class: 'empty' },
+            h('p', { class: 'empty-brush', text: t('emptyBrush') }),
+            h('p', { class: 'muted', text: t('recordsEmpty') }),
+            h('button', { type: 'button', class: 'btn line-btn', text: t('goPlay'), on: { click: () => this.nav('/') } }),
+          ),
+      tabBar('records', this.nav),
+    );
+    document.title = `${t('tabRecords')} · ${t('appName')}`;
+  }
+}

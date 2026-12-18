@@ -1,0 +1,324 @@
+// 人机对局。对局存在本机，刷新或关掉再打开都能接着下。
+
+import { AIClient } from '../ai/client.ts';
+import { levelConfig } from '../ai/levels.ts';
+import { levelName, t } from '../i18n.ts';
+import { BLACK, WHITE, canPlay, coordName, colorOfMove, other, replay, type Color, type GameResult } from '../game/rules.ts';
+import { newRecordId, saveRecord } from '../store/records.ts';
+import { settings } from '../store/settings.ts';
+import { durationText } from './format.ts';
+import { GameScreen, type ActionDef, type GameViewModel } from '../ui/game-screen.ts';
+import { delay, readJSON, removeKey, writeJSON, type Navigate, type Screen } from './types.ts';
+
+export type ColorChoice = 'black' | 'white' | 'random';
+
+export interface AISettings {
+  level: number;
+  color: ColorChoice;
+}
+
+const SETTINGS_KEY = 'qipan.ai.settings';
+const GAME_KEY = 'qipan.ai.game';
+
+interface SavedGame {
+  v: 1;
+  level: number;
+  human: Color;
+  choice: ColorChoice;
+  moves: number[];
+  resigned: boolean;
+  id?: string;
+  startedAt?: number;
+  endedAt?: number;
+}
+
+export function loadAISettings(): AISettings {
+  const s = readJSON<AISettings>(SETTINGS_KEY);
+  return {
+    level: s && s.level >= 1 && s.level <= 5 ? s.level : 2,
+    color: s && ['black', 'white', 'random'].includes(s.color) ? s.color : 'black',
+  };
+}
+
+/** 从首页开始新的一盘：记住选项，丢掉旧对局 */
+export function startNewAIGame(settings: AISettings): void {
+  writeJSON(SETTINGS_KEY, settings);
+  removeKey(GAME_KEY);
+}
+
+const pickColor = (choice: ColorChoice): Color =>
+  choice === 'black' ? BLACK : choice === 'white' ? WHITE : Math.random() < 0.5 ? BLACK : WHITE;
+
+export class AIMode implements Screen {
+  readonly el: HTMLElement;
+  private readonly screen: GameScreen;
+  private readonly ai = new AIClient();
+  private moves: number[] = [];
+  private result: GameResult | null = null;
+  private human: Color = BLACK;
+  private level = 2;
+  private choice: ColorChoice = 'black';
+  private thinking = false;
+  private hinting = false;
+  private hintMove = -1;
+  private token = 0;
+  private disposed = false;
+  private gameId = newRecordId();
+  private startedAt = Date.now();
+  private endedAt = 0;
+
+  constructor(nav: Navigate) {
+    this.screen = new GameScreen({ onPlay: (i) => this.play(i), onBack: () => nav('/'), nav });
+    this.el = this.screen.el;
+    const saved = readJSON<SavedGame>(GAME_KEY);
+    if (saved?.v === 1 && this.restore(saved)) {
+      // 接着上次的对局
+    } else {
+      const s = loadAISettings();
+      this.level = s.level;
+      this.choice = s.color;
+      this.human = pickColor(s.color);
+      this.save();
+    }
+    this.render();
+    this.maybeThink();
+  }
+
+  private restore(saved: SavedGame): boolean {
+    try {
+      const r = replay(saved.moves);
+      this.moves = [...saved.moves];
+      this.level = Math.min(5, Math.max(1, saved.level));
+      this.human = saved.human === WHITE ? WHITE : BLACK;
+      this.choice = saved.choice ?? 'black';
+      this.result = r.result ?? (saved.resigned ? { winner: other(this.human), reason: 'resign' } : null);
+      if (saved.id) this.gameId = saved.id;
+      if (saved.startedAt) this.startedAt = saved.startedAt;
+      this.endedAt = saved.endedAt ?? 0;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private save(): void {
+    const data: SavedGame = {
+      v: 1,
+      level: this.level,
+      human: this.human,
+      choice: this.choice,
+      moves: this.moves,
+      resigned: this.result?.reason === 'resign',
+      id: this.gameId,
+      startedAt: this.startedAt,
+      endedAt: this.endedAt || undefined,
+    };
+    writeJSON(GAME_KEY, data);
+  }
+
+  private hasHumanMove(): boolean {
+    return this.moves.some((_, i) => colorOfMove(i) === this.human);
+  }
+
+  private get aiColor(): Color {
+    return other(this.human);
+  }
+
+  private humanToMove(): boolean {
+    return !this.result && !this.thinking && colorOfMove(this.moves.length) === this.human;
+  }
+
+  private play(idx: number): void {
+    if (!this.humanToMove() || !canPlay(stonesOf(this.moves), idx)) return;
+    this.hintMove = -1;
+    this.push(idx);
+    this.maybeThink();
+  }
+
+  private push(idx: number): void {
+    this.moves.push(idx);
+    this.result = replay(this.moves).result;
+    if (this.result) this.finish();
+    this.save();
+    this.render();
+  }
+
+  /** 一盘结束：记下结束时间，存进对局记录 */
+  private finish(): void {
+    if (!this.result) return;
+    this.endedAt = Date.now();
+    saveRecord({
+      id: this.gameId,
+      mode: 'ai',
+      moves: [...this.moves],
+      result: this.result,
+      me: this.human,
+      level: this.level,
+      startedAt: this.startedAt,
+      endedAt: this.endedAt,
+    });
+  }
+
+  private async maybeThink(): Promise<void> {
+    if (this.result || this.disposed || colorOfMove(this.moves.length) !== this.aiColor) return;
+    const my = ++this.token;
+    this.thinking = true;
+    this.render();
+    const t0 = performance.now();
+    const res = await this.ai.ask(this.moves, this.level);
+    if (my !== this.token || this.disposed || res.cancelled) return;
+    const wait = levelConfig(this.level).minDelayMs - (performance.now() - t0);
+    if (wait > 0) await delay(wait);
+    if (my !== this.token || this.disposed) return;
+    this.thinking = false;
+    if (res.move >= 0) this.push(res.move);
+    else this.render();
+  }
+
+  private stopThinking(): void {
+    this.token++;
+    this.ai.cancel();
+    this.thinking = false;
+    this.hinting = false;
+  }
+
+  private undo(): void {
+    if (!this.hasHumanMove()) return;
+    this.stopThinking();
+    // 退回到自己上一手之前（连同电脑的应手一起退）
+    let removedHuman = false;
+    while (this.moves.length) {
+      const c = colorOfMove(this.moves.length - 1);
+      this.moves.pop();
+      if (c === this.human) removedHuman = true;
+      if (removedHuman && colorOfMove(this.moves.length) === this.human) break;
+    }
+    this.hintMove = -1;
+    this.result = replay(this.moves).result;
+    this.save();
+    this.render();
+    this.maybeThink();
+  }
+
+  private async hint(): Promise<void> {
+    if (!this.humanToMove() || this.hinting) return;
+    this.hinting = true;
+    this.render();
+    const my = this.token;
+    const res = await this.ai.ask(this.moves, 4, true);
+    this.hinting = false;
+    if (my !== this.token || this.disposed || res.cancelled || !this.humanToMove()) return;
+    this.hintMove = res.move;
+    this.render();
+  }
+
+  private resign(): void {
+    if (this.result) return;
+    this.screen.ask(t('confirmResign'), t('resign'), () => {
+      if (this.result) return;
+      this.stopThinking();
+      this.result = { winner: this.aiColor, reason: 'resign' };
+      this.finish();
+      this.save();
+      this.render();
+    });
+  }
+
+  private askNewGame(): void {
+    if (this.result || !this.moves.length) this.newGame();
+    else this.screen.ask(t('confirmNewGame'), t('newGame'), () => this.newGame());
+  }
+
+  private newGame(): void {
+    this.stopThinking();
+    this.moves = [];
+    this.result = null;
+    this.hintMove = -1;
+    this.human = pickColor(this.choice);
+    this.gameId = newRecordId();
+    this.startedAt = Date.now();
+    this.endedAt = 0;
+    this.save();
+    this.render();
+    this.maybeThink();
+  }
+
+  rerender(): void {
+    this.render();
+  }
+
+  private render(): void {
+    const r = this.result;
+    const turn = colorOfMove(this.moves.length);
+    const actions: ActionDef[] = [
+      { id: 'undo', label: t('undo'), icon: 'undo', onClick: () => this.undo(), disabled: !this.hasHumanMove() },
+      {
+        id: 'hint',
+        label: this.hinting ? t('thinking') : t('hint'),
+        icon: 'hint',
+        onClick: () => void this.hint(),
+        disabled: this.hinting || !this.humanToMove(),
+      },
+      { id: 'resign', label: t('resign'), icon: 'resign', onClick: () => this.resign() },
+      { id: 'new', label: t('newGame'), icon: 'newGame', onClick: () => this.askNewGame() },
+    ];
+    let resultText: string | undefined;
+    let resultSub: string | undefined;
+    if (r) {
+      resultText = r.winner === 0 ? t('draw') : r.winner === this.human ? t('youWin') : t('youLose');
+      const how = r.reason === 'five' ? t('byFive') : r.reason === 'resign' ? t('youResigned') : t('boardFull');
+      resultSub = [how, t('movesCount', { n: this.moves.length }), this.endedAt ? t('timeUsed', { t: durationText(this.endedAt - this.startedAt) }) : '']
+        .filter(Boolean)
+        .join(' · ');
+    }
+    const lastAI = [...this.moves].reverse().find((_, k) => colorOfMove(this.moves.length - 1 - k) === this.aiColor);
+    const me = settings().nickname;
+    const vm: GameViewModel = {
+      title: `${t('playAI')} · ${levelName(this.level)}`,
+      moves: this.moves,
+      result: r,
+      resultText,
+      resultSub,
+      perspective: this.human,
+      canPlay: this.humanToMove(),
+      turnColor: turn,
+      top: {
+        label: `${t('computer')} · ${levelName(this.level)}`,
+        avatar: t('computerAvatar'),
+        color: this.aiColor,
+        sub: this.aiColor === BLACK ? t('playsBlack') : t('playsWhite'),
+        status: this.thinking ? t('thinking') : lastAI !== undefined && !r ? t('lastPlayed', { c: coordName(lastAI) }) : '',
+        active: !r && turn === this.aiColor,
+      },
+      bottom: {
+        label: me ?? t('you'),
+        avatar: (me ?? t('you'))[0],
+        color: this.human,
+        sub: `${this.human === BLACK ? t('playsBlack') : t('playsWhite')} · ${t('moveNo', { n: this.moves.length + (r ? 0 : 1) })}`,
+        status: !r && turn === this.human && !this.thinking ? t('yourTurn') : '',
+        active: !r && turn === this.human,
+        mine: true,
+      },
+      actions: r ? [] : actions,
+      endActions: [
+        { id: 'review', label: t('review'), onClick: () => this.screen.showMove(0), primary: true },
+        { id: 'again', label: t('rematch'), onClick: () => this.newGame() },
+        ...(r?.reason === 'resign' ? [] : [{ id: 'undo', label: t('undo'), onClick: () => this.undo() }]),
+      ],
+      notice: this.hintMove >= 0 ? { text: t('hintShown') } : null,
+      ghost: this.hintMove,
+    };
+    this.screen.render(vm);
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.token++;
+    this.ai.dispose();
+    this.screen.dispose();
+  }
+}
+
+function stonesOf(moves: readonly number[]): Uint8Array {
+  return replay(moves).board;
+}

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>电脑版 · 复盘分析</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&amp;family=Noto+Serif+SC:wght@400;600;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:#b5382a}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; min-height: 900px; box-sizing: border-box; background: #f1eadb; color: #1c1a17; font-family: -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif; display: flex; flex-wrap: wrap; overflow: hidden">
+  <svg width="100%" height="100%" style="position: absolute; inset: 0; pointer-events: none" aria-hidden="true"><filter id="pg"><feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="3" seed="2" result="m"></feTurbulence><feColorMatrix in="m" values="0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .07 0" result="mo"></feColorMatrix><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="5" result="g"></feTurbulence><feColorMatrix in="g" values="0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .06 0" result="gr"></feColorMatrix><feMerge><feMergeNode in="mo"></feMergeNode><feMergeNode in="gr"></feMergeNode></feMerge></filter><rect width="100%" height="100%" filter="url(#pg)"></rect></svg>
+
+  <nav style="position: relative; flex: 0 0 96px; display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 32px 0; border-right: 1px solid rgba(28,26,23,.14)" aria-label="主导航">
+    <span style="width: 44px; height: 44px; background: #b5382a; color: #f7f1e4; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 15px; writing-mode: vertical-rl; border-radius: 3px; box-shadow: inset 0 0 0 2px #b5382a, inset 0 0 0 4px rgba(247,241,228,.6)" aria-hidden="true">五子</span>
+    <a href="Home.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; color: #1c1a17"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"></rect><path d="M3 9h18M3 15h18M9 3v18M15 3v18"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px; font-weight: 600">对弈</span></a>
+    <a href="Puzzle.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; color: #8e8574"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="12" r="4.5"></circle></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px">题目</span></a>
+    <a href="Records.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; color: #8e8574"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"></path><path d="M9 9h6M9 13h6M9 17h3"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px">棋谱</span></a>
+    <a href="Settings.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; color: #8e8574"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px">我的</span></a>
+  </nav>
+
+  <main style="position: relative; flex: 999 1 720px; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 28px 24px">
+    <div style="width: 740px; max-width: 100%; display: flex; align-items: center; gap: 12px; padding-bottom: 12px">
+      <span style="width: 36px; height: 36px; border-radius: 3px; background: #3d5a66; color: #f1eadb; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 17px">云</span>
+      <span style="flex: 1; font-family: 'Noto Serif SC', serif; font-size: 17px; font-weight: 600">云中客 <span style="font-size: 13px; font-weight: 400; color: #5e574c">执白 · 1532</span></span>
+      <span style="font-family: 'Noto Serif SC', serif; font-size: 22px; color: #5e574c; box-shadow: inset 0 0 0 1.5px rgba(28,26,23,.28); padding: 4px 14px; border-radius: 3px">1:48</span>
+    </div>
+    <dc-import name="Board" size="{{ 740 }}" coords="{{ true }}" moves="h8 j9 j7 g8 k8 h9 k10 j10 g7 j8 l9 j11 k9 k11 l11 h11" marks="k9:bad:败 j11:good:好 h12:ring:荐" hint-size="740px,740px"></dc-import>
+    <div style="width: 740px; max-width: 100%; display: flex; align-items: center; gap: 12px; padding-top: 12px">
+      <span style="width: 36px; height: 36px; border-radius: 3px; background: #1c1a17; color: #f1eadb; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 17px">墨</span>
+      <span style="flex: 1; font-family: 'Noto Serif SC', serif; font-size: 17px; font-weight: 600">墨守 <span style="font-size: 13px; font-weight: 400; color: #5e574c">执黑 · 1500</span></span>
+      <span style="font-family: 'Noto Serif SC', serif; font-size: 22px; color: #5e574c; box-shadow: inset 0 0 0 1.5px rgba(28,26,23,.28); padding: 4px 14px; border-radius: 3px">0:37</span>
+    </div>
+  </main>
+
+  <aside style="position: relative; flex: 1 1 380px; max-width: 440px; box-sizing: border-box; padding: 32px 32px 32px 8px; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; align-items: center; gap: 14px">
+      <span style="width: 58px; height: 58px; color: #b5382a; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 32px; border-radius: 4px; box-shadow: inset 0 0 0 3px #b5382a; transform: rotate(4deg)">负</span>
+      <div><p style="margin: 0; font-family: 'Ma Shan Zheng', cursive; font-size: 40px; line-height: 1">白棋胜</p><p style="margin: 4px 0 0; font-size: 13px; color: #5e574c">联机 · 5+5 · 职业规则 · 共 34 手</p></div>
+    </div>
+
+    <div style="display: flex; border-bottom: 2px solid #1c1a17; font-family: 'Noto Serif SC', serif; font-size: 16px">
+      <span style="padding: 8px 18px; background: #1c1a17; color: #f1eadb">分析</span>
+      <span style="padding: 8px 18px; color: #5e574c">棋谱</span>
+      <span style="padding: 8px 18px; color: #5e574c">分享</span>
+    </div>
+
+    <svg width="100%" height="90" viewBox="0 0 380 90" preserveAspectRatio="none" role="img" aria-label="局势曲线：前 12 手黑棋略优，第 13 手后白棋逐渐取得优势" style="display: block">
+      <rect width="380" height="90" fill="#e8dfcb"></rect>
+      <path d="M0 90L0 45L23 40L46 42L69 36L92 38L115 33L138 35L161 30L184 33L207 31L230 36L253 34L276 40L299 58L322 62L345 75L380 90Z" fill="#1c1a17" opacity="0.88"></path>
+      <line x1="0" y1="45" x2="380" y2="45" stroke="#8e8574" stroke-dasharray="3 3"></line>
+      <line x1="299" y1="0" x2="299" y2="90" stroke="#b5382a" stroke-width="1.5"></line>
+    </svg>
+
+    <div style="padding: 14px 16px; background: #e8dfcb; border-radius: 3px">
+      <div style="display: flex; align-items: center; gap: 8px"><span style="font-family: 'Noto Serif SC', serif; font-size: 17px; font-weight: 600">第 13 手 · 黑 K9</span><span style="background: #b5382a; color: #f7f1e4; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 12px; padding: 2px 6px; border-radius: 2px">败着</span><span style="flex: 1"></span><span style="font-size: 13px; color: #5e574c">56% → 31%</span></div>
+      <p style="margin: 8px 0 0; font-size: 15px; line-height: 1.65">这一手让白棋顺势在 J11、K11 一线连出活三。应该先下 <span style="color: #b5382a; font-family: 'Noto Serif SC', serif; font-weight: 600">H12</span>（虚线圈），既挡住白棋，又保住自己的先手。</p>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr); font-family: 'Noto Serif SC', serif; font-size: 15px; row-gap: 2px">
+      <span style="color: #8e8574; padding: 6px 0">5</span><span style="padding: 6px 8px">G7</span><span style="padding: 6px 8px">J8</span>
+      <span style="color: #8e8574; padding: 6px 0">6</span><span style="padding: 6px 8px">L9</span><span style="padding: 6px 8px">J11 <span style="color: #3d5a66; font-size: 12px; font-weight: 900">好</span></span>
+      <span style="color: #8e8574; padding: 6px 0">7</span><span style="padding: 6px 8px; background: #1c1a17; color: #f1eadb; border-radius: 2px">K9 <span style="color: #e9a596; font-size: 12px; font-weight: 900">败</span></span><span style="padding: 6px 8px">K11</span>
+      <span style="color: #8e8574; padding: 6px 0">8</span><span style="padding: 6px 8px">L11</span><span style="padding: 6px 8px">H11</span>
+    </div>
+
+    <div style="display: flex; gap: 10px; margin-top: auto">
+      <button type="button" style="flex: 1; height: 50px; border: 1.5px solid #1c1a17; background: transparent; border-radius: 3px; font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600; color: #1c1a17">再来一局</button>
+      <a href="Share.dc.html" style="flex: 1; height: 50px; display: flex; align-items: center; justify-content: center; background: #b5382a; color: #f7f1e4; border-radius: 3px; font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600; letter-spacing: 1px">生成分享图</a>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

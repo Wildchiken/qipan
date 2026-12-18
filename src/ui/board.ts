@@ -1,0 +1,350 @@
+// 棋盘：纸面和棋线用 SVG 画，棋子用 HTML 圆片画（可以叠多层柔和投影，质感更好）。
+// 手机上手指会挡住落点，所以默认"两步落子"：第一次点只放一个半透明的预览子，
+// 并用十字线标出所在的行列；可以按住拖动调整；再点一次预览子或按"落子"才真正下。
+
+import { s } from './dom.ts';
+import { playStone } from './sound.ts';
+import { settings } from '../store/settings.ts';
+import { BLACK, type Color } from '../game/rules.ts';
+
+export interface BoardState {
+  stones: Uint8Array;
+  last: number;
+  winLine?: number[] | null;
+  /** 每个格子是第几手（从 1 开始，0 表示不显示） */
+  numbers?: Int16Array | null;
+  /** 现在能不能由本机落子；能的话是哪种颜色 */
+  turn: Color | null;
+}
+
+export interface BoardOptions {
+  onPlay?: (idx: number) => void;
+  onGhostChange?: (idx: number) => void;
+  confirm?: () => boolean;
+  /** 只展示（首页插画等）：不响应点击、不出声 */
+  still?: boolean;
+}
+
+/** 棋盘四周留白（格），坐标字写在留白里 */
+const M = 1.05;
+let uid = 0;
+
+export class BoardView {
+  readonly el: HTMLDivElement;
+  private readonly svg: SVGSVGElement;
+  private readonly crossG: SVGGElement;
+  private readonly winG: SVGGElement;
+  private readonly stonesEl: HTMLDivElement;
+  private readonly marksEl: HTMLDivElement;
+  private state: BoardState;
+  private ghost = -1;
+  private hover = -1;
+  private pressed = false;
+  private downIdx = -1;
+  private ghostAtDown = -1;
+  private moved = false;
+  private prevCount = -1;
+  private prevLast = -1;
+  private readonly size: number;
+  private readonly opts: BoardOptions;
+
+  constructor(size: number, opts: BoardOptions = {}) {
+    this.size = size;
+    this.opts = opts;
+    this.state = { stones: new Uint8Array(size * size), last: -1, turn: null };
+    const id = `b${++uid}`;
+    const span = size - 1 + M * 2;
+    this.el = document.createElement('div');
+    this.el.className = 'board';
+    this.svg = s('svg', { viewBox: `${-M} ${-M} ${span} ${span}`, role: 'img', 'aria-label': 'board' });
+
+    const defs = s('defs');
+    defs.innerHTML = `
+      <filter id="${id}-fiber" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.32" numOctaves="3" seed="7" result="m"/>
+        <feColorMatrix in="m" values="0 0 0 0 .42 0 0 0 0 .33 0 0 0 0 .2 0 0 0 .08 0" result="mo"/>
+        <feTurbulence type="fractalNoise" baseFrequency="20" numOctaves="2" seed="3" result="g"/>
+        <feColorMatrix in="g" values="0 0 0 0 .35 0 0 0 0 .28 0 0 0 0 .18 0 0 0 .07 0" result="gr"/>
+        <feMerge><feMergeNode in="mo"/><feMergeNode in="gr"/></feMerge>
+      </filter>
+      <radialGradient id="${id}-glow" cx="50%" cy="46%" r="75%">
+        <stop offset="0%" stop-color="#fffaf0" stop-opacity="0.35"/>
+        <stop offset="70%" stop-color="#fffaf0" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#6b4f28" stop-opacity="0.06"/>
+      </radialGradient>`;
+    this.svg.append(defs);
+    this.svg.append(
+      s('rect', { x: -M, y: -M, width: span, height: span, class: 'board-bg' }),
+      s('rect', { x: -M, y: -M, width: span, height: span, class: 'board-fiber', filter: `url(#${id}-fiber)` }),
+      s('rect', { x: -M, y: -M, width: span, height: span, class: 'board-glow', fill: `url(#${id}-glow)` }),
+      s('rect', { x: -0.38, y: -0.38, width: size - 1 + 0.76, height: size - 1 + 0.76, class: 'frame' }),
+    );
+    let grid = '';
+    for (let i = 1; i < size - 1; i++) grid += `M0 ${i}H${size - 1}M${i} 0V${size - 1}`;
+    this.svg.append(
+      s('path', { d: grid, class: 'grid' }),
+      s('rect', { x: 0, y: 0, width: size - 1, height: size - 1, class: 'grid-edge' }),
+    );
+    const star = size === 15 ? [3, 7, 11] : [3, Math.floor(size / 2), size - 4];
+    for (const y of star)
+      for (const x of star) {
+        if ((x === star[1]) !== (y === star[1])) continue;
+        this.svg.append(s('circle', { cx: x, cy: y, r: 0.1, class: 'star' }));
+      }
+    const letters = 'ABCDEFGHJKLMNOPQRST';
+    const coords = s('g', { class: 'coords', 'aria-hidden': 'true' });
+    for (let i = 0; i < size; i++) {
+      const col = s('text', { x: i, y: size - 1 + 0.82 });
+      col.textContent = letters[i];
+      const row = s('text', { x: -0.82, y: i });
+      row.textContent = String(size - i);
+      coords.append(col, row);
+    }
+    this.crossG = s('g', { class: 'cross' });
+    this.winG = s('g', { class: 'win' });
+    this.svg.append(coords, this.crossG, this.winG);
+
+    this.stonesEl = document.createElement('div');
+    this.stonesEl.className = 'layer stones';
+    this.marksEl = document.createElement('div');
+    this.marksEl.className = 'layer marks';
+    this.el.append(this.svg, this.stonesEl, this.marksEl);
+    this.applyLook();
+    if (!opts.still) this.bindPointer();
+  }
+
+  /** 棋盘样式、棋子样式、坐标开关（设置改了以后调用） */
+  applyLook(): void {
+    const st = settings();
+    this.el.dataset.board = st.board;
+    this.el.dataset.stones = st.stones;
+    this.el.classList.toggle('show-coords', st.coords && !this.opts.still);
+  }
+
+  update(state: BoardState): void {
+    this.state = state;
+    if (this.ghost >= 0 && (state.turn === null || state.stones[this.ghost])) this.setGhost(-1);
+    if (state.turn === null) this.hover = -1;
+    this.draw();
+  }
+
+  /** 提示等场景：从外部放一个预览子 */
+  setGhost(idx: number): void {
+    if (idx === this.ghost) return;
+    this.ghost = idx;
+    this.opts.onGhostChange?.(idx);
+    this.draw();
+  }
+
+  get ghostIndex(): number {
+    return this.ghost;
+  }
+
+  /** "落子"按钮：确认预览子 */
+  commitGhost(): void {
+    const g = this.ghost;
+    if (g < 0 || this.state.turn === null || this.state.stones[g]) return;
+    this.setGhost(-1);
+    this.opts.onPlay?.(g);
+  }
+
+  private pos(i: number): string {
+    const n = this.size;
+    const span = n - 1 + M * 2;
+    const x = (((i % n) + M) / span) * 100;
+    const y = ((Math.floor(i / n) + M) / span) * 100;
+    return `left:${x.toFixed(3)}%;top:${y.toFixed(3)}%`;
+  }
+
+  private stone(c: number, i: number, cls = ''): HTMLDivElement {
+    const d = document.createElement('div');
+    d.className = `st ${c === BLACK ? 'b' : 'w'}${cls ? ' ' + cls : ''}`;
+    d.setAttribute('style', this.pos(i));
+    return d;
+  }
+
+  private draw(): void {
+    const { stones, last, winLine, numbers, turn } = this.state;
+    const n = this.size;
+    this.stonesEl.replaceChildren();
+    this.marksEl.replaceChildren();
+    this.crossG.replaceChildren();
+    this.winG.replaceChildren();
+
+    // 新落下的一颗：动画 + 声音（恢复对局、整盘重画时不响）
+    let count = 0;
+    for (let i = 0; i < stones.length; i++) if (stones[i]) count++;
+    const fresh = this.prevCount >= 0 && count === this.prevCount + 1 && last !== this.prevLast ? last : -1;
+    if (count !== this.prevCount || last !== this.prevLast) {
+      if (fresh >= 0 && !this.opts.still) playStone();
+      this.prevCount = count;
+      this.prevLast = last;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < stones.length; i++) {
+      const c = stones[i];
+      if (!c) continue;
+      const el = this.stone(c, i, i === fresh ? 'drop' : '');
+      const num = numbers?.[i];
+      if (num) {
+        const label = document.createElement('span');
+        label.className = 'num';
+        label.textContent = String(num);
+        el.append(label);
+      }
+      frag.append(el);
+    }
+    this.stonesEl.append(frag);
+
+    if (winLine?.length) {
+      // 朱砂线走在棋子下面，只在子与子之间露出；五颗子中心各点一粒朱砂
+      const a = winLine[0];
+      const b = winLine[winLine.length - 1];
+      const ax = a % n, ay = Math.floor(a / n), bx = b % n, by = Math.floor(b / n);
+      const dx = Math.sign(bx - ax) * 0.45;
+      const dy = Math.sign(by - ay) * 0.45;
+      const len = Math.hypot(bx - ax, by - ay) + 0.9;
+      this.winG.append(
+        s('line', { x1: ax - dx, y1: ay - dy, x2: bx + dx, y2: by + dy, class: 'win-stroke', style: `--len:${len.toFixed(2)}` }),
+      );
+      winLine.forEach((i, k) => {
+        const dot = document.createElement('span');
+        dot.className = 'win-dot';
+        dot.setAttribute('style', `${this.pos(i)};animation-delay:${(0.75 + k * 0.06).toFixed(2)}s`);
+        this.marksEl.append(dot);
+      });
+    }
+
+    if (last >= 0 && stones[last] && !numbers && !winLine?.length) {
+      const m = document.createElement('span');
+      m.className = 'last-mark';
+      m.setAttribute('style', this.pos(last));
+      this.marksEl.append(m);
+    }
+
+    if (turn !== null) {
+      if (this.ghost >= 0 && !stones[this.ghost]) {
+        const x = this.ghost % n;
+        const y = Math.floor(this.ghost / n);
+        this.crossG.append(
+          s('line', { x1: -0.5, y1: y, x2: n - 0.5, y2: y }),
+          s('line', { x1: x, y1: -0.5, x2: x, y2: n - 0.5 }),
+        );
+        this.marksEl.append(this.stone(turn, this.ghost, 'ghost'));
+      }
+      if (this.hover >= 0 && this.hover !== this.ghost && !stones[this.hover]) {
+        this.marksEl.append(this.stone(turn, this.hover, 'hover'));
+      }
+    }
+    this.el.classList.toggle('playable', turn !== null);
+  }
+
+  private idxFromEvent(e: PointerEvent): number {
+    const m = this.svg.getScreenCTM();
+    if (!m) return -1;
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    const n = this.size;
+    if (pt.x < -0.6 || pt.y < -0.6 || pt.x > n - 0.4 || pt.y > n - 0.4) return -1;
+    const x = Math.min(n - 1, Math.max(0, Math.round(pt.x)));
+    const y = Math.min(n - 1, Math.max(0, Math.round(pt.y)));
+    return y * n + x;
+  }
+
+  private free(idx: number): boolean {
+    return idx >= 0 && !this.state.stones[idx];
+  }
+
+  private confirmOn(): boolean {
+    return this.opts.confirm?.() ?? false;
+  }
+
+  private bindPointer(): void {
+    const el = this.el;
+    el.addEventListener('pointerdown', (e) => {
+      if (this.state.turn === null || e.button > 0) return;
+      const idx = this.idxFromEvent(e);
+      if (idx < 0) return;
+      this.pressed = true;
+      this.moved = false;
+      this.downIdx = idx;
+      this.ghostAtDown = this.ghost;
+      el.setPointerCapture(e.pointerId);
+      if (this.confirmOn() && e.pointerType !== 'mouse' && this.free(idx) && idx !== this.ghost) {
+        this.setGhost(idx);
+      }
+      e.preventDefault();
+    });
+
+    el.addEventListener('pointermove', (e) => {
+      if (this.state.turn === null) return;
+      const idx = this.idxFromEvent(e);
+      if (this.pressed) {
+        if (idx !== this.downIdx) this.moved = true;
+        if (this.confirmOn() && this.free(idx) && idx !== this.ghost && this.moved) this.setGhost(idx);
+        return;
+      }
+      if (e.pointerType === 'mouse' && idx !== this.hover) {
+        this.hover = this.free(idx) ? idx : -1;
+        this.draw();
+      }
+    });
+
+    el.addEventListener('pointerleave', () => {
+      if (this.hover >= 0) {
+        this.hover = -1;
+        this.draw();
+      }
+    });
+
+    const finish = (e: PointerEvent, cancelled: boolean) => {
+      if (!this.pressed) return;
+      this.pressed = false;
+      if (cancelled || this.state.turn === null) return;
+      const idx = this.idxFromEvent(e);
+      if (!this.confirmOn()) {
+        if (this.free(idx) && idx === this.downIdx) {
+          this.hover = -1;
+          this.opts.onPlay?.(idx);
+        }
+        return;
+      }
+      // 确认模式：点在已经存在的预览子上（且没有拖动）就是确认
+      if (!this.moved && idx >= 0 && idx === this.ghostAtDown && idx === this.ghost) {
+        this.commitGhost();
+        return;
+      }
+      if (this.free(idx)) this.setGhost(idx);
+    };
+    el.addEventListener('pointerup', (e) => finish(e, false));
+    el.addEventListener('pointercancel', (e) => finish(e, true));
+  }
+}
+
+/** 根据棋谱的前 n 手算出棋盘 */
+export function stonesFromMoves(moves: readonly number[], n: number, size: number): Uint8Array {
+  const stones = new Uint8Array(size * size);
+  for (let i = 0; i < n && i < moves.length; i++) stones[moves[i]] = i % 2 === 0 ? 1 : 2;
+  return stones;
+}
+
+export function numbersFromMoves(moves: readonly number[], n: number, size: number): Int16Array {
+  const nums = new Int16Array(size * size);
+  for (let i = 0; i < n && i < moves.length; i++) nums[moves[i]] = i + 1;
+  return nums;
+}
+
+/** 列表里的小棋盘：只画棋线和扁平棋子，很轻 */
+export function miniBoard(moves: readonly number[], size = 15): SVGSVGElement {
+  const svg = s('svg', { viewBox: `-0.8 -0.8 ${size + 0.6} ${size + 0.6}`, class: 'mini-board', 'aria-hidden': 'true' });
+  let d = '';
+  for (let i = 0; i < size; i++) d += `M0 ${i}H${size - 1}M${i} 0V${size - 1}`;
+  svg.append(
+    s('rect', { x: -0.8, y: -0.8, width: size + 0.6, height: size + 0.6, class: 'mini-bg' }),
+    s('path', { d, class: 'mini-grid' }),
+  );
+  moves.forEach((m, i) => {
+    svg.append(s('circle', { cx: m % size, cy: Math.floor(m / size), r: 0.46, class: i % 2 === 0 ? 'mini-b' : 'mini-w' }));
+  });
+  return svg;
+}

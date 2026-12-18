@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>设计规范 · 水墨宣纸</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&amp;family=Noto+Serif+SC:wght@400;600;900&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes qp-drop{from{opacity:0;transform:scale(1.4)}}
+@keyframes qp-brush{from{stroke-dashoffset:var(--len)}}
+@keyframes qp-stamp{0%,30%{opacity:0;transform:rotate(-6deg) scale(1.8)}45%{opacity:1;transform:rotate(-6deg) scale(.94)}55%,100%{opacity:1;transform:rotate(-6deg) scale(1)}}
+@keyframes qp-fall{0%,20%{opacity:0;transform:translateY(-14px) scale(1.25)}38%{opacity:1;transform:translateY(0) scale(.96)}46%,100%{opacity:1;transform:none}}
+@keyframes qp-ripple{0%{opacity:.5;transform:scale(.3)}100%{opacity:0;transform:scale(1.6)}}
+@keyframes qp-stroke{0%,25%{stroke-dashoffset:200}60%,100%{stroke-dashoffset:0}}
+@media (prefers-reduced-motion: reduce){[data-anim]{animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; min-height: 2140px; box-sizing: border-box; padding: 88px 96px 96px; background: #f1eadb; color: #1c1a17; font-family: -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif; overflow: hidden">
+  <svg width="100%" height="100%" style="position: absolute; inset: 0; pointer-events: none" aria-hidden="true"><filter id="pg"><feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="3" seed="2" result="m"></feTurbulence><feColorMatrix in="m" values="0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .07 0" result="mo"></feColorMatrix><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="5" result="g"></feTurbulence><feColorMatrix in="g" values="0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .06 0" result="gr"></feColorMatrix><feMerge><feMergeNode in="mo"></feMergeNode><feMergeNode in="gr"></feMergeNode></feMerge></filter><rect width="100%" height="100%" filter="url(#pg)"></rect></svg>
+
+  <header style="position: relative; display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 3px solid #1c1a17; padding-bottom: 28px">
+    <div style="display: flex; align-items: flex-end; gap: 36px">
+      <h1 style="margin: 0; font-family: 'Ma Shan Zheng', cursive; font-weight: 400; font-size: 168px; line-height: .9; letter-spacing: 3px">五子棋</h1>
+      <div style="padding-bottom: 14px">
+        <p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 30px; font-weight: 600; letter-spacing: 4px">设计规范 · 水墨宣纸</p>
+        <p style="margin: 10px 0 0; font-size: 17px; color: #5e574c; max-width: 560px; line-height: 1.7">一张纸、一方墨、一枚印。界面退到纸后面，让棋盘和棋子成为唯一的主角。朱砂只用在需要你看一眼的地方。</p>
+      </div>
+    </div>
+    <div style="display: flex; gap: 10px; padding-bottom: 18px">
+      <span style="width: 84px; height: 84px; background: #b5382a; color: #f7f1e4; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 30px; writing-mode: vertical-rl; letter-spacing: 1px; border-radius: 4px; box-shadow: inset 0 0 0 3px #b5382a, inset 0 0 0 5px rgba(247,241,228,.6); transform: rotate(-3deg)">五子</span>
+    </div>
+  </header>
+  <div style="position: relative; height: 1px; background: #1c1a17; margin-top: 5px"></div>
+
+  <section style="position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; margin-top: 48px">
+    <div><p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 44px; font-weight: 900; color: #b5382a">纸</p><p style="margin: 6px 0 0; font-size: 15px; color: #5e574c; line-height: 1.7">米色宣纸做底，只有极淡的云状斑驳和细颗粒，没有条纹。不用纯白，不用卡片阴影堆层次。</p></div>
+    <div><p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 44px; font-weight: 900">墨</p><p style="margin: 6px 0 0; font-size: 15px; color: #5e574c; line-height: 1.7">文字、棋线、黑子都是墨。线有极轻的晕和抖，像毛笔勾出的界栏。</p></div>
+    <div><p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 44px; font-weight: 900; color: #b5382a">印</p><p style="margin: 6px 0 0; font-size: 15px; color: #5e574c; line-height: 1.7">朱砂是唯一的强调色：最后一手、该你落子、主要按钮、胜负印章、败着。</p></div>
+    <div><p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 44px; font-weight: 900; color: #8e8574">白</p><p style="margin: 6px 0 0; font-size: 15px; color: #5e574c; line-height: 1.7">留白当作排版材料。一屏只有一件主要的事；次要操作收进"更多"。</p></div>
+  </section>
+
+  <div style="position: relative; display: grid; grid-template-columns: 560px minmax(0, 1fr); gap: 72px; margin-top: 72px">
+    <section>
+      <p style="margin: 0 0 18px; font-family: 'Noto Serif SC', serif; font-size: 22px; font-weight: 600; letter-spacing: 3px">材质 · 棋盘与棋子</p>
+      <dc-import name="Board" size="{{ 560 }}" coords="{{ true }}" moves="h8 j9 j8 g8 k8 h9 l8 m8 j7 k6 h7 g6 h6 h5 j6" anim="{{ true }}" hint-size="560px,560px"></dc-import>
+      <p style="margin: 14px 0 0; font-size: 14px; color: #5e574c; line-height: 1.7">盘面是熟宣色，中心略亮。棋线 0.026 格、六成墨色，带极轻的墨晕；最外一圈棋线稍重，外侧再留一道发丝细线。投影贴着纸面，不悬浮。连五时朱砂线走在棋子下面，五颗子中心各点一粒朱砂。坐标只在宽屏和设置打开时显示。</p>
+      <div style="display: flex; gap: 40px; align-items: center; margin-top: 36px">
+        <div style="width: 132px; height: 132px; border-radius: 50%; background: radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255,255,255,.11), rgba(255,255,255,0) 70%), radial-gradient(circle at 42% 38%, #2c2d2b 0%, #1a1b1a 38%, #0f0f0f 72%, #0a0a0a 100%); box-shadow: 0 10px 14px rgba(45,30,10,.45), inset 0 2px 2px rgba(255,255,255,.14), inset 0 -7px 11px rgba(0,0,0,.45)"></div>
+        <div style="width: 132px; height: 132px; border-radius: 50%; background: radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255,255,255,.9), rgba(255,255,255,0) 70%), repeating-radial-gradient(ellipse 160% 90% at 50% 140%, rgba(150,130,100,0) 0 8%, rgba(150,130,100,.035) 8% 8.8%), radial-gradient(circle at 46% 42%, #fdfcf9 0%, #f7f4ee 45%, #ebe6db 82%, #ddd6c6 100%); box-shadow: 0 10px 14px rgba(45,30,10,.38), inset 0 -5px 8px rgba(110,85,50,.14), inset 0 0 0 1px rgba(70,55,35,.22)"></div>
+        <p style="margin: 0; font-size: 14px; color: #5e574c; line-height: 1.7; flex: 1">黑子是哑光云子：只有一片很淡的柔光，没有点状高光。白子是贝壳白：比盘面亮一档，大尺寸时能看到极淡的弧形纹。都不描边。投影分三层：贴地的实影、短的半影、远的环境影，颜色偏暖。</p>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 52px">
+      <div>
+        <p style="margin: 0 0 18px; font-family: 'Noto Serif SC', serif; font-size: 22px; font-weight: 600; letter-spacing: 3px">色彩</p>
+        <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px">
+          <div><div style="height: 76px; background: #f1eadb; box-shadow: inset 0 0 0 1px rgba(28,26,23,.15)"></div><p style="margin: 8px 0 0; font-size: 14px; font-weight: 600">宣纸</p><p style="margin: 0; font-size: 12px; color: #5e574c">#F1EADB 底色</p></div>
+          <div><div style="height: 76px; background: #e8dfcb"></div><p style="margin: 8px 0 0; font-size: 14px; font-weight: 600">熟纸</p><p style="margin: 0; font-size: 12px; color: #5e574c">#E8DFCB 面板</p></div>
+          <div><div style="height: 76px; background: #1c1a17"></div><p style="margin: 8px 0 0; font-size: 14px; font-weight: 600">浓墨</p><p style="margin: 0; font-size: 12px; color: #5e574c">#1C1A17 文字</p></div>
+          <div><div style="height: 76px; background: #5e574c"></div><p style="margin: 8px 0 0; font-size: 14px; font-weight: 600">淡墨</p><p style="margin: 0; font-size: 12px; color: #5e574c">#5E574C 说明</p></div>
+          <div><div style="height: 76px; background: #8e8574"></div><p style="margin: 8px 0 0; font-size: 14px; font-weight: 600">枯墨</p><p style="margin: 0; font-size: 12px; color: #5e574c">#8E8574 线、占位</p></div>
+          <div><div style="height: 76px; background: #b5382a"></div><p style="margin: 8px 0 0; font-size: 14px; font-weight: 600">朱砂</p><p style="margin: 0; font-size: 12px; color: #5e574c">#B5382A 唯一强调</p></div>
+          <div><div style="height: 76px; background: #3d5a66"></div><p style="margin: 8px 0 0; font-size: 14px; font-weight: 600">石青</p><p style="margin: 0; font-size: 12px; color: #5e574c">#3D5A66 好棋、在线</p></div>
+          <div><div style="height: 76px; background: #ebdfc6"></div><p style="margin: 8px 0 0; font-size: 14px; font-weight: 600">熟宣盘面</p><p style="margin: 0; font-size: 12px; color: #5e574c">#EBDFC6 比底色暖一档</p></div>
+          <div><div style="height: 76px; background: #141310"></div><p style="margin: 8px 0 0; font-size: 14px; font-weight: 600">夜</p><p style="margin: 0; font-size: 12px; color: #5e574c">#141310 深色底</p></div>
+          <div><div style="height: 76px; background: #d9cbae"></div><p style="margin: 8px 0 0; font-size: 14px; font-weight: 600">灯下纸</p><p style="margin: 0; font-size: 12px; color: #5e574c">#D9CBAE 深色盘面</p></div>
+        </div>
+      </div>
+
+      <div>
+        <p style="margin: 0 0 18px; font-family: 'Noto Serif SC', serif; font-size: 22px; font-weight: 600; letter-spacing: 3px">字体</p>
+        <div style="display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 28px; align-items: end">
+          <div><p style="margin: 0; font-family: 'Ma Shan Zheng', cursive; font-size: 96px; line-height: 1">胜负</p><p style="margin: 8px 0 0; font-size: 13px; color: #5e574c">马善政毛笔楷 · 只用于品牌字、胜负大字、每日一题标题</p></div>
+          <div><p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 40px; font-weight: 900; line-height: 1.1">和电脑下</p><p style="margin: 4px 0 0; font-family: 'Noto Serif SC', serif; font-size: 20px">第 41 手 · 05:12</p><p style="margin: 8px 0 0; font-size: 13px; color: #5e574c">思源宋体 · 标题、玩家名、数字、按钮</p></div>
+          <div><p style="margin: 0; font-size: 17px; line-height: 1.6">把这个链接发给朋友，对方点开就能下，不用注册。</p><p style="margin: 8px 0 0; font-size: 13px; color: #5e574c">系统黑体 · 说明文字和小字，15–17px</p></div>
+        </div>
+        <p style="margin: 18px 0 0; font-size: 13px; color: #5e574c">两种网络字体都是开源字体（OFL），上线时只裁剪出用到的字，自托管，不依赖境外字体服务。</p>
+      </div>
+
+      <div>
+        <p style="margin: 0 0 18px; font-family: 'Noto Serif SC', serif; font-size: 22px; font-weight: 600; letter-spacing: 3px">印章</p>
+        <div style="display: flex; gap: 26px; align-items: center">
+          <span style="width: 76px; height: 76px; background: #b5382a; color: #f7f1e4; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 42px; border-radius: 4px; box-shadow: inset 0 0 0 3px #b5382a, inset 0 0 0 5px rgba(247,241,228,.6); transform: rotate(-6deg)" data-anim="stamp">胜</span>
+          <span style="width: 76px; height: 76px; color: #b5382a; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 42px; border-radius: 4px; box-shadow: inset 0 0 0 4px #b5382a; transform: rotate(4deg)">负</span>
+          <span style="width: 76px; height: 76px; background: #5e574c; color: #f1eadb; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 42px; border-radius: 4px; transform: rotate(-2deg)">和</span>
+          <span style="width: 76px; height: 76px; background: #b5382a; color: #f7f1e4; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 26px; writing-mode: vertical-rl; border-radius: 4px; box-shadow: inset 0 0 0 3px #b5382a, inset 0 0 0 5px rgba(247,241,228,.6)">黑胜</span>
+          <p style="margin: 0; font-size: 14px; color: #5e574c; line-height: 1.7; flex: 1">胜：阳文朱底。负：阴文朱框，不刺眼。和：淡墨底。盖章时略微倾斜，每次角度随机 ±6°。</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section style="position: relative; margin-top: 76px">
+    <p style="margin: 0 0 22px; font-family: 'Noto Serif SC', serif; font-size: 22px; font-weight: 600; letter-spacing: 3px">动效与声音</p>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px">
+      <div style="background: #e8dfcb; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+        <div style="height: 120px; display: flex; align-items: center; justify-content: center">
+          <div style="width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255,255,255,.11), rgba(255,255,255,0) 70%), radial-gradient(circle at 42% 38%, #2c2d2b 0%, #1a1b1a 38%, #0f0f0f 72%, #0a0a0a 100%); box-shadow: 0 6px 9px rgba(45,30,10,.45); animation: qp-fall 2.4s cubic-bezier(.2,.9,.3,1.25) infinite" data-anim="fall"></div>
+        </div>
+        <p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 18px; font-weight: 600">落子</p>
+        <p style="margin: 0; font-size: 14px; color: #5e574c; line-height: 1.6">从 1.25 倍轻落到 0.96 再回弹，260ms。同时一声"嗒"：带通噪声 + 低音，40ms 内衰减。手机上加 10ms 轻震动。</p>
+      </div>
+      <div style="background: #e8dfcb; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+        <svg viewBox="0 0 200 120" style="height: 120px" aria-hidden="true"><line x1="6" y1="60" x2="194" y2="60" stroke="#b5382a" stroke-width="5" stroke-linecap="round" stroke-dasharray="200" style="stroke-dashoffset: 0; animation: qp-stroke 2.4s cubic-bezier(.6,0,.3,1) infinite" data-anim="stroke"></line><g fill="#161616"><circle cx="20" cy="60" r="16"></circle><circle cx="60" cy="60" r="16"></circle><circle cx="100" cy="60" r="16"></circle><circle cx="140" cy="60" r="16"></circle><circle cx="180" cy="60" r="16"></circle></g><g fill="#c2412f"><circle cx="20" cy="60" r="3.4"></circle><circle cx="60" cy="60" r="3.4"></circle><circle cx="100" cy="60" r="3.4"></circle><circle cx="140" cy="60" r="3.4"></circle><circle cx="180" cy="60" r="3.4"></circle></g></svg>
+        <p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 18px; font-weight: 600">一笔朱砂</p>
+        <p style="margin: 0; font-size: 14px; color: #5e574c; line-height: 1.6">连成五子后停 300ms，朱砂线从第一子走到最后一子，700ms，先快后慢像提笔。线走在棋子下面，只在子与子之间露出；五颗子中心各点一粒朱砂。</p>
+      </div>
+      <div style="background: #e8dfcb; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+        <div style="height: 120px; display: flex; align-items: center; justify-content: center">
+          <span style="width: 78px; height: 78px; background: #b5382a; color: #f7f1e4; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 44px; border-radius: 4px; box-shadow: inset 0 0 0 3px #b5382a, inset 0 0 0 5px rgba(247,241,228,.6); transform: rotate(-6deg); animation: qp-stamp 2.4s ease-out infinite" data-anim="stamp">胜</span>
+        </div>
+        <p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 18px; font-weight: 600">盖章</p>
+        <p style="margin: 0; font-size: 14px; color: #5e574c; line-height: 1.6">结果卡出现后，印章从 1.8 倍按下到 0.94 再回到 1，350ms，配一声闷"咚"。</p>
+      </div>
+      <div style="background: #e8dfcb; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+        <div style="height: 120px; position: relative; display: flex; align-items: center; justify-content: center">
+          <span style="position: absolute; width: 110px; height: 110px; border-radius: 50%; border: 2px solid #1c1a17; animation: qp-ripple 2.4s ease-out infinite" data-anim="ripple"></span>
+          <span style="position: absolute; width: 110px; height: 110px; border-radius: 50%; border: 2px solid #1c1a17; animation: qp-ripple 2.4s ease-out 1.2s infinite" data-anim="ripple"></span>
+          <span style="width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255,255,255,.11), rgba(255,255,255,0) 70%), radial-gradient(circle at 42% 38%, #2c2d2b 0%, #1a1b1a 38%, #0f0f0f 72%, #0a0a0a 100%)"></span>
+        </div>
+        <p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 18px; font-weight: 600">墨晕</p>
+        <p style="margin: 0; font-size: 14px; color: #5e574c; line-height: 1.6">等待匹配、电脑思考时，墨圈从棋子向外化开，2.4s 一轮。系统开了"减少动态"时全部改成静止。</p>
+      </div>
+    </div>
+  </section>
+
+  <section style="position: relative; margin-top: 76px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px">
+    <div>
+      <p style="margin: 0 0 22px; font-family: 'Noto Serif SC', serif; font-size: 22px; font-weight: 600; letter-spacing: 3px">组件</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center">
+        <button type="button" style="height: 52px; padding: 0 30px; background: #b5382a; color: #f7f1e4; border: 0; border-radius: 3px; font-family: 'Noto Serif SC', serif; font-size: 17px; font-weight: 600; letter-spacing: 3px">开始对弈</button>
+        <button type="button" style="height: 52px; padding: 0 26px; background: transparent; color: #1c1a17; border: 1.5px solid #1c1a17; border-radius: 3px; font-family: 'Noto Serif SC', serif; font-size: 17px; font-weight: 600; letter-spacing: 2px">再来一局</button>
+        <button type="button" style="height: 52px; padding: 0 12px; background: transparent; color: #b5382a; border: 0; font-family: 'Noto Serif SC', serif; font-size: 17px; letter-spacing: 1px">复盘分析 →</button>
+      </div>
+      <div style="display: flex; margin-top: 22px; border: 1.5px solid #1c1a17; border-radius: 3px; overflow: hidden; width: 460px">
+        <span style="flex: 1; text-align: center; padding: 12px 0; font-family: 'Noto Serif SC', serif; font-size: 16px">入门</span>
+        <span style="flex: 1; text-align: center; padding: 12px 0; font-family: 'Noto Serif SC', serif; font-size: 16px; border-left: 1px solid rgba(28,26,23,.2)">初级</span>
+        <span style="flex: 1; text-align: center; padding: 12px 0; font-family: 'Noto Serif SC', serif; font-size: 16px; background: #1c1a17; color: #f1eadb; font-weight: 600">中级</span>
+        <span style="flex: 1; text-align: center; padding: 12px 0; font-family: 'Noto Serif SC', serif; font-size: 16px; border-left: 1px solid rgba(28,26,23,.2)">高级</span>
+        <span style="flex: 1; text-align: center; padding: 12px 0; font-family: 'Noto Serif SC', serif; font-size: 16px; border-left: 1px solid rgba(28,26,23,.2)">大师</span>
+      </div>
+      <div style="display: flex; gap: 12px; margin-top: 22px; align-items: center">
+        <span style="background: #b5382a; color: #f7f1e4; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 13px; padding: 4px 8px; border-radius: 2px">败着</span>
+        <span style="color: #b5382a; box-shadow: inset 0 0 0 1.5px #b5382a; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 13px; padding: 4px 8px; border-radius: 2px">疑问</span>
+        <span style="background: #3d5a66; color: #f1eadb; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 13px; padding: 4px 8px; border-radius: 2px">好棋</span>
+        <span style="margin-left: 18px; display: inline-flex; align-items: center; height: 52px; padding: 0 18px; background: #1c1a17; color: #f1eadb; font-family: 'Noto Serif SC', serif; font-size: 30px; font-weight: 600; letter-spacing: 1px; border-radius: 3px">4:52</span>
+        <span style="display: inline-flex; align-items: center; height: 52px; padding: 0 18px; box-shadow: inset 0 0 0 1.5px rgba(28,26,23,.3); color: #5e574c; font-family: 'Noto Serif SC', serif; font-size: 30px; letter-spacing: 1px; border-radius: 3px">3:07</span>
+      </div>
+    </div>
+    <div>
+      <p style="margin: 0 0 22px; font-family: 'Noto Serif SC', serif; font-size: 22px; font-weight: 600; letter-spacing: 3px">图标</p>
+      <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px; color: #1c1a17">
+        <div style="text-align: center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h11a5 5 0 0 1 0 10h-3"></path></svg><p style="margin: 4px 0 0; font-size: 13px; color: #5e574c">悔棋</p></div>
+        <div style="text-align: center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"></path><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"></path></svg><p style="margin: 4px 0 0; font-size: 13px; color: #5e574c">提示</p></div>
+        <div style="text-align: center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"></path><path d="M5 4h11l-2 4 2 4H5"></path></svg><p style="margin: 4px 0 0; font-size: 13px; color: #5e574c">认输</p></div>
+        <div style="text-align: center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 3 4-7 5 5"></path><path d="M3 21h18"></path></svg><p style="margin: 4px 0 0; font-size: 13px; color: #5e574c">分析</p></div>
+        <div style="text-align: center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 8 5-5 5 5"></path><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"></path></svg><p style="margin: 4px 0 0; font-size: 13px; color: #5e574c">分享</p></div>
+        <div style="text-align: center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2"></path><path d="M10 2h4"></path></svg><p style="margin: 4px 0 0; font-size: 13px; color: #5e574c">计时</p></div>
+      </div>
+      <p style="margin: 22px 0 0; font-size: 14px; color: #5e574c; line-height: 1.7">线宽 1.6、圆头，24 格网格，和棋线同一支"笔"。图标总配文字，不单独出现，除了顶栏的返回和更多。</p>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2140}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

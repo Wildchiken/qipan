@@ -1,0 +1,237 @@
+// 首页：大字标题、继续上一盘、三种玩法。选"和电脑下""约朋友下"时就地展开选项，不跳页面。
+
+import { h } from './dom.ts';
+import { icon } from './icons.ts';
+import { BoardView, miniBoard, stonesFromMoves } from './board.ts';
+import { tabBar } from './tabbar.ts';
+import { getLang, levelName, setLang, t } from '../i18n.ts';
+import { SIZE, colorOfMove, replay } from '../game/rules.ts';
+import { loadAISettings, startNewAIGame, type AISettings, type ColorChoice } from '../modes/ai-mode.ts';
+import { startNewLocalGame } from '../modes/local-mode.ts';
+import { newRoomId } from '../modes/online-mode.ts';
+import { readJSON, type Navigate, type Screen } from '../modes/types.ts';
+
+type Panel = 'ai' | 'friend' | null;
+
+const FRIEND_COLOR_KEY = 'qipan.friend.color';
+
+interface Unfinished {
+  path: string;
+  moves: number[];
+  text: string;
+  yourTurn: boolean;
+}
+
+/** 本机有没有没下完的对局（电脑优先，其次同屏） */
+function unfinished(): Unfinished | null {
+  const ai = readJSON<{ moves: number[]; resigned: boolean; level: number; human: number }>('qipan.ai.game');
+  try {
+    if (ai?.moves?.length && !ai.resigned && !replay(ai.moves).result) {
+      return {
+        path: '/ai',
+        moves: ai.moves,
+        text: `${t('computerShort')} · ${levelName(ai.level)} · ${t('moveNo', { n: ai.moves.length + 1 })}`,
+        yourTurn: colorOfMove(ai.moves.length) === ai.human,
+      };
+    }
+  } catch {
+    // 存档坏了就当没有
+  }
+  const local = readJSON<{ moves: number[] }>('qipan.local.game');
+  try {
+    if (local?.moves?.length && !replay(local.moves).result) {
+      return { path: '/local', moves: local.moves, text: `${t('playLocal')} · ${t('moveNo', { n: local.moves.length + 1 })}`, yourTurn: false };
+    }
+  } catch {
+    // 同上
+  }
+  return null;
+}
+
+export class HomeScreen implements Screen {
+  readonly el = h('main', { class: 'page home' });
+  private open: Panel = null;
+  private ai: AISettings = loadAISettings();
+  private friendColor: ColorChoice = (readJSON<ColorChoice>(FRIEND_COLOR_KEY) as ColorChoice) ?? 'random';
+  private readonly art: BoardView;
+
+  constructor(private readonly nav: Navigate) {
+    // 右上角斜放的一张小棋盘：一段斜向四连加白棋的挡
+    this.art = new BoardView(SIZE, { still: true });
+    const L = 'abcdefghjklmnop';
+    const at = (s: string) => (15 - parseInt(s.slice(1), 10)) * SIZE + L.indexOf(s[0]);
+    const moves = ['m12', 'n11', 'l11', 'm10', 'k10', 'l12', 'j9'].map(at);
+    this.art.update({ stones: stonesFromMoves(moves, moves.length, SIZE), last: -1, turn: null });
+    this.render();
+  }
+
+  rerender(): void {
+    this.render();
+  }
+
+  dispose(): void {
+    // 无
+  }
+
+  private segmented<T extends string | number>(
+    label: string,
+    name: string,
+    options: { value: T; text: string }[],
+    current: T,
+    onPick: (v: T) => void,
+  ): HTMLElement {
+    return h(
+      'fieldset',
+      { class: 'field' },
+      h('legend', { text: label }),
+      h(
+        'div',
+        { class: `segmented ${name}` },
+        ...options.map((o) =>
+          h('button', {
+            type: 'button',
+            class: o.value === current ? 'seg on' : 'seg',
+            'aria-pressed': o.value === current ? 'true' : 'false',
+            'data-value': String(o.value),
+            text: o.text,
+            on: {
+              click: () => {
+                onPick(o.value);
+                this.render();
+              },
+            },
+          }),
+        ),
+      ),
+    );
+  }
+
+  private colorOptions(randomFirst: boolean): { value: ColorChoice; text: string }[] {
+    const opts: { value: ColorChoice; text: string }[] = [
+      { value: 'black', text: t('blackFirst') },
+      { value: 'white', text: t('white') },
+    ];
+    const random = { value: 'random' as ColorChoice, text: t('random') };
+    return randomFirst ? [random, ...opts] : [...opts, random];
+  }
+
+  private row(id: Panel | 'local', no: string, title: string, sub: string, onClick: () => void): HTMLElement {
+    const expanded = id !== 'local' && this.open === id;
+    return h(
+      'button',
+      {
+        type: 'button',
+        class: expanded ? 'mode-row open' : 'mode-row',
+        'data-mode': String(id),
+        'aria-expanded': id === 'local' ? false : expanded ? 'true' : 'false',
+        on: { click: onClick },
+      },
+      h('span', { class: 'mode-no', 'aria-hidden': 'true', text: no }),
+      h('span', { class: 'mode-text' }, h('span', { class: 'mode-title', text: title }), h('span', { class: 'mode-sub', text: sub })),
+      h('span', { class: 'chev', 'aria-hidden': 'true', text: id === 'local' ? '→' : expanded ? '−' : '→' }),
+    );
+  }
+
+  private aiPanel(): HTMLElement {
+    return h(
+      'div',
+      { class: 'setup' },
+      this.segmented(
+        t('level'),
+        'levels',
+        [1, 2, 3, 4, 5].map((n) => ({ value: n, text: levelName(n) })),
+        this.ai.level,
+        (v) => (this.ai = { ...this.ai, level: v }),
+      ),
+      this.segmented(t('yourColor'), 'colors', this.colorOptions(false), this.ai.color, (v) => (this.ai = { ...this.ai, color: v })),
+      h('button', {
+        type: 'button',
+        class: 'btn seal-btn wide',
+        'data-action': 'start-ai',
+        text: t('start'),
+        on: {
+          click: () => {
+            startNewAIGame(this.ai);
+            this.nav('/ai');
+          },
+        },
+      }),
+    );
+  }
+
+  private friendPanel(): HTMLElement {
+    return h(
+      'div',
+      { class: 'setup' },
+      this.segmented(t('yourColor'), 'colors', this.colorOptions(true), this.friendColor, (v) => {
+        this.friendColor = v;
+        try {
+          localStorage.setItem(FRIEND_COLOR_KEY, JSON.stringify(v));
+        } catch {
+          // 无所谓
+        }
+      }),
+      h('button', {
+        type: 'button',
+        class: 'btn seal-btn wide',
+        'data-action': 'create-room',
+        text: t('createLink'),
+        on: { click: () => this.nav(`/r/${newRoomId()}?c=${this.friendColor}`) },
+      }),
+    );
+  }
+
+  private resumeCard(): HTMLElement | null {
+    const u = unfinished();
+    if (!u) return null;
+    const sub = h('span', { class: 'resume-sub', text: u.text });
+    if (u.yourTurn) sub.append(h('span', { class: 'red', text: ` · ${t('yourTurn')}` }));
+    return h(
+      'button',
+      { type: 'button', class: 'resume', 'data-action': 'resume', on: { click: () => this.nav(u.path) } },
+      h('span', { class: 'resume-art' }, miniBoard(u.moves)),
+      h('span', { class: 'resume-text' }, h('span', { class: 'resume-title', text: t('resume') }), sub),
+      icon('arrow'),
+    );
+  }
+
+  private render(): void {
+    const toggle = (p: Panel) => () => {
+      this.open = this.open === p ? null : p;
+      this.render();
+    };
+    const zh = getLang() === 'zh';
+    const no = zh ? ['一', '二', '三'] : ['I', 'II', 'III'];
+    this.el.replaceChildren(
+      h('div', { class: 'hero-art', 'aria-hidden': 'true' }, this.art.el),
+      h(
+        'header',
+        { class: 'home-top' },
+        h('span', { class: 'brand-seal', 'aria-hidden': 'true', text: '五子' }),
+        h('button', {
+          type: 'button',
+          class: 'text-btn',
+          text: t('language'),
+          on: { click: () => setLang(zh ? 'en' : 'zh') },
+        }),
+      ),
+      h('section', { class: 'hero' }, h('h1', { class: zh ? 'brush' : 'brush en', text: t('appName') }), h('p', { class: 'tagline', text: t('taglineShort') })),
+      this.resumeCard() ?? '',
+      h(
+        'section',
+        { class: 'modes' },
+        this.row('ai', no[0], t('playAI'), t('playAISub'), toggle('ai')),
+        this.open === 'ai' ? this.aiPanel() : null,
+        this.row('friend', no[1], t('playFriend'), t('playFriendSub'), toggle('friend')),
+        this.open === 'friend' ? this.friendPanel() : null,
+        this.row('local', no[2], t('playLocal'), t('playLocalSub'), () => {
+          startNewLocalGame();
+          this.nav('/local');
+        }),
+      ),
+      h('footer', { class: 'foot' }, h('p', { text: t('rulesNote') })),
+      tabBar('play', this.nav),
+    );
+    document.title = `${t('appName')} · ${t('tagline')}`;
+  }
+}

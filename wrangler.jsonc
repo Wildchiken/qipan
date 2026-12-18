@@ -1,0 +1,21 @@
+{
+  // 部署到 Cloudflare：静态页面 + 一个 Worker + 对局房间（Durable Object）。
+  // name 决定 workers.dev 上的地址，正式起名后再改。
+  "name": "qipan",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+  },
+  // 免费计划只能用 SQLite 存储的 Durable Object
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "observability": { "enabled": true },
+  // 不向 Cloudflare 发送 wrangler 的使用统计
+  "send_metrics": false
+}

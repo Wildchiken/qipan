@@ -1,0 +1,78 @@
+// 对局记录：每盘下完存一条在本机，棋谱页列出来，可以打开复盘。
+
+import { replay, type Color, type GameResult } from '../game/rules.ts';
+
+export type RecordMode = 'ai' | 'online' | 'local';
+
+export interface GameRecord {
+  /** 本机唯一编号，也用来去重（同一盘不会存两次） */
+  id: string;
+  mode: RecordMode;
+  moves: number[];
+  result: GameResult;
+  /** 本人执哪一方；同屏没有 */
+  me?: Color;
+  /** 电脑档位 */
+  level?: number;
+  /** 联机对手的名字 */
+  opponent?: string;
+  startedAt: number;
+  endedAt: number;
+}
+
+const KEY = 'qipan.records';
+const MAX = 300;
+
+function valid(r: GameRecord): boolean {
+  try {
+    if (!r || typeof r.id !== 'string' || !Array.isArray(r.moves) || !r.result) return false;
+    replay(r.moves);
+    return ['ai', 'online', 'local'].includes(r.mode);
+  } catch {
+    return false;
+  }
+}
+
+export function listRecords(): GameRecord[] {
+  try {
+    const raw = localStorage.getItem(KEY);
+    const list = raw ? (JSON.parse(raw) as GameRecord[]) : [];
+    return Array.isArray(list) ? list.filter(valid).sort((a, b) => b.endedAt - a.endedAt) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function getRecord(id: string): GameRecord | null {
+  return listRecords().find((r) => r.id === id) ?? null;
+}
+
+/** 存一盘；同一个 id 再存会覆盖（悔棋后重新结束的情况） */
+export function saveRecord(rec: GameRecord): void {
+  const list = listRecords().filter((r) => r.id !== rec.id);
+  list.unshift(rec);
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX)));
+  } catch {
+    // 满了或无痕模式：不影响下棋
+  }
+}
+
+export function removeRecord(id: string): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(listRecords().filter((r) => r.id !== id)));
+  } catch {
+    // 同上
+  }
+}
+
+export function newRecordId(): string {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+/** 从本人角度的结果：胜 / 负 / 和；同屏按黑白 */
+export function outcome(r: GameRecord): 'win' | 'loss' | 'draw' | 'black' | 'white' {
+  if (r.result.winner === 0) return 'draw';
+  if (r.me === undefined) return r.result.winner === 1 ? 'black' : 'white';
+  return r.result.winner === r.me ? 'win' : 'loss';
+}

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>复盘分析</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&amp;family=Noto+Serif+SC:wght@400;600;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; background: #f1eadb; color: #1c1a17; font-family: -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif; overflow: hidden">
+  <svg width="100%" height="100%" style="position: absolute; inset: 0; pointer-events: none" aria-hidden="true"><filter id="pg"><feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="3" seed="2" result="m"></feTurbulence><feColorMatrix in="m" values="0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .07 0" result="mo"></feColorMatrix><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="5" result="g"></feTurbulence><feColorMatrix in="g" values="0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .06 0" result="gr"></feColorMatrix><feMerge><feMergeNode in="mo"></feMergeNode><feMergeNode in="gr"></feMergeNode></feMerge></filter><rect width="100%" height="100%" filter="url(#pg)"></rect></svg>
+
+  <header style="position: relative; display: flex; align-items: center; height: 44px; margin-top: 48px; padding: 0 8px">
+    <a href="Result.dc.html" aria-label="返回" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <p style="flex: 1; margin: 0; text-align: center; font-family: 'Noto Serif SC', serif; font-size: 17px; font-weight: 600; letter-spacing: 1px">复盘分析</p>
+    <a href="Share.dc.html" aria-label="分享" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 8 5-5 5 5"></path><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"></path></svg></a>
+  </header>
+
+  <section style="position: relative; padding: 6px 24px 0">
+    <div style="display: flex; justify-content: space-between; font-size: 11px; color: #5e574c"><span>黑优</span><span>局势 · 点曲线跳到那一手</span></div>
+    <svg width="342" height="74" viewBox="0 0 342 74" role="img" aria-label="每一手后的局势曲线，第 7 手略有回落，第 10 手后黑棋取胜" style="display: block; margin-top: 4px">
+      <rect x="0" y="0" width="342" height="74" fill="#e8dfcb"></rect>
+      <path d="{{area}}" fill="#1c1a17" opacity="0.88"></path>
+      <line x1="0" y1="37" x2="342" y2="37" stroke="#8e8574" stroke-width="1" stroke-dasharray="3 3"></line>
+      <line x1="{{cx}}" y1="0" x2="{{cx}}" y2="74" stroke="#b5382a" stroke-width="1.5"></line>
+      <circle cx="{{cx}}" cy="{{cy}}" r="5" fill="#b5382a" stroke="#f1eadb" stroke-width="2"></circle>
+    </svg>
+    <div style="display: flex; justify-content: space-between; font-size: 11px; color: #5e574c; margin-top: 2px"><span>白优</span><span>第 1 手 → 第 11 手</span></div>
+  </section>
+
+  <div style="position: relative; display: flex; justify-content: center; margin-top: 10px">
+    <dc-import name="Board" size="{{ 342 }}" moves="h8 h9 j8 g9 k8 l9 j7" marks="j7:bad:疑 l8:ring:荐" hint-size="342px,342px"></dc-import>
+  </div>
+
+  <section style="position: relative; margin: 12px 24px 0; padding: 12px 14px; background: #e8dfcb; border-radius: 3px">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <span style="font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600">第 7 手 · 黑 J7</span>
+      <span style="color: #b5382a; box-shadow: inset 0 0 0 1.5px #b5382a; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 12px; padding: 2px 6px; border-radius: 2px">疑问</span>
+      <span style="flex: 1"></span>
+      <span style="font-size: 12px; color: #5e574c">58% → 55%</span>
+    </div>
+    <p style="margin: 6px 0 0; font-size: 14px; line-height: 1.6">这时横着已经是活三。下在 <span style="color: #b5382a; font-family: 'Noto Serif SC', serif; font-weight: 600">L8</span>（虚线圈）直接做成活四，下一手必胜；J7 让白棋多了一次喘息。</p>
+  </section>
+
+  <div style="position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 10px 24px 0; font-family: 'Noto Serif SC', serif; font-size: 13px; text-align: center; row-gap: 2px">
+    <span style="padding: 6px 0; color: #5e574c">5 K8</span><span style="padding: 6px 0; color: #5e574c">6 L9</span><span style="padding: 6px 0; background: #1c1a17; color: #f1eadb; border-radius: 2px">7 J7</span><span style="padding: 6px 0; color: #5e574c">8 J10</span><span style="padding: 6px 0; color: #3d5a66; font-weight: 600">9 L8</span><span style="padding: 6px 0; color: #5e574c">10 M8</span>
+  </div>
+
+  <nav style="position: absolute; left: 24px; right: 24px; bottom: 36px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px" aria-label="逐手回看">
+    <button type="button" aria-label="第一手" style="height: 50px; border: 1.5px solid #1c1a17; background: transparent; border-radius: 3px; color: #1c1a17; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14M18 5l-8 7 8 7"></path></svg></button>
+    <button type="button" aria-label="上一手" style="height: 50px; border: 1.5px solid #1c1a17; background: transparent; border-radius: 3px; color: #1c1a17; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+    <button type="button" aria-label="下一手" style="height: 50px; border: 0; background: #1c1a17; border-radius: 3px; color: #f1eadb; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button>
+    <button type="button" style="height: 50px; border: 0; background: #b5382a; border-radius: 3px; color: #f7f1e4; font-family: 'Noto Serif SC', serif; font-size: 15px; font-weight: 600; letter-spacing: 1px">试下</button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const v = [50, 54, 52, 58, 55, 62, 55, 70, 68, 88, 100];
+    const w = 342, h = 74, step = w / (v.length - 1);
+    const y = (p) => h - (p / 100) * h;
+    let d = `M0 ${h}`;
+    v.forEach((p, i) => { d += `L${(i * step).toFixed(1)} ${y(p).toFixed(1)}`; });
+    d += `L${w} ${h}Z`;
+    const at = 6;
+    return { area: d, cx: (at * step).toFixed(1), cy: y(v[at]).toFixed(1) };
+  }
+}
+</script>
+</body>
+</html>

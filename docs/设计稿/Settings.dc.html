@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>我的 · 设置</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&amp;family=Noto+Serif+SC:wght@400;600;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:#b5382a}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 1000px; box-sizing: border-box; background: #f1eadb; color: #1c1a17; font-family: -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif; overflow: hidden">
+  <svg width="100%" height="100%" style="position: absolute; inset: 0; pointer-events: none" aria-hidden="true"><filter id="pg"><feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="3" seed="2" result="m"></feTurbulence><feColorMatrix in="m" values="0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .07 0" result="mo"></feColorMatrix><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="5" result="g"></feTurbulence><feColorMatrix in="g" values="0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .06 0" result="gr"></feColorMatrix><feMerge><feMergeNode in="mo"></feMergeNode><feMergeNode in="gr"></feMergeNode></feMerge></filter><rect width="100%" height="100%" filter="url(#pg)"></rect></svg>
+
+  <header style="position: relative; display: flex; align-items: center; gap: 16px; padding: 62px 22px 0">
+    <span style="width: 64px; height: 64px; background: #1c1a17; color: #f1eadb; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 30px; border-radius: 4px">墨</span>
+    <div style="flex: 1">
+      <p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 24px; font-weight: 900; letter-spacing: 1px">墨守 <span style="font-size: 14px; font-weight: 400; color: #b5382a; margin-left: 4px">改名</span></p>
+      <p style="margin: 2px 0 0; font-size: 13px; color: #5e574c">等级分 1500 · 定级中（还差 7 局）</p>
+    </div>
+  </header>
+  <p style="position: relative; margin: 12px 22px 0; font-size: 12px; color: #8e8574">不用注册。名字和等级分保存在这台设备上，清除浏览器数据会丢失。</p>
+
+  <section style="position: relative; margin: 22px 22px 0">
+    <p style="margin: 0 0 10px; font-family: 'Noto Serif SC', serif; font-size: 14px; color: #5e574c; letter-spacing: 2px">棋盘</p>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+      <button type="button" aria-pressed="true" style="padding: 8px; border: 2px solid #b5382a; background: transparent; border-radius: 3px; color: #1c1a17">
+        <span style="display: block; height: 82px; background: #ebdfc6; box-shadow: inset 0 0 0 1px rgba(28,26,23,.25); position: relative"><span style="position: absolute; left: 22px; top: 22px; width: 22px; height: 22px; border-radius: 50%; background: #1c1a17"></span><span style="position: absolute; left: 50px; top: 40px; width: 22px; height: 22px; border-radius: 50%; background: #fbf7ee; box-shadow: inset 0 0 0 1px #8e8574"></span></span>
+        <span style="display: block; margin-top: 6px; font-family: 'Noto Serif SC', serif; font-size: 14px; font-weight: 600">宣纸</span>
+      </button>
+      <button type="button" aria-pressed="false" style="padding: 8px; border: 1px solid rgba(28,26,23,.25); background: transparent; border-radius: 3px; color: #1c1a17">
+        <span style="display: block; height: 82px; background: linear-gradient(100deg, #d9a862, #c99551 40%, #dcae6a 70%, #c4904c); position: relative"><span style="position: absolute; left: 22px; top: 22px; width: 22px; height: 22px; border-radius: 50%; background: #1c1a17"></span><span style="position: absolute; left: 50px; top: 40px; width: 22px; height: 22px; border-radius: 50%; background: #fbf7ee"></span></span>
+        <span style="display: block; margin-top: 6px; font-family: 'Noto Serif SC', serif; font-size: 14px">榧木</span>
+      </button>
+      <button type="button" aria-pressed="false" style="padding: 8px; border: 1px solid rgba(28,26,23,.25); background: transparent; border-radius: 3px; color: #1c1a17">
+        <span style="display: block; height: 82px; background: #2a2723; position: relative"><span style="position: absolute; left: 22px; top: 22px; width: 22px; height: 22px; border-radius: 50%; background: #0c0b0a; box-shadow: inset 0 0 0 1px #6b665e"></span><span style="position: absolute; left: 50px; top: 40px; width: 22px; height: 22px; border-radius: 50%; background: #e8dfcb"></span></span>
+        <span style="display: block; margin-top: 6px; font-family: 'Noto Serif SC', serif; font-size: 14px">夜墨</span>
+      </button>
+    </div>
+  </section>
+
+  <section style="position: relative; margin: 24px 22px 0; border-top: 2px solid #1c1a17">
+    <div style="display: flex; align-items: center; min-height: 56px; border-bottom: 1px solid rgba(28,26,23,.14)">
+      <span style="flex: 1"><span style="display: block; font-family: 'Noto Serif SC', serif; font-size: 16px">落子确认</span><span style="display: block; font-size: 12px; color: #5e574c">先出预览子，再点一次才落下</span></span>
+      <button type="button" role="switch" aria-checked="true" aria-label="落子确认" style="width: 48px; height: 28px; border: 0; border-radius: 14px; background: #1c1a17; position: relative; padding: 0"><span style="position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #f1eadb"></span></button>
+    </div>
+    <div style="display: flex; align-items: center; min-height: 56px; border-bottom: 1px solid rgba(28,26,23,.14)">
+      <span style="flex: 1; font-family: 'Noto Serif SC', serif; font-size: 16px">落子声</span>
+      <button type="button" role="switch" aria-checked="true" aria-label="落子声" style="width: 48px; height: 28px; border: 0; border-radius: 14px; background: #1c1a17; position: relative; padding: 0"><span style="position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #f1eadb"></span></button>
+    </div>
+    <div style="display: flex; align-items: center; min-height: 56px; border-bottom: 1px solid rgba(28,26,23,.14)">
+      <span style="flex: 1; font-family: 'Noto Serif SC', serif; font-size: 16px">震动</span>
+      <button type="button" role="switch" aria-checked="false" aria-label="震动" style="width: 48px; height: 28px; border: 0; border-radius: 14px; background: rgba(28,26,23,.2); position: relative; padding: 0"><span style="position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #f7f2e6"></span></button>
+    </div>
+    <div style="display: flex; align-items: center; min-height: 56px; border-bottom: 1px solid rgba(28,26,23,.14)">
+      <span style="flex: 1; font-family: 'Noto Serif SC', serif; font-size: 16px">显示坐标</span>
+      <button type="button" role="switch" aria-checked="false" aria-label="显示坐标" style="width: 48px; height: 28px; border: 0; border-radius: 14px; background: rgba(28,26,23,.2); position: relative; padding: 0"><span style="position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #f7f2e6"></span></button>
+    </div>
+    <div style="display: flex; align-items: center; min-height: 56px; border-bottom: 1px solid rgba(28,26,23,.14)">
+      <span style="flex: 1; font-family: 'Noto Serif SC', serif; font-size: 16px">棋子</span>
+      <span style="font-size: 15px; color: #5e574c">云子 ›</span>
+    </div>
+    <div style="display: flex; align-items: center; min-height: 56px; border-bottom: 1px solid rgba(28,26,23,.14)">
+      <span style="flex: 1"><span style="display: block; font-family: 'Noto Serif SC', serif; font-size: 16px">约朋友时的默认规则</span><span style="display: block; font-size: 12px; color: #5e574c">快速匹配固定用职业规则</span></span>
+      <span style="font-size: 15px; color: #5e574c">自由规则 ›</span>
+    </div>
+    <div style="display: flex; align-items: center; min-height: 56px; border-bottom: 1px solid rgba(28,26,23,.14)">
+      <span style="flex: 1; font-family: 'Noto Serif SC', serif; font-size: 16px">深浅色</span>
+      <span style="font-size: 15px; color: #5e574c">跟随系统 ›</span>
+    </div>
+    <div style="display: flex; align-items: center; min-height: 56px; border-bottom: 1px solid rgba(28,26,23,.14)">
+      <span style="flex: 1; font-family: 'Noto Serif SC', serif; font-size: 16px">语言</span>
+      <span style="font-size: 15px; color: #5e574c">中文 ›</span>
+    </div>
+  </section>
+
+  <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; box-sizing: border-box; padding: 10px 12px 26px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid rgba(28,26,23,.16); background: #efe7d6" aria-label="主导航">
+    <a href="Home.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #8e8574"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"></rect><path d="M3 9h18M3 15h18M9 3v18M15 3v18"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 12px">对弈</span></a>
+    <a href="Puzzle.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #8e8574"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="12" r="4.5"></circle></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 12px">题目</span></a>
+    <a href="Records.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #8e8574"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"></path><path d="M9 9h6M9 13h6M9 17h3"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 12px">棋谱</span></a>
+    <a href="Settings.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #1c1a17"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 12px; font-weight: 600">我的</span></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

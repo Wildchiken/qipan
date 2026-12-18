@@ -1,0 +1,495 @@
+// 对局页面的通用外壳：人机、同屏、联机三种模式和棋谱回放都用它，
+// 各模式只负责提供"现在是什么状态、有哪些按钮"（GameViewModel）。
+
+import { BoardView, numbersFromMoves, stonesFromMoves } from './board.ts';
+import { h } from './dom.ts';
+import { icon, type IconName } from './icons.ts';
+import { getLang, setLang, t } from '../i18n.ts';
+import { onSettingsChange, settings, updateSettings } from '../store/settings.ts';
+import { SIZE, BLACK, coordName, type Color, type GameResult } from '../game/rules.ts';
+
+export interface PlayerLine {
+  label: string;
+  color: Color;
+  /** 头像上的一个字 */
+  avatar?: string;
+  /** 名字下面一行小字（执黑 · 第 23 手） */
+  sub?: string;
+  /** 右侧状态（轮到你 / 思考中） */
+  status?: string;
+  presence?: 'online' | 'offline';
+  active?: boolean;
+  /** 是本机这一方（"轮到你"用朱砂色） */
+  mine?: boolean;
+}
+
+export interface ActionDef {
+  id: string;
+  label: string;
+  onClick: () => void;
+  primary?: boolean;
+  disabled?: boolean;
+  icon?: IconName;
+}
+
+export interface Notice {
+  text: string;
+  actions?: ActionDef[];
+}
+
+export interface GameViewModel {
+  title: string;
+  moves: readonly number[];
+  result: GameResult | null;
+  resultText?: string;
+  resultSub?: string;
+  /** 从谁的角度看结果（人机、联机里的本人）；同屏和观战不填 */
+  perspective?: Color;
+  /** 本机现在能不能落子 */
+  canPlay: boolean;
+  /** 该谁下（预览子的颜色） */
+  turnColor: Color;
+  top: PlayerLine;
+  bottom: PlayerLine;
+  actions: ActionDef[];
+  endActions?: ActionDef[];
+  notice?: Notice | null;
+  share?: string | null;
+  /** 外部要求放一个预览子（例如提示） */
+  ghost?: number;
+  /** 棋谱回放：一打开就停在第一手 */
+  replay?: boolean;
+}
+
+export class GameScreen {
+  readonly el: HTMLElement;
+  readonly board: BoardView;
+  private vm: GameViewModel | null = null;
+  /** 正在回看第几手（null 表示看最新局面） */
+  private reviewAt: number | null = null;
+  private reviewMoves = -1;
+  private showNumbers = false;
+  private copiedUntil = 0;
+  private menuOpen = false;
+  private stamped = false;
+  private asking: { text: string; yes: string; onYes: () => void } | null = null;
+  private readonly offSettings: () => void;
+
+  private readonly titleEl = h('h1', { class: 'title' });
+  private readonly menuBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '' });
+  private readonly menuEl = h('div', { class: 'menu', role: 'menu' });
+  private readonly topEl = h('section', { class: 'player top' });
+  private readonly bottomEl = h('section', { class: 'player bottom' });
+  private readonly confirmEl = h('div', { class: 'confirm-slot' });
+  private readonly panelEl = h('div', { class: 'panel-stack' });
+  private readonly stripEl = h('div', { class: 'strip' });
+  private readonly actionsEl = h('nav', { class: 'actions' });
+
+  constructor(private readonly opts: { onPlay: (idx: number) => void; onBack: () => void; nav?: (path: string) => void }) {
+    this.board = new BoardView(SIZE, {
+      onPlay: (idx) => opts.onPlay(idx),
+      onGhostChange: () => this.renderConfirm(),
+      confirm: () => settings().confirm,
+    });
+    const back = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('back'), on: { click: () => opts.onBack() } }, icon('back'));
+    this.menuBtn.append(icon('more'));
+    this.menuBtn.addEventListener('click', () => {
+      this.menuOpen = !this.menuOpen;
+      this.renderMenu();
+    });
+    this.el = h(
+      'main',
+      { class: 'game' },
+      h('header', { class: 'bar' }, back, this.titleEl, h('div', { class: 'menu-wrap' }, this.menuBtn, this.menuEl)),
+      h(
+        'div',
+        { class: 'game-body' },
+        h('div', { class: 'board-col' }, this.topEl, h('div', { class: 'board-wrap' }, this.board.el), this.bottomEl),
+        h('div', { class: 'side-col' }, this.confirmEl, this.panelEl, this.stripEl, this.actionsEl),
+      ),
+    );
+    this.el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && this.board.ghostIndex >= 0) this.board.commitGhost();
+      if (e.key === 'Escape' && this.menuOpen) {
+        this.menuOpen = false;
+        this.renderMenu();
+      }
+    });
+    document.addEventListener('click', this.closeMenu, true);
+    this.offSettings = onSettingsChange(() => {
+      this.board.applyLook();
+      if (!settings().confirm) this.board.setGhost(-1);
+      this.renderConfirm();
+      this.renderMenu();
+    });
+  }
+
+  private readonly closeMenu = (e: MouseEvent) => {
+    if (this.menuOpen && !(e.target as Element).closest?.('.menu-wrap')) {
+      this.menuOpen = false;
+      this.renderMenu();
+    }
+  };
+
+  dispose(): void {
+    document.removeEventListener('click', this.closeMenu, true);
+    this.offSettings();
+  }
+
+  /** 在页面里问一句（不用系统弹窗，手机和微信里更可靠） */
+  ask(text: string, yes: string, onYes: () => void): void {
+    this.asking = { text, yes, onYes };
+    this.renderPanels();
+  }
+
+  render(vm: GameViewModel): void {
+    if (!vm.result) this.stamped = false;
+    this.vm = vm;
+    if (vm.result) this.asking = null;
+    if (vm.moves.length !== this.reviewMoves) {
+      this.reviewAt = null;
+      this.reviewMoves = vm.moves.length;
+    }
+    this.titleEl.textContent = vm.title;
+    this.menuBtn.setAttribute('aria-label', t('more'));
+    document.title = `${vm.title} · ${t('appName')}`;
+    this.renderPlayer(this.topEl, vm.top);
+    this.renderPlayer(this.bottomEl, vm.bottom);
+    this.renderBoard();
+    if (vm.ghost !== undefined && vm.ghost >= 0 && vm.canPlay) this.board.setGhost(vm.ghost);
+    this.renderConfirm();
+    this.renderPanels();
+    this.renderStrip();
+    this.renderActions();
+    this.renderMenu();
+  }
+
+  private get at(): number {
+    return this.reviewAt ?? this.vm?.moves.length ?? 0;
+  }
+
+  private get reviewing(): boolean {
+    return this.reviewAt !== null && !!this.vm && this.reviewAt < this.vm.moves.length;
+  }
+
+  /** 跳到第 n 手（复盘按钮、棋谱条都用它） */
+  showMove(n: number): void {
+    const total = this.vm?.moves.length ?? 0;
+    const at = Math.max(0, Math.min(total, n));
+    this.reviewAt = at === total ? null : at;
+    this.renderBoard();
+    this.renderConfirm();
+    this.renderPanels();
+    this.renderStrip();
+  }
+
+  private renderMenu(): void {
+    this.menuEl.hidden = !this.menuOpen;
+    this.menuBtn.setAttribute('aria-expanded', this.menuOpen ? 'true' : 'false');
+    if (!this.menuOpen) return;
+    const st = settings();
+    const toggle = (label: string, on: boolean, flip: () => void) =>
+      h(
+        'button',
+        { type: 'button', class: 'menu-item', role: 'menuitemcheckbox', 'aria-checked': on ? 'true' : 'false', on: { click: flip } },
+        h('span', { text: label }),
+        h('span', { class: on ? 'sw on' : 'sw', 'aria-hidden': 'true' }),
+      );
+    this.menuEl.replaceChildren(
+      toggle(t('confirmMoves'), st.confirm, () => updateSettings({ confirm: !st.confirm })),
+      toggle(t('sound'), st.sound, () => updateSettings({ sound: !st.sound })),
+      toggle(t('showCoords'), st.coords, () => updateSettings({ coords: !st.coords })),
+      h('button', {
+        type: 'button',
+        class: 'menu-item',
+        role: 'menuitem',
+        text: t('language'),
+        on: { click: () => setLang(getLang() === 'zh' ? 'en' : 'zh') },
+      }),
+    );
+    if (this.opts.nav) {
+      this.menuEl.append(h('button', { type: 'button', class: 'menu-item', role: 'menuitem', text: t('moreSettings'), on: { click: () => this.opts.nav?.('/me') } }));
+    }
+  }
+
+  /** 结果印章上的字 */
+  private seal(vm: GameViewModel): string {
+    const r = vm.result;
+    if (!r) return '';
+    if (r.winner === 0) return '和';
+    if (vm.perspective !== undefined) return r.winner === vm.perspective ? '胜' : '负';
+    return r.winner === BLACK ? '黑胜' : '白胜';
+  }
+
+  private renderPlayer(el: HTMLElement, p: PlayerLine): void {
+    const black = p.color === BLACK;
+    const av = h('span', { class: `avatar ${black ? 'b' : 'w'}`, 'aria-hidden': 'true', text: p.avatar ?? (black ? '黑' : '白') });
+    if (p.presence) av.append(h('span', { class: `presence ${p.presence}`, title: t(p.presence) }));
+    el.replaceChildren(
+      av,
+      h('span', { class: 'who' }, h('span', { class: 'name', text: p.label }), h('span', { class: 'sub', text: p.sub ?? '' })),
+      h('span', { class: p.mine && p.active ? 'status urgent' : 'status', text: p.status ?? '' }),
+    );
+    el.classList.toggle('active', !!p.active);
+  }
+
+  private renderBoard(): void {
+    const vm = this.vm;
+    if (!vm) return;
+    const total = vm.moves.length;
+    const at = this.at;
+    const stones = stonesFromMoves(vm.moves, at, SIZE);
+    this.board.update({
+      stones,
+      last: at > 0 ? vm.moves[at - 1] : -1,
+      winLine: vm.result?.line && at === total ? vm.result.line : null,
+      numbers: this.showNumbers ? numbersFromMoves(vm.moves, at, SIZE) : null,
+      turn: vm.canPlay && !vm.result && !this.reviewing ? vm.turnColor : null,
+    });
+  }
+
+  private renderConfirm(): void {
+    const vm = this.vm;
+    this.confirmEl.replaceChildren();
+    if (!vm || vm.result || !vm.canPlay || !settings().confirm || this.reviewing) return;
+    const g = this.board.ghostIndex;
+    const text = h('span', { class: 'confirm-text' });
+    if (g >= 0) text.append(t('preselect'), ' ', h('b', { text: coordName(g) }), ` · ${t('confirmHint')}`);
+    else text.append(t('tapToPlace'));
+    this.confirmEl.append(
+      h(
+        'div',
+        { class: 'confirm-bar' },
+        text,
+        h('button', {
+          class: 'btn seal-btn',
+          type: 'button',
+          text: t('place'),
+          disabled: g < 0,
+          'data-action': 'place',
+          on: { click: () => this.board.commitGhost() },
+        }),
+      ),
+    );
+  }
+
+  private renderPanels(): void {
+    const vm = this.vm;
+    if (!vm) return;
+    const parts: HTMLElement[] = [];
+
+    if (vm.share) {
+      const url = vm.share;
+      const input = h('input', { class: 'share-url', readonly: true, value: url, 'aria-label': t('shareTitle') });
+      input.addEventListener('focus', () => input.select());
+      const copied = Date.now() < this.copiedUntil;
+      const copyBtn = h('button', {
+        class: 'btn seal-btn',
+        type: 'button',
+        text: copied ? t('copied') : t('copy'),
+        on: {
+          click: async () => {
+            try {
+              await navigator.clipboard.writeText(url);
+            } catch {
+              input.select();
+              document.execCommand?.('copy');
+            }
+            this.copiedUntil = Date.now() + 2000;
+            this.renderPanels();
+            setTimeout(() => this.renderPanels(), 2100);
+          },
+        },
+      });
+      const row = h('div', { class: 'share-row' }, input, copyBtn);
+      if (typeof navigator.share === 'function') {
+        row.append(
+          h('button', {
+            class: 'btn line-btn',
+            type: 'button',
+            text: t('share'),
+            on: { click: () => void navigator.share({ title: t('appName'), text: t('shareText'), url }).catch(() => undefined) },
+          }),
+        );
+      }
+      parts.push(h('div', { class: 'card share' }, h('p', { class: 'card-title', text: t('shareTitle') }), row));
+    }
+
+    if (this.asking) {
+      const a = this.asking;
+      const close = () => {
+        this.asking = null;
+        this.renderPanels();
+      };
+      parts.push(
+        h(
+          'div',
+          { class: 'card ask', role: 'alertdialog' },
+          h('p', { text: a.text }),
+          this.buttons([
+            {
+              id: 'ask-yes',
+              label: a.yes,
+              primary: true,
+              onClick: () => {
+                close();
+                a.onYes();
+              },
+            },
+            { id: 'ask-no', label: t('cancel'), onClick: close },
+          ]),
+        ),
+      );
+    }
+
+    if (vm.notice) {
+      parts.push(
+        h(
+          'div',
+          { class: 'card notice', role: 'status' },
+          h('p', { text: vm.notice.text }),
+          vm.notice.actions?.length ? this.buttons(vm.notice.actions) : null,
+        ),
+      );
+    }
+
+    if (vm.result) {
+      const seal = this.seal(vm);
+      const anim = !this.stamped && !vm.replay;
+      this.stamped = true;
+      parts.push(
+        h(
+          'section',
+          { class: anim ? 'result anim' : 'result', role: 'status' },
+          h(
+            'div',
+            { class: 'result-head' },
+            h('span', { class: `stamp ${seal === '负' ? 'hollow' : seal === '和' ? 'grey' : ''}${seal.length > 1 ? ' two' : ''}`, 'aria-hidden': 'true', text: seal }),
+            h(
+              'div',
+              null,
+              h('p', { class: 'result-title', text: vm.resultText ?? '' }),
+              vm.resultSub ? h('p', { class: 'result-sub', text: vm.resultSub }) : null,
+            ),
+          ),
+          vm.endActions?.length ? this.endButtons(vm.endActions) : null,
+        ),
+      );
+    }
+
+    if (vm.result || this.reviewing) parts.push(this.reviewBar(vm));
+    this.panelEl.replaceChildren(...parts);
+  }
+
+  private reviewBar(vm: GameViewModel): HTMLElement {
+    const total = vm.moves.length;
+    const at = this.at;
+    const btn = (name: IconName, title: string, n: number, off: boolean) =>
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': title, title, disabled: off, on: { click: () => this.showMove(n) } }, icon(name));
+    return h(
+      'div',
+      { class: 'review-bar' },
+      btn('first', t('first'), 0, at === 0),
+      btn('prev', t('prev'), at - 1, at === 0),
+      h('span', { class: 'review-pos', text: t('moveOf', { n: at, total }) }),
+      btn('next', t('next'), at + 1, at === total),
+      btn('last', t('last'), total, at === total),
+    );
+  }
+
+  private renderStrip(): void {
+    const vm = this.vm;
+    if (!vm) return;
+    const at = this.at;
+    const items: HTMLElement[] = [h('span', { class: 'strip-label', text: t('moveList') })];
+    vm.moves.forEach((m, i) => {
+      items.push(
+        h('button', {
+          type: 'button',
+          class: i + 1 === at ? 'mv cur' : 'mv',
+          'aria-current': i + 1 === at ? 'step' : false,
+          text: `${i + 1} ${coordName(m)}`,
+          on: { click: () => this.showMove(i + 1) },
+        }),
+      );
+    });
+    if (!vm.result && !this.reviewing) items.push(h('span', { class: 'mv next', text: `${vm.moves.length + 1} …` }));
+    const list = h('div', { class: 'strip-list' }, ...items);
+    this.stripEl.replaceChildren(list);
+    if (this.reviewing && !vm.result) {
+      this.stripEl.append(h('button', { type: 'button', class: 'chip back-now', text: t('backToNow'), on: { click: () => this.showMove(vm.moves.length) } }));
+    }
+    const cur = list.querySelector<HTMLElement>('.cur, .next');
+    requestAnimationFrame(() => {
+      if (cur) list.scrollLeft = cur.offsetLeft - list.clientWidth / 2 + cur.clientWidth / 2;
+    });
+  }
+
+  private buttons(list: ActionDef[]): HTMLElement {
+    return h(
+      'div',
+      { class: 'btn-row' },
+      ...list.map((a) =>
+        h('button', {
+          class: a.primary ? 'btn seal-btn' : 'btn line-btn',
+          type: 'button',
+          'data-action': a.id,
+          disabled: !!a.disabled,
+          text: a.label,
+          on: { click: () => a.onClick() },
+        }),
+      ),
+    );
+  }
+
+  /** 终局按钮：主按钮占一整行，其余并排 */
+  private endButtons(list: ActionDef[]): HTMLElement {
+    const [first, ...rest] = list;
+    const mk = (a: ActionDef) =>
+      h('button', {
+        class: a.primary ? 'btn seal-btn' : 'btn line-btn',
+        type: 'button',
+        'data-action': a.id,
+        disabled: !!a.disabled,
+        text: a.label,
+        on: { click: () => a.onClick() },
+      });
+    return h('div', { class: 'end-buttons' }, mk(first), rest.length ? h('div', { class: 'btn-row' }, ...rest.map(mk)) : null);
+  }
+
+  private renderActions(): void {
+    const vm = this.vm;
+    if (!vm) return;
+    const list: ActionDef[] = [
+      ...vm.actions,
+      {
+        id: 'numbers',
+        label: t('showNumbers'),
+        icon: 'numbers',
+        onClick: () => {
+          this.showNumbers = !this.showNumbers;
+          this.renderBoard();
+          this.renderActions();
+        },
+      },
+    ];
+    this.actionsEl.setAttribute('aria-label', t('gameActions'));
+    this.actionsEl.replaceChildren(
+      ...list.map((a) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            class: a.id === 'numbers' && this.showNumbers ? 'act on' : 'act',
+            'data-action': a.id,
+            disabled: !!a.disabled,
+            'aria-pressed': a.id === 'numbers' ? (this.showNumbers ? 'true' : 'false') : false,
+            on: { click: () => a.onClick() },
+          },
+          icon(a.icon ?? 'list'),
+          h('span', { text: a.label }),
+        ),
+      ),
+    );
+  }
+}

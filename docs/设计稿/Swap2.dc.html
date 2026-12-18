@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>职业规则 · Swap2 开局选择</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&amp;family=Noto+Serif+SC:wght@400;600;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+@keyframes qp-sheet{from{transform:translateY(40px);opacity:0}}
+@media (prefers-reduced-motion: reduce){[data-anim]{animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; background: #f1eadb; color: #1c1a17; font-family: -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif; overflow: hidden">
+  <header style="position: relative; display: flex; align-items: center; height: 44px; margin-top: 48px; padding: 0 8px">
+    <span style="width: 44px"></span>
+    <div style="flex: 1; text-align: center">
+      <p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600; letter-spacing: 1px">快速匹配 · 开局</p>
+      <p style="margin: 0; font-size: 11px; color: #5e574c">职业规则 · 5 分钟 + 每步 5 秒</p>
+    </div>
+    <span style="width: 44px"></span>
+  </header>
+  <div style="position: relative; display: flex; justify-content: center; margin-top: 70px">
+    <dc-import name="Board" size="{{ 366 }}" moves="h8 j9 j7" show-last="{{ false }}" hint-size="366px,366px"></dc-import>
+  </div>
+  <div style="position: absolute; inset: 0; background: rgba(28,26,23,.2)"></div>
+
+  <section role="dialog" aria-label="选择执子" style="position: absolute; left: 0; right: 0; bottom: 0; background: #f1eadb; border-top: 3px solid #1c1a17; padding: 22px 22px 40px; animation: qp-sheet .35s cubic-bezier(.2,.8,.3,1) both" data-anim="sheet">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span style="width: 40px; height: 40px; border-radius: 3px; background: #3d5a66; color: #f1eadb; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 18px">云</span>
+      <p style="margin: 0; flex: 1; font-size: 15px; line-height: 1.5"><span style="font-family: 'Noto Serif SC', serif; font-weight: 600">云中客</span> 摆好了开局三子。<br>现在由你来选。</p>
+      <span style="font-family: 'Noto Serif SC', serif; font-size: 20px; color: #b5382a">0:24</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 18px">
+      <button type="button" style="display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 16px; border: 1.5px solid #1c1a17; background: transparent; border-radius: 3px; text-align: left; color: #1c1a17">
+        <span style="width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255,255,255,.11), rgba(255,255,255,0) 70%), radial-gradient(circle at 42% 38%, #2c2d2b 0%, #1a1b1a 38%, #0f0f0f 72%, #0a0a0a 100%); flex: none"></span>
+        <span style="flex: 1"><span style="display: block; font-family: 'Noto Serif SC', serif; font-size: 18px; font-weight: 600; letter-spacing: 1px">执黑</span><span style="display: block; font-size: 12px; color: #5e574c">对方执白，接着下第四手</span></span>
+      </button>
+      <button type="button" style="display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 16px; border: 1.5px solid #1c1a17; background: transparent; border-radius: 3px; text-align: left; color: #1c1a17">
+        <span style="width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255,255,255,.9), rgba(255,255,255,0) 70%), repeating-radial-gradient(ellipse 160% 90% at 50% 140%, rgba(150,130,100,0) 0 8%, rgba(150,130,100,.035) 8% 8.8%), radial-gradient(circle at 46% 42%, #fdfcf9 0%, #f7f4ee 45%, #ebe6db 82%, #ddd6c6 100%); box-shadow: inset 0 0 0 1px rgba(90,70,40,.4); flex: none"></span>
+        <span style="flex: 1"><span style="display: block; font-family: 'Noto Serif SC', serif; font-size: 18px; font-weight: 600; letter-spacing: 1px">执白</span><span style="display: block; font-size: 12px; color: #5e574c">你来下第四手</span></span>
+      </button>
+      <button type="button" style="display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 16px; border: 0; background: #b5382a; border-radius: 3px; text-align: left; color: #f7f1e4">
+        <span style="width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; flex: none; font-family: 'Noto Serif SC', serif; font-size: 20px; font-weight: 900">+2</span>
+        <span style="flex: 1"><span style="display: block; font-family: 'Noto Serif SC', serif; font-size: 18px; font-weight: 600; letter-spacing: 1px">再放两子</span><span style="display: block; font-size: 12px; color: #f0d6cf">一黑一白，然后让对方选颜色</span></span>
+      </button>
+    </div>
+    <p style="margin: 14px 0 0; font-size: 12px; color: #5e574c; line-height: 1.6">Swap2：先手方摆三子，后手方选颜色或再加两子。这样摆的人不敢摆对自己太有利的局面。看不懂？在"新手教学"第五课有图解。</p>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

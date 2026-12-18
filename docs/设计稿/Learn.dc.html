@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>新手教学 · 第四课</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&amp;family=Noto+Serif+SC:wght@400;600;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; background: #f1eadb; color: #1c1a17; font-family: -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif; overflow: hidden">
+  <svg width="100%" height="100%" style="position: absolute; inset: 0; pointer-events: none" aria-hidden="true"><filter id="pg"><feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="3" seed="2" result="m"></feTurbulence><feColorMatrix in="m" values="0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .07 0" result="mo"></feColorMatrix><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="5" result="g"></feTurbulence><feColorMatrix in="g" values="0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .06 0" result="gr"></feColorMatrix><feMerge><feMergeNode in="mo"></feMergeNode><feMergeNode in="gr"></feMergeNode></feMerge></filter><rect width="100%" height="100%" filter="url(#pg)"></rect></svg>
+
+  <header style="position: relative; display: flex; align-items: center; gap: 12px; height: 44px; margin-top: 48px; padding: 0 14px 0 8px">
+    <a href="Home.dc.html" aria-label="退出教学" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
+    <div style="flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px" aria-label="第 4 课，共 5 课">
+      <span style="height: 5px; background: #1c1a17"></span><span style="height: 5px; background: #1c1a17"></span><span style="height: 5px; background: #1c1a17"></span><span style="height: 5px; background: #b5382a"></span><span style="height: 5px; background: rgba(28,26,23,.18)"></span>
+    </div>
+    <span style="font-family: 'Noto Serif SC', serif; font-size: 14px; color: #5e574c">4 / 5</span>
+  </header>
+
+  <section style="position: relative; padding: 18px 24px 0">
+    <p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 13px; color: #b5382a; letter-spacing: 2px">第四课 · 四三</p>
+    <h1 style="margin: 4px 0 0; font-family: 'Noto Serif SC', serif; font-size: 30px; font-weight: 900; letter-spacing: 1px">一手棋，两个威胁</h1>
+    <p style="margin: 10px 0 0; font-size: 15px; line-height: 1.65; color: #3a352e">一手同时做成"冲四"和"活三"。对方只能挡住一个，另一个就会连成五子。这是五子棋里最常见的取胜方法。</p>
+  </section>
+
+  <div style="position: relative; display: flex; justify-content: center; margin-top: 16px">
+    <dc-import name="Board" size="{{ 320 }}" extra="bh8 bj8 bk8 bl10 bl11 wg8 wh9 wk10 wm12" marks="l8:ring:?" hint-size="320px,320px"></dc-import>
+  </div>
+
+  <section style="position: relative; margin: 16px 24px 0; padding: 12px 14px 12px 17px; background: #e8dfcb; color: #1c1a17; box-shadow: inset 0 0 0 1px rgba(28,26,23,.12), inset 3px 0 0 #1c1a17; border-radius: 2px">
+    <p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600">你来试试</p>
+    <p style="margin: 4px 0 0; font-size: 14px; color: #5e574c; line-height: 1.55">虚线圈那一点，横着是冲四，竖着是活三。点它，看看白棋怎么挡都挡不住。</p>
+  </section>
+
+  <div style="position: absolute; left: 24px; right: 24px; bottom: 40px; display: flex; gap: 10px">
+    <button type="button" style="flex: 1; height: 52px; border: 1.5px solid #1c1a17; background: transparent; border-radius: 3px; font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600; letter-spacing: 1px; color: #1c1a17">上一课</button>
+    <button type="button" style="flex: 2; height: 52px; border: 0; background: #b5382a; border-radius: 3px; font-family: 'Noto Serif SC', serif; font-size: 17px; font-weight: 600; letter-spacing: 3px; color: #f7f1e4">下一课</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

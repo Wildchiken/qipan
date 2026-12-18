@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>分享图 · 3:4</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&amp;family=Noto+Serif+SC:wght@400;600;900&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 540px; height: 720px; box-sizing: border-box; padding: 40px 48px; background: #f1eadb; color: #1c1a17; font-family: -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif; overflow: hidden">
+  <svg width="100%" height="100%" style="position: absolute; inset: 0; pointer-events: none" aria-hidden="true"><filter id="pg"><feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="3" seed="2" result="m"></feTurbulence><feColorMatrix in="m" values="0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .07 0" result="mo"></feColorMatrix><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="5" result="g"></feTurbulence><feColorMatrix in="g" values="0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .06 0" result="gr"></feColorMatrix><feMerge><feMergeNode in="mo"></feMergeNode><feMergeNode in="gr"></feMergeNode></feMerge></filter><rect width="100%" height="100%" filter="url(#pg)"></rect></svg>
+  <div style="position: absolute; inset: 16px; box-shadow: inset 0 0 0 2px #1c1a17, inset 0 0 0 6px #f1eadb, inset 0 0 0 7px #1c1a17; pointer-events: none"></div>
+
+  <header style="position: relative; display: flex; align-items: flex-start; justify-content: space-between">
+    <div>
+      <p style="margin: 0; font-family: 'Ma Shan Zheng', cursive; font-size: 76px; line-height: .95">一局五子</p>
+      <p style="margin: 10px 0 0; font-family: 'Noto Serif SC', serif; font-size: 17px; letter-spacing: 1px"><span style="font-weight: 900">墨守</span> 执黑　对　<span style="font-weight: 900">电脑 · 中级</span> 执白</p>
+    </div>
+    <p style="position: absolute; right: 0; top: 4px; margin: 0; white-space: nowrap; writing-mode: vertical-rl; font-family: 'Noto Serif SC', serif; font-size: 14px; letter-spacing: 2px; color: #5e574c">二〇二六年十二月十八日</p>
+  </header>
+
+  <div style="position: relative; display: flex; justify-content: center; margin-top: 22px">
+    <dc-import name="Board" size="{{ 384 }}" moves="h8 h9 j8 g9 k8 l9 j7 j10 l8 m8 g8" win="g8 l8" show-last="{{ false }}" hint-size="384px,384px"></dc-import>
+    <span style="position: absolute; right: 30px; bottom: -16px; width: 84px; height: 84px; background: #b5382a; color: #f7f1e4; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 28px; writing-mode: vertical-rl; letter-spacing: 1px; border-radius: 4px; box-shadow: inset 0 0 0 3px #b5382a, inset 0 0 0 5px rgba(247,241,228,.6); transform: rotate(-7deg); opacity: .94">黑胜</span>
+  </div>
+
+  <footer style="position: absolute; left: 48px; right: 48px; bottom: 40px; display: flex; align-items: flex-end; gap: 16px">
+    <div style="flex: 1">
+      <p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 15px; font-weight: 600">五子连珠 · 共 11 手</p>
+      <p style="margin: 4px 0 0; font-size: 13px; color: #5e574c">扫码看完整回放，或者来下一盘：免登录，打开就下</p>
+      <p style="margin: 4px 0 0; font-family: 'Noto Serif SC', serif; font-size: 13px; color: #8e8574">[网站名] · [网址]</p>
+    </div>
+    <div style="width: 74px; height: 74px; flex: none; box-shadow: inset 0 0 0 1.5px #1c1a17; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #5e574c">二维码</div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":540,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

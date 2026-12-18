@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>联机对局 · 计时与表情</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&amp;family=Noto+Serif+SC:wght@400;600;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:#b5382a}
+@keyframes qp-pop{from{opacity:0;transform:translateY(6px) scale(.9)}}
+@media (prefers-reduced-motion: reduce){[data-anim]{animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; background: #f1eadb; color: #1c1a17; font-family: -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif; overflow: hidden">
+  <svg width="100%" height="100%" style="position: absolute; inset: 0; pointer-events: none" aria-hidden="true"><filter id="pg"><feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="3" seed="2" result="m"></feTurbulence><feColorMatrix in="m" values="0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .07 0" result="mo"></feColorMatrix><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="5" result="g"></feTurbulence><feColorMatrix in="g" values="0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .06 0" result="gr"></feColorMatrix><feMerge><feMergeNode in="mo"></feMergeNode><feMergeNode in="gr"></feMergeNode></feMerge></filter><rect width="100%" height="100%" filter="url(#pg)"></rect></svg>
+
+  <header style="position: relative; display: flex; align-items: center; height: 44px; margin-top: 48px; padding: 0 8px">
+    <a href="Home.dc.html" aria-label="返回" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <div style="flex: 1; text-align: center">
+      <p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600; letter-spacing: 1px">约朋友下 · 第三局</p>
+      <p style="margin: 0; font-size: 11px; color: #5e574c; letter-spacing: 1px">职业规则 · 5 分钟 + 每步 5 秒</p>
+    </div>
+    <button type="button" aria-label="分享对局链接" style="width: 44px; height: 44px; border: 0; background: none; color: #1c1a17; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 8 5-5 5 5"></path><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"></path></svg></button>
+  </header>
+
+  <div style="position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px">
+    <span style="position: relative; width: 38px; height: 38px; border-radius: 3px; background: #3d5a66; color: #f1eadb; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 18px">云<span style="position: absolute; right: -3px; bottom: -3px; width: 10px; height: 10px; border-radius: 50%; background: #5b8a6a; box-shadow: 0 0 0 2px #f1eadb"></span></span>
+    <span style="flex: 1"><span style="display: block; font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600">云中客</span><span style="display: block; font-size: 12px; color: #5e574c">执白 · 在线</span></span>
+    <span style="display: inline-flex; align-items: center; height: 42px; padding: 0 14px; box-shadow: inset 0 0 0 1.5px rgba(28,26,23,.28); border-radius: 3px; font-family: 'Noto Serif SC', serif; font-size: 24px; color: #5e574c; letter-spacing: 1px">3:07</span>
+    <span style="position: absolute; left: 120px; top: 52px; z-index: 2; background: #3d5a66; color: #f3ede0; border-radius: 2px; padding: 4px 9px; font-family: 'Noto Serif SC', serif; font-size: 13px; font-weight: 600; letter-spacing: 1px; box-shadow: 0 2px 6px rgba(30,40,45,.25); animation: qp-pop .3s ease-out both" data-anim="pop">好棋</span>
+  </div>
+
+  <div style="position: relative; display: flex; justify-content: center">
+    <dc-import name="Board" size="{{ 366 }}" moves="h8 j9 j7 g8 k8 h9 k10 j10 g7 j8 l9 j11" marks="j12:ban k7:ban" hint-size="366px,366px"></dc-import>
+  </div>
+
+  <div style="position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 18px 0">
+    <span style="width: 38px; height: 38px; border-radius: 3px; background: #1c1a17; color: #f1eadb; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 18px">墨</span>
+    <span style="flex: 1"><span style="display: block; font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600">你 · 墨守</span><span style="display: block; font-size: 12px; color: #b5382a">执黑 · 轮到你</span></span>
+    <span style="display: inline-flex; align-items: center; height: 42px; padding: 0 14px; background: #1c1a17; color: #f1eadb; border-radius: 3px; font-family: 'Noto Serif SC', serif; font-size: 24px; font-weight: 600; letter-spacing: 1px; box-shadow: inset 0 -3px 0 #b5382a">4:52</span>
+  </div>
+
+  <div style="position: relative; display: flex; align-items: center; justify-content: space-between; margin: 14px 18px 0; padding: 10px 0; border-top: 1px solid rgba(28,26,23,.16); border-bottom: 1px solid rgba(28,26,23,.16)">
+    <span style="font-size: 13px; color: #5e574c"><span style="color: #b5382a">×</span> 是黑棋的禁手点（三三、四四、长连）</span>
+    <span style="font-family: 'Noto Serif SC', serif; font-size: 15px"><span style="color: #8e8574; font-size: 12px; margin-right: 6px">比分</span>2 : 1</span>
+  </div>
+
+  <div style="position: relative; display: flex; gap: 8px; padding: 12px 18px 0; overflow: hidden" aria-label="快捷短语">
+    <button type="button" style="flex: none; height: 36px; padding: 0 14px; border: 1px solid rgba(28,26,23,.3); background: transparent; border-radius: 18px; font-family: 'Noto Serif SC', serif; font-size: 14px; color: #1c1a17">你好</button>
+    <button type="button" style="flex: none; height: 36px; padding: 0 14px; border: 1px solid rgba(28,26,23,.3); background: transparent; border-radius: 18px; font-family: 'Noto Serif SC', serif; font-size: 14px; color: #1c1a17">好棋</button>
+    <button type="button" style="flex: none; height: 36px; padding: 0 14px; border: 1px solid rgba(28,26,23,.3); background: transparent; border-radius: 18px; font-family: 'Noto Serif SC', serif; font-size: 14px; color: #1c1a17">稍等</button>
+    <button type="button" style="flex: none; height: 36px; padding: 0 14px; border: 1px solid rgba(28,26,23,.3); background: transparent; border-radius: 18px; font-family: 'Noto Serif SC', serif; font-size: 14px; color: #1c1a17">失误了</button>
+    <button type="button" style="flex: none; height: 36px; padding: 0 14px; border: 1px solid rgba(28,26,23,.3); background: transparent; border-radius: 18px; font-family: 'Noto Serif SC', serif; font-size: 14px; color: #1c1a17">谢谢</button>
+  </div>
+
+  <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 92px; box-sizing: border-box; padding: 8px 18px 30px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))" aria-label="对局操作">
+    <button type="button" style="display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; color: #1c1a17"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h11a5 5 0 0 1 0 10h-3"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px">请求悔棋</span></button>
+    <button type="button" style="display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; color: #1c1a17"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16"></path><path d="M4 8h16" opacity=".4"></path><path d="M4 16h16" opacity=".4"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px">求和</span></button>
+    <a href="Result.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #1c1a17"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"></path><path d="M5 4h11l-2 4 2 4H5"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px">认输</span></a>
+    <button type="button" style="display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; color: #1c1a17"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px">棋谱</span></button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
