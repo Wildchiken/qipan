@@ -17,6 +17,8 @@ export interface BoardState {
   turn: Color | null;
   /** 复盘标注：棋子右上角的小印（好/疑/败），或者虚线圈出的推荐点 */
   notes?: BoardNote[] | null;
+  /** 黑棋禁手点：画 ×，本机执黑时不能下 */
+  banned?: readonly number[] | null;
 }
 
 export interface BoardNote {
@@ -236,6 +238,14 @@ export class BoardView {
       this.marksEl.append(m);
     }
 
+    for (const i of this.state.banned ?? []) {
+      if (stones[i]) continue;
+      const m = document.createElement('span');
+      m.className = 'ban-mark';
+      m.setAttribute('style', this.pos(i));
+      this.marksEl.append(m);
+    }
+
     if (last >= 0 && stones[last] && !numbers && !winLine?.length && !this.state.notes?.length) {
       const m = document.createElement('span');
       m.className = 'last-mark';
@@ -272,7 +282,8 @@ export class BoardView {
   }
 
   private free(idx: number): boolean {
-    return idx >= 0 && !this.state.stones[idx];
+    if (idx < 0 || this.state.stones[idx]) return false;
+    return !(this.state.turn === BLACK && this.state.banned?.includes(idx));
   }
 
   private confirmOn(): boolean {

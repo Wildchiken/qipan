@@ -1,0 +1,258 @@
+import { describe, expect, it } from 'vitest';
+import { BLACK, WHITE, SIZE } from '../src/game/rules.ts';
+import {
+  ABANDON_MS,
+  JOIN_MS,
+  actorPid,
+  apply,
+  freshRoom,
+  initMatch,
+  join,
+  loadRoom,
+  needsRating,
+  nextDeadline,
+  seatOf,
+  setPresence,
+  tick,
+  viewFor,
+  type RoomState,
+} from '../src/shared/room-logic.ts';
+import { pickPairs, rate } from '../src/shared/rating.ts';
+
+const at = (x: number, y: number) => y * SIZE + x;
+const A = 'player-aaaa';
+const B = 'player-bbbb';
+
+/** 两个人进一个约朋友房间：A 先进（执黑或按规则随机），返回房间 */
+function friendRoom(cfg: Partial<RoomState['cfg']> = {}, now = 0): RoomState {
+  const s = freshRoom(now);
+  join(s, A, { want: 'black', cfg }, now, () => 0.1);
+  join(s, B, {}, now);
+  return s;
+}
+
+/** 当前该下的人下一手 */
+function play(s: RoomState, idx: number, now = 0): boolean {
+  const p = actorPid(s);
+  if (!p) return false;
+  return apply(s, p, { t: 'move', idx, n: s.moves.length }, now);
+}
+
+describe('房间：自由规则', () => {
+  it('两人进来开始，连五结束并记比分，再来一局换先后手', () => {
+    const s = friendRoom();
+    expect(s.status).toBe('playing');
+    expect(seatOf(s, A)).toBe('black');
+    // 黑在第 7 行连五，白在第 8 行陪着
+    for (let i = 0; i < 4; i++) {
+      expect(play(s, at(3 + i, 7))).toBe(true);
+      expect(play(s, at(3 + i, 8))).toBe(true);
+    }
+    expect(play(s, at(7, 7))).toBe(true);
+    expect(s.status).toBe('ended');
+    expect(s.result?.winner).toBe(BLACK);
+    expect(s.score[A]).toBe(1);
+    apply(s, A, { t: 'rematch' }, 0);
+    apply(s, B, { t: 'rematch' }, 0);
+    expect(s.status).toBe('playing');
+    expect(seatOf(s, B)).toBe('black');
+    expect(s.game).toBe(2);
+    const v = viewFor(s, A, new Set([A, B]), 0, 0);
+    expect(v.score).toEqual({ black: 0, white: 1 });
+  });
+
+  it('不是自己的回合不能下；悔棋只在不计时的局里', () => {
+    const s = friendRoom();
+    expect(apply(s, B, { t: 'move', idx: at(7, 7), n: 0 }, 0)).toBe(false);
+    play(s, at(7, 7));
+    expect(apply(s, A, { t: 'undo' }, 0)).toBe(true);
+    expect(apply(s, B, { t: 'undo-reply', ok: true }, 0)).toBe(true);
+    expect(s.moves).toEqual([]);
+
+    const timed = friendRoom({ tc: '3+2' });
+    play(timed, at(7, 7));
+    expect(apply(timed, A, { t: 'undo' }, 0)).toBe(false);
+  });
+
+  it('求和：对方同意就和棋，不记比分', () => {
+    const s = friendRoom();
+    play(s, at(7, 7));
+    expect(apply(s, B, { t: 'draw' }, 0)).toBe(true);
+    expect(apply(s, B, { t: 'draw-reply', ok: true }, 0)).toBe(false); // 不能自己答应
+    expect(apply(s, A, { t: 'draw-reply', ok: true }, 0)).toBe(true);
+    expect(s.result).toEqual({ winner: 0, reason: 'agreed' });
+    expect(s.score).toEqual({});
+  });
+});
+
+describe('房间：职业规则 Swap2', () => {
+  const opening = [at(7, 7), at(8, 6), at(8, 8)];
+
+  it('摆三子后，后手方选执白：接着下第四手', () => {
+    const s = friendRoom({ rule: 'renju' });
+    const opener = actorPid(s)!;
+    const other = opener === A ? B : A;
+    expect(s.opening?.stage).toBe('place3');
+    opening.forEach((m) => expect(play(s, m)).toBe(true));
+    expect(s.opening?.stage).toBe('choose');
+    expect(actorPid(s)).toBe(other);
+    // 选择阶段不能落子
+    expect(apply(s, other, { t: 'move', idx: at(1, 1), n: 3 }, 0)).toBe(false);
+    expect(apply(s, other, { t: 'choose', pick: 'white' }, 0)).toBe(true);
+    expect(s.opening).toBeNull();
+    expect(seatOf(s, other)).toBe('white');
+    expect(actorPid(s)).toBe(other);
+  });
+
+  it('后手方选执黑：换座位，摆子的人下第四手', () => {
+    const s = friendRoom({ rule: 'renju' });
+    const opener = actorPid(s)!;
+    const other = opener === A ? B : A;
+    opening.forEach((m) => play(s, m));
+    apply(s, other, { t: 'choose', pick: 'black' }, 0);
+    expect(seatOf(s, other)).toBe('black');
+    expect(seatOf(s, opener)).toBe('white');
+    expect(actorPid(s)).toBe(opener);
+  });
+
+  it('再放两子，然后摆三子的人选颜色', () => {
+    const s = friendRoom({ rule: 'renju' });
+    const opener = actorPid(s)!;
+    const other = opener === A ? B : A;
+    opening.forEach((m) => play(s, m));
+    apply(s, other, { t: 'choose', pick: 'place2' }, 0);
+    expect(actorPid(s)).toBe(other);
+    play(s, at(6, 6));
+    play(s, at(9, 9));
+    expect(s.opening?.stage).toBe('choose2');
+    expect(actorPid(s)).toBe(opener);
+    expect(apply(s, opener, { t: 'choose', pick: 'place2' }, 0)).toBe(false);
+    apply(s, opener, { t: 'choose', pick: 'white' }, 0);
+    expect(seatOf(s, opener)).toBe('white');
+    expect(s.moves.length).toBe(5);
+    expect(actorPid(s)).toBe(opener); // 第六手是白棋
+  });
+
+  it('再来一局换另一个人摆开局（不管上一盘谁执黑）', () => {
+    const s = friendRoom({ rule: 'renju' });
+    const opener = actorPid(s)!;
+    const other = opener === A ? B : A;
+    opening.forEach((m) => play(s, m));
+    apply(s, other, { t: 'choose', pick: 'black' }, 0); // 换座位：摆子的人执白
+    apply(s, opener, { t: 'resign' }, 0);
+    apply(s, A, { t: 'rematch' }, 0);
+    apply(s, B, { t: 'rematch' }, 0);
+    expect(s.opening?.stage).toBe('place3');
+    expect(actorPid(s)).toBe(other);
+    expect(seatOf(s, other)).toBe('black');
+  });
+
+  it('开局之后黑棋不能下禁手', () => {
+    const s = friendRoom({ rule: 'renju' });
+    const other = actorPid(s) === A ? B : A;
+    // 开局：黑 (6,7)，白 (0,0)，黑 (8,5)
+    [at(6, 7), at(0, 0), at(8, 5)].forEach((m) => play(s, m));
+    apply(s, other, { t: 'choose', pick: 'white' }, 0);
+    play(s, at(0, 2)); // 白
+    play(s, at(7, 7)); // 黑
+    play(s, at(0, 4)); // 白
+    play(s, at(8, 6)); // 黑：现在 (8,7) 是三三
+    play(s, at(0, 6)); // 白
+    expect(play(s, at(8, 7))).toBe(false);
+    expect(play(s, at(10, 10))).toBe(true);
+  });
+});
+
+describe('房间：计时和掉线', () => {
+  it('走时间、每步加秒、超时判负', () => {
+    const s = friendRoom({ tc: '3+2' }, 0);
+    expect(s.clock?.left[A]).toBe(180_000);
+    play(s, at(7, 7), 10_000); // 黑用了 10 秒，加 2 秒
+    expect(s.clock?.left[A]).toBe(172_000);
+    expect(nextDeadline(s)).toBe(10_000 + 180_000);
+    const v = viewFor(s, A, new Set([A, B]), 0, 40_000);
+    expect(v.clock?.left.white).toBe(150_000);
+    expect(v.clock?.running).toBe('white');
+    expect(tick(s, 189_000)).toBe(false);
+    expect(tick(s, 190_001)).toBe(true);
+    expect(s.result).toEqual({ winner: BLACK, reason: 'timeout' });
+  });
+
+  it('计时局掉线一分钟判负，回来就不算', () => {
+    const s = friendRoom({ tc: '5+5' }, 0);
+    expect(setPresence(s, new Set([A]), 1000)).toBe(true);
+    expect(s.away[B]).toBe(1000);
+    setPresence(s, new Set([A, B]), 20_000);
+    expect(s.away[B]).toBeUndefined();
+    setPresence(s, new Set([A]), 30_000);
+    expect(tick(s, 30_000 + ABANDON_MS - 1)).toBe(false);
+    expect(tick(s, 30_000 + ABANDON_MS)).toBe(true);
+    expect(s.result).toEqual({ winner: BLACK, reason: 'abandon' });
+  });
+
+  it('不计时的朋友局掉线不判负', () => {
+    const s = friendRoom();
+    expect(setPresence(s, new Set([A]), 0)).toBe(false);
+    expect(tick(s, 10 * ABANDON_MS)).toBe(false);
+  });
+});
+
+describe('房间：快速匹配', () => {
+  const cfg = { tc: '3+2' as const, rule: 'renju' as const, rated: true, kind: 'match' as const };
+
+  it('座位预先定好，两人都进来才开始；别人只能观战', () => {
+    const s = freshRoom(0);
+    initMatch(s, cfg, { pid: A, r: 1500, n: 0 }, { pid: B, r: 1520, n: 3 }, 0);
+    expect(join(s, 'stranger-1', {}, 0)).toBe(false);
+    join(s, A, {}, 1000);
+    expect(s.status).toBe('waiting');
+    join(s, B, {}, 2000);
+    expect(s.status).toBe('playing');
+    expect(s.opening?.stage).toBe('place3');
+    expect(viewFor(s, A, new Set([A, B]), 0, 2000).ratings?.white).toEqual({ r: 1520, n: 3 });
+    apply(s, A, { t: 'resign' }, 3000);
+    expect(needsRating(s)).toBe(true);
+  });
+
+  it('有人 30 秒没进来就取消，不计分', () => {
+    const s = freshRoom(0);
+    initMatch(s, cfg, { pid: A, r: 1500, n: 0 }, { pid: B, r: 1500, n: 0 }, 0);
+    join(s, A, {}, 0);
+    expect(nextDeadline(s)).toBe(JOIN_MS);
+    expect(tick(s, JOIN_MS)).toBe(true);
+    expect(s.result?.reason).toBe('aborted');
+    expect(needsRating(s)).toBe(false);
+    expect(apply(s, A, { t: 'rematch' }, JOIN_MS)).toBe(false);
+  });
+
+  it('老版本房间能读出来', () => {
+    const s = loadRoom({ v: 1, seats: { black: A, white: B }, moves: [1], status: 'playing', result: null, undo: null, rematch: { black: false, white: false }, game: 1, updatedAt: 5 }, 10);
+    expect(s.cfg.rule).toBe('free');
+    expect(actorPid(s)).toBe(B);
+    expect(seatOf(s, B)).toBe('white');
+    expect(WHITE).toBe(2);
+  });
+});
+
+describe('等级分和配对', () => {
+  it('同分对局赢家加分，输家减同样多', () => {
+    const [a, b] = rate({ r: 1500, n: 20 }, { r: 1500, n: 20 }, 1);
+    expect(a.r - 1500).toBe(16);
+    expect(b.r - 1500).toBe(-16);
+    expect(a.n).toBe(21);
+  });
+
+  it('同时限、分差不大的先配；分差太大要等久一点', () => {
+    const now = 100_000;
+    const seekers = [
+      { id: 1, pid: 'a', tc: '5+5' as const, r: 1500, since: now },
+      { id: 2, pid: 'b', tc: '3+2' as const, r: 1500, since: now },
+      { id: 3, pid: 'c', tc: '5+5' as const, r: 1560, since: now },
+      { id: 4, pid: 'd', tc: '3+2' as const, r: 1900, since: now },
+    ];
+    const pairs = pickPairs(seekers, now);
+    expect(pairs.map(([x, y]) => [x.pid, y.pid])).toEqual([['a', 'c']]);
+    const later = pickPairs(seekers, now + 20_000);
+    expect(later.length).toBe(2);
+  });
+});

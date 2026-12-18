@@ -1,6 +1,6 @@
 // 对局记录：每盘下完存一条在本机，棋谱页列出来，可以打开复盘。
 
-import { replay, type Color, type GameResult } from '../game/rules.ts';
+import { replay, type Color, type GameResult, type Rule } from '../game/rules.ts';
 
 export type RecordMode = 'ai' | 'online' | 'local';
 
@@ -16,6 +16,11 @@ export interface GameRecord {
   level?: number;
   /** 联机对手的名字 */
   opponent?: string;
+  /** 规则（没有就是自由规则）和时限 */
+  rule?: Rule;
+  tc?: string | null;
+  /** 快速匹配局 */
+  rated?: boolean;
   startedAt: number;
   endedAt: number;
 }

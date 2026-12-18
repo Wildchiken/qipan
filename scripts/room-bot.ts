@@ -1,25 +1,51 @@
-// 联机陪练机器人：一个人测试"约朋友下"时，让它当对手。
-// 它会坐进房间的空位，用电脑棋力（默认 2 档）落子，同意悔棋和再来一局。
+// 联机陪练机器人：一个人测试联机时，让它当对手。
+// 它会坐进房间的空位，用电脑棋力（默认 2 档）落子，同意悔棋和再来一局，拒绝和棋；
+// 职业规则下会走 Swap2 开局，不下禁手。
 //   node scripts/room-bot.ts <房间号> [档位 1-5] [http://127.0.0.1:8787]
+//   node scripts/room-bot.ts --match <3+2|5+5|10+10|none> [档位] [地址]   先去快速匹配排队
+// 环境变量 BOT_PICK=black|white|place2 决定 Swap2 时选什么（默认 white）。
 
 import { Engine } from '../src/ai/engine.ts';
 import { levelConfig } from '../src/ai/levels.ts';
-import { colorOfMove } from '../src/game/rules.ts';
-import type { ClientMsg, RoomView } from '../src/shared/protocol.ts';
+import { SIZE, colorOfMove, legalFor, replay } from '../src/game/rules.ts';
+import type { ClientMsg, LobbyServerMsg, OpeningPick, RoomView } from '../src/shared/protocol.ts';
 
-const [roomId, levelArg, baseArg] = process.argv.slice(2);
-if (!roomId) {
-  console.error('用法：node scripts/room-bot.ts <房间号> [档位] [地址]');
+const argv = process.argv.slice(2);
+const matchMode = argv[0] === '--match';
+const [target, levelArg, baseArg] = matchMode ? argv.slice(1) : argv;
+if (!target) {
+  console.error('用法：node scripts/room-bot.ts <房间号|--match 时限> [档位] [地址]');
   process.exit(1);
 }
 const level = Number(levelArg ?? 2);
 const wsBase = (baseArg ?? 'http://127.0.0.1:8787').replace(/^http/, 'ws').replace(/\/$/, '');
 const pid = `bot${Math.random().toString(36).slice(2, 12)}`;
+const pick = (process.env.BOT_PICK ?? 'white') as OpeningPick;
 const engine = new Engine(15);
-let thinkingFor = -1;
+let roomId = matchMode ? '' : target;
+let thinkingFor = '';
+let greeted = false;
 
 let ws: WebSocket;
 const send = (msg: ClientMsg) => ws.send(JSON.stringify(msg));
+
+function seek(): void {
+  const lobby = new WebSocket(`${wsBase}/api/lobby/ws`);
+  lobby.addEventListener('open', () => {
+    const tc = target === 'none' ? null : target;
+    lobby.send(JSON.stringify({ t: 'seek', pid, tc, name: '陪练机器人' }));
+    console.log(`机器人在大厅排队（${target}）`);
+  });
+  lobby.addEventListener('message', (e) => {
+    const m = JSON.parse(String(e.data)) as LobbyServerMsg;
+    if (m.t === 'matched') {
+      roomId = m.room;
+      console.log(`配上了：房间 ${roomId}`);
+      lobby.close();
+      connect();
+    }
+  });
+}
 
 function connect(): void {
   ws = new WebSocket(`${wsBase}/api/rooms/${roomId}/ws`);
@@ -32,12 +58,20 @@ function connect(): void {
   ws.addEventListener('close', () => {
     if (quitting) return;
     console.log('连接断开，1 秒后重连');
-    thinkingFor = -1;
+    thinkingFor = '';
     setTimeout(connect, 1000);
   });
 }
 
 let quitting = false;
+
+/** 开局摆子：天元附近找空点 */
+function openingStone(v: RoomView): number {
+  const spots = [[7, 7], [8, 6], [8, 8], [6, 8], [9, 9], [6, 6], [9, 7], [5, 7]];
+  const board = replay(v.moves).board;
+  for (const [x, y] of spots) if (!board[y * SIZE + x]) return y * SIZE + x;
+  return board.findIndex((c) => !c);
+}
 
 function onMessage(data: unknown): void {
   if (typeof data !== 'string' || data === 'pong') return;
@@ -49,10 +83,14 @@ function onMessage(data: unknown): void {
     ws.close();
     process.exit(0);
   }
-  const mine = v.you === 'black' ? 1 : 2;
   if (v.undo && v.undo !== v.you) {
     console.log('对方请求悔棋：同意');
     send({ t: 'undo-reply', ok: true });
+    return;
+  }
+  if (v.draw && v.draw !== v.you) {
+    console.log('对方提出和棋：拒绝');
+    send({ t: 'draw-reply', ok: false });
     return;
   }
   if (v.status === 'ended') {
@@ -63,22 +101,44 @@ function onMessage(data: unknown): void {
     }
     return;
   }
-  if (v.status !== 'playing' || colorOfMove(v.moves.length) !== mine || v.undo) return;
+  if (v.status !== 'playing' || v.actor !== v.you || v.undo) return;
+  if (!greeted) {
+    greeted = true;
+    send({ t: 'say', k: 'hello' });
+  }
   const n = v.moves.length;
-  if (thinkingFor === n) return;
-  thinkingFor = n;
+  const key = `${v.game}:${n}:${v.opening}`;
+  if (thinkingFor === key) return;
+  thinkingFor = key;
   setTimeout(() => {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    if (v.opening === 'choose' || v.opening === 'choose2') {
+      const p: OpeningPick = v.opening === 'choose2' && pick === 'place2' ? 'black' : pick;
+      console.log(`Swap2：选 ${p}`);
+      send({ t: 'choose', pick: p });
+      return;
+    }
+    if (v.opening === 'place3' || v.opening === 'place2') {
+      send({ t: 'move', idx: openingStone(v), n });
+      return;
+    }
+    const mine = colorOfMove(n);
     engine.setPosition(v.moves);
-    const idx = engine.choose(mine, levelConfig(level));
-    if (idx >= 0 && ws.readyState === WebSocket.OPEN) send({ t: 'move', idx, n });
-    thinkingFor = -1;
-  }, 400);
+    let idx = engine.choose(mine, levelConfig(level));
+    const board = replay(v.moves).board;
+    if (idx < 0 || !legalFor(board, idx, mine, v.cfg.rule)) {
+      // 电脑想下的是禁手：换一个能下的点
+      idx = board.findIndex((_, i) => legalFor(board, i, mine, v.cfg.rule));
+    }
+    if (idx >= 0) send({ t: 'move', idx, n });
+  }, 700);
 }
 
 process.on('SIGINT', () => {
   quitting = true;
-  ws.close();
+  ws?.close();
   process.exit(0);
 });
 
-connect();
+if (matchMode) seek();
+else connect();

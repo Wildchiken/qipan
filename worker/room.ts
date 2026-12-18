@@ -1,61 +1,63 @@
 // 一个对局房间 = 一个 Durable Object。
 // 用 WebSocket 休眠接口：没人发消息时房间不占用运行时间，免费额度够用。
-// 所有落子都在这里按同一份规则校验，浏览器只是显示。
+// 规则全部在 src/shared/room-logic.ts（纯函数，有单元测试）；这里只管连接、存储、定时和等级分上报。
 
 import { DurableObject } from 'cloudflare:workers';
-import { BLACK, WHITE, canPlay, colorOfMove, replay, type Color, type GameResult } from '../src/game/rules.ts';
-import { PID_RE, PING, PONG, cleanName, type ClientMsg, type RoomView, type Seat } from '../src/shared/protocol.ts';
+import { BLACK } from '../src/game/rules.ts';
+import { PHRASES, PID_RE, PING, PONG, cleanName, type ClientMsg, type RoomCfg, type SayMsg } from '../src/shared/protocol.ts';
+import {
+  apply,
+  initMatch,
+  join,
+  loadRoom,
+  needsRating,
+  nextDeadline,
+  seatOf,
+  setPresence,
+  tick,
+  viewFor,
+  type RoomState,
+} from '../src/shared/room-logic.ts';
 import type { Env } from './index.ts';
-
-interface RoomState {
-  v: 1;
-  seats: Record<Seat, string | null>;
-  moves: number[];
-  status: 'waiting' | 'playing' | 'ended';
-  result: GameResult | null;
-  undo: Seat | null;
-  rematch: Record<Seat, boolean>;
-  game: number;
-  updatedAt: number;
-  /** 玩家编号 → 昵称（旧房间没有这一项） */
-  names?: Record<string, string>;
-}
 
 interface Attachment {
   pid: string | null;
+  /** 上一次发快捷短语的时间（限频） */
+  said?: number;
 }
 
 /** 三天没有动静的房间自动清掉 */
 const IDLE_MS = 3 * 24 * 60 * 60 * 1000;
 const MAX_SOCKETS = 64;
+const SAY_GAP_MS = 2000;
 
-const fresh = (): RoomState => ({
-  v: 1,
-  seats: { black: null, white: null },
-  moves: [],
-  status: 'waiting',
-  result: null,
-  undo: null,
-  rematch: { black: false, white: false },
-  game: 1,
-  updatedAt: Date.now(),
-});
-
-const seatColor = (seat: Seat): Color => (seat === 'black' ? BLACK : WHITE);
-const otherSeat = (seat: Seat): Seat => (seat === 'black' ? 'white' : 'black');
+export interface MatchInit {
+  cfg: RoomCfg;
+  black: { pid: string; name?: string; r: number; n: number };
+  white: { pid: string; name?: string; r: number; n: number };
+}
 
 export class Room extends DurableObject<Env> {
-  private state: RoomState = fresh();
+  private state: RoomState = loadRoom(null, Date.now());
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     void ctx.blockConcurrencyWhile(async () => {
-      this.state = (await ctx.storage.get<RoomState>('state')) ?? fresh();
+      this.state = loadRoom(await ctx.storage.get('state'), Date.now());
     });
   }
 
   async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    // 大厅建房（只有 Worker 内部能调到，外部请求只会转发 WebSocket）
+    if (request.method === 'POST' && url.pathname === '/init') {
+      if (this.state.seats.black || this.state.seats.white) return new Response('Room in use', { status: 409 });
+      const init = (await request.json()) as MatchInit;
+      initMatch(this.state, init.cfg, init.black, init.white, Date.now());
+      await this.persist();
+      return new Response('ok');
+    }
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response('Expected WebSocket', { status: 426 });
     }
@@ -79,18 +81,49 @@ export class Room extends DurableObject<Env> {
       return;
     }
     if (!msg || typeof msg !== 'object') return;
+    const now = Date.now();
 
     if (msg.t === 'hello') {
-      await this.hello(ws, msg);
+      if (typeof msg.pid !== 'string' || !PID_RE.test(msg.pid)) {
+        ws.send(JSON.stringify({ t: 'error', code: 'bad-pid' }));
+        return;
+      }
+      ws.serializeAttachment({ pid: msg.pid } satisfies Attachment);
+      const changed = join(
+        this.state,
+        msg.pid,
+        { want: msg.want, name: cleanName(msg.name), cfg: { tc: msg.tc, rule: msg.rule } },
+        now,
+      );
+      const presence = setPresence(this.state, this.onlinePids(), now);
+      if (changed || presence) await this.persist();
+      this.broadcast();
       return;
     }
-    const pid = (ws.deserializeAttachment() as Attachment | null)?.pid;
+
+    const att = ws.deserializeAttachment() as Attachment | null;
+    const pid = att?.pid;
     if (!pid) return;
-    const seat = this.seatOf(pid);
-    if (!seat) return; // 观战者只能看
-    if (this.apply(seat, msg)) {
+
+    if (msg.t === 'say') {
+      const seat = seatOf(this.state, pid);
+      if (!seat || !PHRASES.includes(msg.k) || (att.said && now - att.said < SAY_GAP_MS)) return;
+      ws.serializeAttachment({ ...att, said: now } satisfies Attachment);
+      const out: SayMsg = { t: 'say', seat, k: msg.k };
+      for (const w of this.ctx.getWebSockets()) {
+        try {
+          w.send(JSON.stringify(out));
+        } catch {
+          // 已断开
+        }
+      }
+      return;
+    }
+
+    if (apply(this.state, pid, msg, now)) {
       await this.persist();
       this.broadcast();
+      await this.reportRating();
     } else {
       this.sendState(ws, pid);
     }
@@ -102,183 +135,107 @@ export class Room extends DurableObject<Env> {
     } catch {
       // 已经关了
     }
-    this.broadcast(ws);
+    await this.lostSocket(ws);
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
+    await this.lostSocket(ws);
+  }
+
+  private async lostSocket(ws: WebSocket): Promise<void> {
+    if (setPresence(this.state, this.onlinePids(ws), Date.now())) await this.persist();
     this.broadcast(ws);
   }
 
   async alarm(): Promise<void> {
-    const idle = Date.now() - this.state.updatedAt;
-    if (idle >= IDLE_MS - 60_000 && this.ctx.getWebSockets().length === 0) {
-      await this.ctx.storage.deleteAll();
-      this.state = fresh();
-    } else {
-      await this.ctx.storage.setAlarm(Date.now() + IDLE_MS);
-    }
-  }
-
-  private seatOf(pid: string): Seat | null {
-    if (this.state.seats.black === pid) return 'black';
-    if (this.state.seats.white === pid) return 'white';
-    return null;
-  }
-
-  private async hello(ws: WebSocket, msg: Extract<ClientMsg, { t: 'hello' }>): Promise<void> {
-    if (typeof msg.pid !== 'string' || !PID_RE.test(msg.pid)) {
-      ws.send(JSON.stringify({ t: 'error', code: 'bad-pid' }));
+    const now = Date.now();
+    if (tick(this.state, now)) {
+      await this.persist();
+      this.broadcast();
+      await this.reportRating();
       return;
     }
-    ws.serializeAttachment({ pid: msg.pid } satisfies Attachment);
-    const s = this.state;
-    let changed = false;
-    const name = cleanName(msg.name);
-    if (!this.seatOf(msg.pid)) {
-      if (!s.seats.black && !s.seats.white) {
-        // 第一个进来的人（创建链接的人）可以选颜色
-        const want: Seat =
-          msg.want === 'black' || msg.want === 'white' ? msg.want : Math.random() < 0.5 ? 'black' : 'white';
-        s.seats[want] = msg.pid;
-        changed = true;
-      } else if (!s.seats.black || !s.seats.white) {
-        s.seats[s.seats.black ? 'white' : 'black'] = msg.pid;
-        if (s.status === 'waiting') s.status = 'playing';
-        changed = true;
-      }
-    }
-    if (name && this.seatOf(msg.pid) && s.names?.[msg.pid] !== name) {
-      s.names = { ...(s.names ?? {}), [msg.pid]: name };
-      changed = true;
-    }
-    if (changed) await this.persist();
-    this.broadcast();
-  }
-
-  /** 按规则处理一条操作，返回状态有没有变 */
-  private apply(seat: Seat, msg: ClientMsg): boolean {
-    const s = this.state;
-    switch (msg.t) {
-      case 'move': {
-        if (s.status !== 'playing') return false;
-        if (colorOfMove(s.moves.length) !== seatColor(seat)) return false;
-        if (msg.n !== s.moves.length) return false;
-        if (!canPlay(replay(s.moves).board, msg.idx)) return false;
-        s.moves.push(msg.idx);
-        s.undo = null;
-        const result = replay(s.moves).result;
-        if (result) this.end(result);
-        return true;
-      }
-      case 'undo': {
-        if (s.status !== 'playing' || s.undo) return false;
-        const mine = seatColor(seat);
-        if (!s.moves.some((_, i) => colorOfMove(i) === mine)) return false;
-        s.undo = seat;
-        return true;
-      }
-      case 'undo-reply': {
-        if (!s.undo || s.undo === seat || s.status !== 'playing') return false;
-        if (msg.ok) {
-          // 退到提出悔棋的人自己的上一手之前
-          const requester = seatColor(s.undo);
-          while (s.moves.length) {
-            const c = colorOfMove(s.moves.length - 1);
-            s.moves.pop();
-            if (c === requester) break;
-          }
-        }
-        s.undo = null;
-        return true;
-      }
-      case 'resign': {
-        if (s.status !== 'playing') return false;
-        this.end({ winner: seatColor(otherSeat(seat)), reason: 'resign' });
-        return true;
-      }
-      case 'rematch': {
-        if (s.status !== 'ended' || s.rematch[seat]) return false;
-        s.rematch[seat] = true;
-        if (s.rematch.black && s.rematch.white) {
-          // 交换先后手再来一局
-          s.seats = { black: s.seats.white, white: s.seats.black };
-          s.moves = [];
-          s.result = null;
-          s.status = 'playing';
-          s.undo = null;
-          s.rematch = { black: false, white: false };
-          s.game += 1;
-        }
-        return true;
-      }
-      default:
-        return false;
+    const idle = now - this.state.updatedAt;
+    if (idle >= IDLE_MS - 60_000 && this.ctx.getWebSockets().length === 0) {
+      await this.ctx.storage.deleteAll();
+      this.state = loadRoom(null, now);
+    } else {
+      await this.scheduleAlarm();
     }
   }
 
-  private end(result: GameResult): void {
+  /** 匹配局终局：把结果报给大厅算等级分，再把新等级分告诉双方 */
+  private async reportRating(): Promise<void> {
     const s = this.state;
-    s.result = result;
-    s.status = 'ended';
-    s.undo = null;
-    s.rematch = { black: false, white: false };
+    if (!needsRating(s) || !s.result || !s.seats.black || !s.seats.white) return;
+    s.reported = s.game;
+    await this.persist();
+    const score = s.result.winner === 0 ? 0.5 : s.result.winner === BLACK ? 1 : 0;
+    try {
+      const stub = this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby'));
+      const res = await stub.fetch('https://lobby/result', {
+        method: 'POST',
+        body: JSON.stringify({ a: s.seats.black, b: s.seats.white, score }),
+      });
+      if (!res.ok) return;
+      const out = (await res.json()) as { a: { r: number; n: number }; b: { r: number; n: number } };
+      const prevA = s.ratings[s.seats.black]?.r ?? out.a.r;
+      const prevB = s.ratings[s.seats.white]?.r ?? out.b.r;
+      s.ratings[s.seats.black] = { ...out.a, d: out.a.r - prevA };
+      s.ratings[s.seats.white] = { ...out.b, d: out.b.r - prevB };
+      await this.persist();
+      this.broadcast();
+    } catch {
+      // 大厅暂时不可用：这盘不计分
+    }
+  }
+
+  private async scheduleAlarm(): Promise<void> {
+    const deadline = nextDeadline(this.state);
+    const idle = this.state.updatedAt + IDLE_MS;
+    await this.ctx.storage.setAlarm(deadline !== null ? Math.min(deadline + 50, idle) : idle);
   }
 
   private async persist(): Promise<void> {
     this.state.updatedAt = Date.now();
     await this.ctx.storage.put('state', this.state);
-    await this.ctx.storage.setAlarm(Date.now() + IDLE_MS);
+    await this.scheduleAlarm();
   }
 
-  private presence(exclude?: WebSocket) {
+  private sockets(exclude?: WebSocket): { sockets: WebSocket[]; pids: (string | null)[] } {
     const sockets = this.ctx.getWebSockets().filter((w) => w !== exclude);
     const pids = sockets.map((w) => (w.deserializeAttachment() as Attachment | null)?.pid ?? null);
-    const s = this.state;
-    const online = {
-      black: !!s.seats.black && pids.includes(s.seats.black),
-      white: !!s.seats.white && pids.includes(s.seats.white),
-    };
-    const spectators = new Set(pids.filter((p) => p && !this.seatOf(p))).size;
-    return { sockets, pids, online, spectators };
+    return { sockets, pids };
   }
 
-  private viewFor(pid: string, online: Record<Seat, boolean>, spectators: number): RoomView {
-    const s = this.state;
-    return {
-      t: 'state',
-      you: this.seatOf(pid) ?? 'spectator',
-      moves: s.moves,
-      status: s.status,
-      result: s.result,
-      seated: { black: !!s.seats.black, white: !!s.seats.white },
-      online,
-      spectators,
-      undo: s.undo,
-      rematch: s.rematch,
-      game: s.game,
-      names: {
-        black: (s.seats.black && s.names?.[s.seats.black]) || null,
-        white: (s.seats.white && s.names?.[s.seats.white]) || null,
-      },
-    };
+  private onlinePids(exclude?: WebSocket): Set<string> {
+    return new Set(this.sockets(exclude).pids.filter((p): p is string => !!p));
+  }
+
+  private spectatorCount(pids: (string | null)[]): number {
+    return new Set(pids.filter((p) => p && !seatOf(this.state, p))).size;
   }
 
   private sendState(ws: WebSocket, pid: string): void {
-    const { online, spectators } = this.presence();
+    const { pids } = this.sockets();
+    const online = new Set(pids.filter((p): p is string => !!p));
     try {
-      ws.send(JSON.stringify(this.viewFor(pid, online, spectators)));
+      ws.send(JSON.stringify(viewFor(this.state, pid, online, this.spectatorCount(pids), Date.now())));
     } catch {
       // 连接已断
     }
   }
 
   private broadcast(exclude?: WebSocket): void {
-    const { sockets, pids, online, spectators } = this.presence(exclude);
+    const { sockets, pids } = this.sockets(exclude);
+    const online = new Set(pids.filter((p): p is string => !!p));
+    const spectators = this.spectatorCount(pids);
+    const now = Date.now();
     sockets.forEach((w, i) => {
       const pid = pids[i];
       if (!pid) return;
       try {
-        w.send(JSON.stringify(this.viewFor(pid, online, spectators)));
+        w.send(JSON.stringify(viewFor(this.state, pid, online, spectators, now)));
       } catch {
         // 这个连接已经断了，下次广播时就不在列表里了
       }

@@ -1,37 +1,94 @@
 // 浏览器和对局服务器之间的消息格式（JSON，走 WebSocket）。
 
-import type { GameResult } from '../game/rules.ts';
+import type { GameResult, Rule } from '../game/rules.ts';
 
 export type Seat = 'black' | 'white';
 export type Role = Seat | 'spectator';
 
+/** 时限：每方总时间 + 每步加秒（分钟+秒）。null 表示不计时 */
+export type TimeControl = '3+2' | '5+5' | '10+10';
+export const TIME_CONTROLS: readonly TimeControl[] = ['3+2', '5+5', '10+10'];
+
+export function isTimeControl(v: unknown): v is TimeControl {
+  return typeof v === 'string' && (TIME_CONTROLS as readonly string[]).includes(v);
+}
+
+/** 时限换成毫秒：[每方总时间, 每步加秒] */
+export function tcMs(tc: TimeControl): [number, number] {
+  const [m, s] = tc.split('+').map(Number);
+  return [m * 60_000, s * 1000];
+}
+
+/** 房间设置：时限、规则、是否计等级分、是约朋友还是匹配来的 */
+export interface RoomCfg {
+  tc: TimeControl | null;
+  rule: Rule;
+  rated: boolean;
+  kind: 'friend' | 'match';
+}
+
+/** 快捷短语（不开放打字聊天） */
+export const PHRASES = ['hello', 'nice', 'wait', 'oops', 'thanks', 'again'] as const;
+export type Phrase = (typeof PHRASES)[number];
+
+/** Swap2 开局的几个阶段：
+ *  place3 先手方摆三子（黑白黑）→ choose 后手方选：执黑 / 执白 / 再放两子
+ *  → place2 后手方再摆一白一黑 → choose2 先手方选颜色 */
+export type OpeningStage = 'place3' | 'choose' | 'place2' | 'choose2';
+export type OpeningPick = 'black' | 'white' | 'place2';
+
 export type ClientMsg =
-  | { t: 'hello'; pid: string; want?: 'black' | 'white' | 'random'; name?: string }
+  | { t: 'hello'; pid: string; want?: 'black' | 'white' | 'random'; name?: string; tc?: TimeControl | null; rule?: Rule }
   | { t: 'move'; idx: number; n: number }
+  | { t: 'choose'; pick: OpeningPick }
   | { t: 'undo' }
   | { t: 'undo-reply'; ok: boolean }
+  | { t: 'draw' }
+  | { t: 'draw-reply'; ok: boolean }
   | { t: 'resign' }
-  | { t: 'rematch' };
+  | { t: 'rematch' }
+  | { t: 'say'; k: Phrase };
 
 export interface RoomView {
   t: 'state';
   you: Role;
+  cfg: RoomCfg;
   moves: number[];
   status: 'waiting' | 'playing' | 'ended';
   result: GameResult | null;
   seated: Record<Seat, boolean>;
   online: Record<Seat, boolean>;
   spectators: number;
+  /** 现在该谁动（下子或做选择） */
+  actor: Seat | null;
+  /** Swap2 进行到哪一步（不在开局阶段是 null） */
+  opening: OpeningStage | null;
   /** 谁提出了悔棋 */
   undo: Seat | null;
+  /** 谁提出了和棋 */
+  draw: Seat | null;
   rematch: Record<Seat, boolean>;
   /** 第几盘（再来一局时加一） */
   game: number;
   /** 双方的昵称（没取名字的是 null） */
   names: Record<Seat, string | null>;
+  /** 本房间的比分（各自赢了几盘） */
+  score: Record<Seat, number>;
+  /** 计时：收到这条消息时双方还剩多少毫秒，running 是正在走的一方 */
+  clock: { left: Record<Seat, number>; running: Seat | null } | null;
+  /** 掉线的一方还剩多少毫秒就判负 */
+  away: Partial<Record<Seat, number>>;
+  /** 匹配局：双方的等级分，终局后带上这盘的变化 */
+  ratings: Record<Seat, { r: number; n: number; d?: number } | null> | null;
 }
 
-export type ServerMsg = RoomView | { t: 'error'; code: string };
+export interface SayMsg {
+  t: 'say';
+  seat: Seat;
+  k: Phrase;
+}
+
+export type ServerMsg = RoomView | SayMsg | { t: 'error'; code: string };
 
 export const ROOM_ID_RE = /^[a-z0-9]{6,20}$/;
 export const PID_RE = /^[A-Za-z0-9_-]{8,64}$/;
@@ -50,3 +107,16 @@ export function cleanName(raw: unknown): string | null {
 /** 心跳：服务器自动回复，不需要唤醒对局进程 */
 export const PING = 'ping';
 export const PONG = 'pong';
+
+// ---------- 快速匹配大厅 ----------
+
+export type LobbyClientMsg = { t: 'seek'; pid: string; tc: TimeControl | null; name?: string };
+
+export type LobbyServerMsg =
+  | { t: 'seeking'; r: number; n: number; waiting: number }
+  | { t: 'matched'; room: string }
+  | { t: 'error'; code: string };
+
+/** 定级局数：前这么多盘等级分变化大 */
+export const PROVISIONAL_GAMES = 10;
+export const START_RATING = 1500;

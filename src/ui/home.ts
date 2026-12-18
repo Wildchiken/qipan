@@ -1,4 +1,4 @@
-// 首页：大字标题、继续上一盘、三种玩法。选"和电脑下""约朋友下"时就地展开选项，不跳页面。
+// 首页：大字标题、继续上一盘、四种玩法。选"和电脑下""快速匹配""约朋友下"时就地展开选项，不跳页面。
 
 import { h } from './dom.ts';
 import { icon } from './icons.ts';
@@ -10,10 +10,23 @@ import { loadAISettings, startNewAIGame, type AISettings, type ColorChoice } fro
 import { startNewLocalGame } from '../modes/local-mode.ts';
 import { newRoomId } from '../modes/online-mode.ts';
 import { readJSON, type Navigate, type Screen } from '../modes/types.ts';
+import { savedMatchTc, tcLabel, type MatchTc } from './match.ts';
+import { TIME_CONTROLS } from '../shared/protocol.ts';
+import type { Rule } from '../game/rules.ts';
 
-type Panel = 'ai' | 'friend' | null;
+type Panel = 'ai' | 'match' | 'friend' | null;
 
 const FRIEND_COLOR_KEY = 'qipan.friend.color';
+const FRIEND_CFG_KEY = 'qipan.friend.cfg';
+const MATCH_TC_KEY = 'qipan.match.tc';
+
+function store(key: string, v: unknown): void {
+  try {
+    localStorage.setItem(key, typeof v === 'string' ? v : JSON.stringify(v));
+  } catch {
+    // 无所谓
+  }
+}
 
 interface Unfinished {
   path: string;
@@ -53,6 +66,8 @@ export class HomeScreen implements Screen {
   private open: Panel = null;
   private ai: AISettings = loadAISettings();
   private friendColor: ColorChoice = (readJSON<ColorChoice>(FRIEND_COLOR_KEY) as ColorChoice) ?? 'random';
+  private friendCfg: { tc: MatchTc; rule: Rule } = { tc: 'none', rule: 'free', ...readJSON<{ tc: MatchTc; rule: Rule }>(FRIEND_CFG_KEY) };
+  private matchTc: MatchTc = savedMatchTc();
   private readonly art: BoardView;
 
   constructor(private readonly nav: Navigate) {
@@ -120,6 +135,30 @@ export class HomeScreen implements Screen {
     return randomFirst ? [random, ...opts] : [...opts, random];
   }
 
+  private tcOptions(untimedFirst: boolean): { value: MatchTc; text: string }[] {
+    const list: MatchTc[] = untimedFirst ? ['none', ...TIME_CONTROLS] : [...TIME_CONTROLS, 'none'];
+    return list.map((v) => ({ value: v, text: tcLabel(v) }));
+  }
+
+  private matchPanel(): HTMLElement {
+    return h(
+      'div',
+      { class: 'setup' },
+      this.segmented(t('timeControl'), 'tcs', this.tcOptions(false), this.matchTc, (v) => {
+        this.matchTc = v;
+        store(MATCH_TC_KEY, v);
+      }),
+      h('p', { class: 'setup-note', text: t('renjuNote') }),
+      h('button', {
+        type: 'button',
+        class: 'btn seal-btn wide',
+        'data-action': 'start-match',
+        text: t('startMatch'),
+        on: { click: () => this.nav(`/match?tc=${encodeURIComponent(this.matchTc)}`) },
+      }),
+    );
+  }
+
   private row(id: Panel | 'local', no: string, title: string, sub: string, onClick: () => void): HTMLElement {
     const expanded = id !== 'local' && this.open === id;
     return h(
@@ -165,23 +204,42 @@ export class HomeScreen implements Screen {
   }
 
   private friendPanel(): HTMLElement {
+    const cfg = this.friendCfg;
+    const setCfg = (patch: Partial<typeof cfg>) => {
+      this.friendCfg = { ...this.friendCfg, ...patch };
+      store(FRIEND_CFG_KEY, this.friendCfg);
+    };
+    const link = () => {
+      const q = new URLSearchParams({ tc: cfg.tc, rule: cfg.rule });
+      if (cfg.rule === 'free') q.set('c', this.friendColor);
+      return `/r/${newRoomId()}?${q.toString()}`;
+    };
     return h(
       'div',
       { class: 'setup' },
-      this.segmented(t('yourColor'), 'colors', this.colorOptions(true), this.friendColor, (v) => {
-        this.friendColor = v;
-        try {
-          localStorage.setItem(FRIEND_COLOR_KEY, JSON.stringify(v));
-        } catch {
-          // 无所谓
-        }
-      }),
+      this.segmented<Rule>(
+        t('ruleLabel'),
+        'rules',
+        [
+          { value: 'free', text: t('ruleFree') },
+          { value: 'renju', text: t('ruleRenju') },
+        ],
+        cfg.rule,
+        (v) => setCfg({ rule: v }),
+      ),
+      this.segmented(t('timeControl'), 'tcs', this.tcOptions(true), cfg.tc, (v) => setCfg({ tc: v })),
+      cfg.rule === 'free'
+        ? this.segmented(t('yourColor'), 'colors', this.colorOptions(true), this.friendColor, (v) => {
+            this.friendColor = v;
+            store(FRIEND_COLOR_KEY, v);
+          })
+        : h('p', { class: 'setup-note', text: t('renjuNote') }),
       h('button', {
         type: 'button',
         class: 'btn seal-btn wide',
         'data-action': 'create-room',
         text: t('createLink'),
-        on: { click: () => this.nav(`/r/${newRoomId()}?c=${this.friendColor}`) },
+        on: { click: () => this.nav(link()) },
       }),
     );
   }
@@ -206,7 +264,7 @@ export class HomeScreen implements Screen {
       this.render();
     };
     const zh = getLang() === 'zh';
-    const no = zh ? ['一', '二', '三'] : ['I', 'II', 'III'];
+    const no = zh ? ['一', '二', '三', '四'] : ['I', 'II', 'III', 'IV'];
     this.el.replaceChildren(
       h('div', { class: 'hero-art', 'aria-hidden': 'true' }, this.art.el),
       h(
@@ -227,9 +285,11 @@ export class HomeScreen implements Screen {
         { class: 'modes' },
         this.row('ai', no[0], t('playAI'), t('playAISub'), toggle('ai')),
         this.open === 'ai' ? this.aiPanel() : null,
-        this.row('friend', no[1], t('playFriend'), t('playFriendSub'), toggle('friend')),
+        this.row('match', no[1], t('quickMatch'), t('quickMatchSub'), toggle('match')),
+        this.open === 'match' ? this.matchPanel() : null,
+        this.row('friend', no[2], t('playFriend'), t('playFriendSub'), toggle('friend')),
         this.open === 'friend' ? this.friendPanel() : null,
-        this.row('local', no[2], t('playLocal'), t('playLocalSub'), () => {
+        this.row('local', no[3], t('playLocal'), t('playLocalSub'), () => {
           startNewLocalGame();
           this.nav('/local');
         }),

@@ -22,7 +22,23 @@ export interface PlayerLine {
   active?: boolean;
   /** 是本机这一方（"轮到你"用朱砂色） */
   mine?: boolean;
+  /** 计时：at 时刻还剩 ms 毫秒；running 表示正在走 */
+  clock?: { ms: number; at: number; running: boolean } | null;
+  /** 刚发的快捷短语（气泡） */
+  bubble?: string | null;
 }
+
+/** 一组大按钮让玩家选（Swap2 选颜色） */
+export interface ChoiceDef {
+  id: string;
+  label: string;
+  sub: string;
+  /** 按钮左边的小图：黑子、白子或 +2 */
+  mark: 'black' | 'white' | 'plus';
+  primary?: boolean;
+  onClick: () => void;
+}
+
 
 export interface ActionDef {
   id: string;
@@ -60,6 +76,16 @@ export interface GameViewModel {
   ghost?: number;
   /** 棋谱回放：一打开就停在第一手 */
   replay?: boolean;
+  /** 标题下面一行小字（规则 · 时限） */
+  subtitle?: string;
+  /** 黑棋禁手点 */
+  banned?: readonly number[] | null;
+  /** 要玩家做选择（Swap2） */
+  choices?: { text: string; help?: string; items: ChoiceDef[] } | null;
+  /** 棋盘下面的说明行：禁手图例、比分 */
+  legend?: { ban?: boolean; score?: string } | null;
+  /** 快捷短语 */
+  phrases?: { items: { k: string; label: string }[]; onSay: (k: string) => void; disabled?: boolean } | null;
 }
 
 export class GameScreen {
@@ -77,6 +103,9 @@ export class GameScreen {
   private readonly offSettings: () => void;
 
   private readonly titleEl = h('h1', { class: 'title' });
+  private readonly subtitleEl = h('p', { class: 'bar-sub' });
+  private readonly extraEl = h('div', { class: 'extra' });
+  private clockTimer = 0;
   private readonly menuBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': '' });
   private readonly menuEl = h('div', { class: 'menu', role: 'menu' });
   private readonly topEl = h('section', { class: 'player top' });
@@ -101,12 +130,12 @@ export class GameScreen {
     this.el = h(
       'main',
       { class: 'game' },
-      h('header', { class: 'bar' }, back, this.titleEl, h('div', { class: 'menu-wrap' }, this.menuBtn, this.menuEl)),
+      h('header', { class: 'bar' }, back, h('div', { class: 'bar-mid' }, this.titleEl, this.subtitleEl), h('div', { class: 'menu-wrap' }, this.menuBtn, this.menuEl)),
       h(
         'div',
         { class: 'game-body' },
         h('div', { class: 'board-col' }, this.topEl, h('div', { class: 'board-wrap' }, this.board.el), this.bottomEl),
-        h('div', { class: 'side-col' }, this.confirmEl, this.panelEl, this.stripEl, this.actionsEl),
+        h('div', { class: 'side-col' }, this.confirmEl, this.panelEl, this.stripEl, this.extraEl, this.actionsEl),
       ),
     );
     // 电脑宽度下左侧的主导航（手机上隐藏）
@@ -135,6 +164,7 @@ export class GameScreen {
   };
 
   dispose(): void {
+    clearInterval(this.clockTimer);
     document.removeEventListener('click', this.closeMenu, true);
     this.offSettings();
   }
@@ -154,6 +184,8 @@ export class GameScreen {
       this.reviewMoves = vm.moves.length;
     }
     this.titleEl.textContent = vm.title;
+    this.subtitleEl.textContent = vm.subtitle ?? '';
+    this.subtitleEl.hidden = !vm.subtitle;
     this.menuBtn.setAttribute('aria-label', t('more'));
     document.title = `${vm.title} · ${t('appName')}`;
     this.renderPlayer(this.topEl, vm.top);
@@ -163,8 +195,75 @@ export class GameScreen {
     this.renderConfirm();
     this.renderPanels();
     this.renderStrip();
+    this.renderExtra();
     this.renderActions();
     this.renderMenu();
+    this.syncClockTimer();
+  }
+
+  /** 有时钟在走就每 200 毫秒刷新一次读数 */
+  private syncClockTimer(): void {
+    const running = !!(this.vm?.top.clock?.running || this.vm?.bottom.clock?.running);
+    if (running && !this.clockTimer) this.clockTimer = window.setInterval(() => this.updateClocks(), 200);
+    if (!running && this.clockTimer) {
+      clearInterval(this.clockTimer);
+      this.clockTimer = 0;
+    }
+  }
+
+  private updateClocks(): void {
+    const vm = this.vm;
+    if (!vm) return;
+    for (const [el, p] of [[this.topEl, vm.top], [this.bottomEl, vm.bottom]] as const) {
+      const c = el.querySelector<HTMLElement>('.clock');
+      if (c && p.clock) this.paintClock(c, p.clock);
+    }
+  }
+
+  private paintClock(el: HTMLElement, c: NonNullable<PlayerLine['clock']>): void {
+    const ms = Math.max(0, c.running ? c.ms - (Date.now() - c.at) : c.ms);
+    const total = Math.ceil(ms / 1000);
+    const text = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+    if (el.textContent !== text) el.textContent = text;
+    el.classList.toggle('low', ms < 20_000);
+  }
+
+  /** 棋盘下面的说明行（禁手图例、比分）和快捷短语 */
+  private renderExtra(): void {
+    const vm = this.vm;
+    const parts: HTMLElement[] = [];
+    const lg = vm?.legend;
+    if (lg && (lg.ban || lg.score)) {
+      parts.push(
+        h(
+          'div',
+          { class: 'legend' },
+          lg.ban ? h('span', { class: 'ban-legend' }, h('i', { class: 'ban-x', 'aria-hidden': 'true', text: '×' }), ` ${t('banLegend')}`) : h('span'),
+          lg.score ? h('span', { class: 'score' }, h('small', { text: t('scoreLabel') }), lg.score) : null,
+        ),
+      );
+    }
+    const ph = vm?.phrases;
+    if (ph && !vm?.result) {
+      parts.push(
+        h(
+          'div',
+          { class: 'phrases', role: 'group', 'aria-label': t('phrases') },
+          ...ph.items.map((it) =>
+            h('button', {
+              type: 'button',
+              class: 'phrase',
+              'data-phrase': it.k,
+              disabled: !!ph.disabled,
+              text: it.label,
+              on: { click: () => ph.onSay(it.k) },
+            }),
+          ),
+        ),
+      );
+    }
+    this.extraEl.replaceChildren(...parts);
+    this.extraEl.hidden = parts.length === 0;
   }
 
   private get at(): number {
@@ -228,10 +327,17 @@ export class GameScreen {
     const black = p.color === BLACK;
     const av = h('span', { class: `avatar ${black ? 'b' : 'w'}`, 'aria-hidden': 'true', text: p.avatar ?? (black ? '黑' : '白') });
     if (p.presence) av.append(h('span', { class: `presence ${p.presence}`, title: t(p.presence) }));
+    let clock: HTMLElement | null = null;
+    if (p.clock) {
+      clock = h('span', { class: p.clock.running ? 'clock running' : 'clock', role: 'timer' });
+      this.paintClock(clock, p.clock);
+    }
     el.replaceChildren(
       av,
       h('span', { class: 'who' }, h('span', { class: 'name', text: p.label }), h('span', { class: 'sub', text: p.sub ?? '' })),
       h('span', { class: p.mine && p.active ? 'status urgent' : 'status', text: p.status ?? '' }),
+      clock ?? '',
+      p.bubble ? h('span', { class: 'say-bubble', role: 'status', text: p.bubble }) : '',
     );
     el.classList.toggle('active', !!p.active);
   }
@@ -248,6 +354,7 @@ export class GameScreen {
       winLine: vm.result?.line && at === total ? vm.result.line : null,
       numbers: this.showNumbers ? numbersFromMoves(vm.moves, at, SIZE) : null,
       turn: vm.canPlay && !vm.result && !this.reviewing ? vm.turnColor : null,
+      banned: !this.reviewing && !vm.result ? vm.banned ?? null : null,
     });
   }
 
@@ -341,6 +448,35 @@ export class GameScreen {
             },
             { id: 'ask-no', label: t('cancel'), onClick: close },
           ]),
+        ),
+      );
+    }
+
+    if (vm.choices && !this.reviewing) {
+      const c = vm.choices;
+      parts.push(
+        h(
+          'section',
+          { class: 'card choices', role: 'dialog', 'aria-label': c.text },
+          h('p', { class: 'choices-text', text: c.text }),
+          h(
+            'div',
+            { class: 'choice-list' },
+            ...c.items.map((it) =>
+              h(
+                'button',
+                {
+                  type: 'button',
+                  class: it.primary ? 'choice primary' : 'choice',
+                  'data-choice': it.id,
+                  on: { click: () => it.onClick() },
+                },
+                h('span', { class: `choice-mark ${it.mark}`, 'aria-hidden': 'true', text: it.mark === 'plus' ? '+2' : '' }),
+                h('span', { class: 'choice-text' }, h('span', { class: 'choice-label', text: it.label }), h('span', { class: 'choice-sub', text: it.sub })),
+              ),
+            ),
+          ),
+          c.help ? h('p', { class: 'choices-help', text: c.help }) : null,
         ),
       );
     }

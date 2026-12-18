@@ -9,6 +9,7 @@ export const icons = {
   undo: wrap('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
   hint: wrap('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/>'),
   resign: wrap('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'),
+  draw: wrap('<path d="M5 9h14M5 15h14"/>'),
   list: wrap('<path d="M4 6h16M4 12h16M4 18h10"/>'),
   numbers: wrap('<circle cx="12" cy="12" r="8.5"/><path d="M10.5 9.5 12 8v8"/>'),
   newGame: wrap('<path d="M12 5v14M5 12h14"/>'),

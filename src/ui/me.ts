@@ -7,13 +7,38 @@ import { cleanName } from '../shared/protocol.ts';
 import { NAME_MAX, settings, updateSettings, type BoardStyle, type Settings } from '../store/settings.ts';
 import { listRecords, outcome } from '../store/records.ts';
 import type { Navigate, Screen } from '../modes/types.ts';
+import { fetchRating, loadRating, type LocalRating } from '../store/player.ts';
+import { PROVISIONAL_GAMES, START_RATING } from '../shared/protocol.ts';
 
 export class MeScreen implements Screen {
   readonly el = h('main', { class: 'page me' });
   private editing = false;
+  private rating: LocalRating | null = loadRating();
+  private disposed = false;
 
   constructor(private readonly nav: Navigate) {
     this.render();
+    // 以服务器为准刷新一次（离线就用本机副本）
+    void fetchRating().then((r) => {
+      if (this.disposed || !r) return;
+      this.rating = r;
+      this.render();
+    });
+  }
+
+  /** 快速匹配等级分 */
+  private ratingCard(): HTMLElement {
+    const r = this.rating;
+    const value = r?.r ?? START_RATING;
+    const sub = !r || r.n === 0 ? t('ratingNone') : r.n < PROVISIONAL_GAMES ? t('ratingProv', { n: r.n, total: PROVISIONAL_GAMES }) : t('ratingGames', { n: r.n });
+    return h(
+      'section',
+      { class: 'rating-card', 'data-rating': String(value) },
+      h('span', { class: 'rating-label', text: t('ratingTitle') }),
+      h('span', { class: 'rating-value', text: String(value) }),
+      h('span', { class: 'rating-sub', text: sub }),
+      h('button', { type: 'button', class: 'btn line-btn', text: t('quickMatch'), on: { click: () => this.nav('/match') } }),
+    );
   }
 
   rerender(): void {
@@ -21,7 +46,7 @@ export class MeScreen implements Screen {
   }
 
   dispose(): void {
-    // 无
+    this.disposed = true;
   }
 
   private set(patch: Partial<Settings>): void {
@@ -156,6 +181,7 @@ export class MeScreen implements Screen {
     const st = settings();
     this.el.replaceChildren(
       this.header(),
+      this.ratingCard(),
       h('p', { class: 'me-note', text: t('meNote') }),
       this.boards(),
       h(

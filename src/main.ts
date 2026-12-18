@@ -1,6 +1,7 @@
 import './styles.css';
 import { getLang, onLangChange, t } from './i18n.ts';
-import { ROOM_ID_RE } from './shared/protocol.ts';
+import { ROOM_ID_RE, isTimeControl } from './shared/protocol.ts';
+import { MatchScreen, parseMatchTc } from './ui/match.ts';
 import { HomeScreen } from './ui/home.ts';
 import { AIMode, type ColorChoice } from './modes/ai-mode.ts';
 import { LocalMode } from './modes/local-mode.ts';
@@ -45,12 +46,18 @@ function route(): void {
     current = g ? new AnalysisScreen(navigate, sourceFromShared(shared[1], g)) : new SharedMode(navigate, shared[1]);
   }
   else if (path === '/me') current = new MeScreen(navigate);
+  else if (path === '/match') current = new MatchScreen(navigate, parseMatchTc(new URLSearchParams(location.search).get('tc')?.replace(' ', '+') ?? null));
   else if (room && ROOM_ID_RE.test(room[1])) {
-    const c = new URLSearchParams(location.search).get('c');
+    const q = new URLSearchParams(location.search);
+    const c = q.get('c');
     const want: ColorChoice | null = c === 'black' || c === 'white' || c === 'random' ? c : null;
-    // 选颜色的参数只用一次，免得把带参数的地址分享出去
+    const tcRaw = q.get('tc')?.replace(' ', '+') ?? null;
+    const tc = isTimeControl(tcRaw) ? tcRaw : tcRaw === 'none' ? null : undefined;
+    const ruleRaw = q.get('rule');
+    const rule = ruleRaw === 'renju' || ruleRaw === 'free' ? ruleRaw : undefined;
+    // 建房参数只用一次，免得把带参数的地址分享出去
     if (location.search) history.replaceState(null, '', `/r/${room[1]}`);
-    current = new OnlineMode(navigate, room[1], want);
+    current = new OnlineMode(navigate, room[1], { want, tc, rule, match: q.get('m') === '1' });
   } else {
     current = {
       el: h(
