@@ -207,6 +207,6 @@ export class MeScreen implements Screen {
       ),
       tabBar('me', this.nav),
     );
-    document.title = `${t('tabMe')} · ${t('appName')}`;
+    document.title = `${t('tabMe')} · ${t('siteName')}`;
   }
 }

@@ -4,12 +4,40 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f1eadb" />
-    <title>五子棋在线 · 免登录，打开就能下</title>
+    <title>五子棋 · 围棋 · 免登录，打开就能下</title>
     <meta
       name="description"
-      content="免费在线五子棋，不用注册、没有广告。和电脑下（五档难度），或者生成一个链接约朋友对局，手机上也能准确落子。Free online gomoku: no sign-up, play the computer or a friend by link."
+      content="免费在线五子棋和吃子围棋，不用注册、没有广告。和电脑下，或者发一个链接约朋友对局，手机上也能准确落子。Free online Gomoku and capture Go: no sign-up, play the computer or a friend by link."
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- 分享链接时的预览（微信、Telegram、X、Slack 等）。站名定了以后改这里和 public/og.jpg -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="五子棋 · 围棋" />
+    <meta property="og:title" content="五子棋 · 围棋 —— 免登录，打开就下" />
+    <meta property="og:description" content="和电脑下、发链接约朋友下、复盘分析，还有入门的吃子围棋。不用注册，没有广告。" />
+    <meta property="og:image" content="https://qipan.fizzy-nerd.workers.dev/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- 脚本加载完之前就铺上纸色（按本机设置或系统深浅色），不再先白屏一下 -->
+    <script>
+      (function () {
+        var t = 'system';
+        try {
+          t = (JSON.parse(localStorage.getItem('qipan.settings') || '{}').theme) || 'system';
+        } catch (e) {}
+        var dark = t === 'dark' || (t === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
+    <style>
+      html { background: #f1eadb; }
+      html[data-theme='dark'] { background: #141310; }
+      .boot { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; }
+      .boot i { width: 44px; height: 44px; border-radius: 4px; background: #b5382a; opacity: 0; animation: boot-in 0.6s 0.25s ease-out forwards; }
+      @keyframes boot-in { to { opacity: 0.85; } }
+      @media (prefers-reduced-motion: reduce) { .boot i { animation: none; opacity: 0.85; } }
+    </style>
     <!-- 字体：上线前改成裁剪后自己托管（只留用到的字），现在先用 Google Fonts，加载不到时退回系统宋体/楷体 -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,6 +45,7 @@
   </head>
   <body>
     <div id="app">
+      <div class="boot" aria-hidden="true"><i></i></div>
       <noscript>五子棋需要开启 JavaScript 才能运行。Gomoku needs JavaScript to run.</noscript>
     </div>
     <script type="module" src="/src/main.ts"></script>

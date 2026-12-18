@@ -316,7 +316,7 @@ export async function drawShareImage(src: GameSource, url: string): Promise<HTML
   wrap(ctx, t('imgFooter'), 96, H - 80 - 50, qx - 96 - 32, 34);
   ctx.font = `26px ${SERIF}`;
   ctx.fillStyle = INK3;
-  ctx.fillText(`${t('appName')} · ${location.host}`, 96, H - 80 + 2);
+  ctx.fillText(`${t('siteName')} · ${location.host}`, 96, H - 80 + 2);
   return canvas;
 }
 

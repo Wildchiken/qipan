@@ -4,6 +4,10 @@ import { h } from './dom.ts';
 import { icon } from './icons.ts';
 import { BoardView, miniBoard, stonesFromMoves } from './board.ts';
 import { tabBar } from './tabbar.ts';
+import { recordSeal, recordTitle } from './records.ts';
+import { listRecords } from '../store/records.ts';
+import { whenText } from '../modes/format.ts';
+import { replayGo } from '../go/rules.ts';
 import { getLang, levelName, setLang, t } from '../i18n.ts';
 import { SIZE, colorOfMove, replay } from '../game/rules.ts';
 import { loadAISettings, startNewAIGame, type AISettings, type ColorChoice } from '../modes/ai-mode.ts';
@@ -118,6 +122,41 @@ export function gameSwitch(current: 'gomoku' | 'go', nav: Navigate): HTMLElement
       },
     });
   return h('nav', { class: 'game-switch', 'aria-label': t('gameSwitch') }, item('gomoku', t('gameGomoku'), '/'), item('go', t('gameGo'), '/go'));
+}
+
+/** 最近一盘（某个棋种）：首页没有未完对局时显示 */
+export function lastGameCard(game: 'gomoku' | 'go', nav: Navigate): HTMLElement | null {
+  const r = listRecords().find((x) => (game === 'go') === (x.game === 'go'));
+  if (!r) return null;
+  const seal = recordSeal(r);
+  const art =
+    r.game === 'go' && r.go ? miniBoard(r.moves, r.go.size, replayGo(r.moves, r.go.size).board) : miniBoard(r.moves);
+  const sub = [recordTitle(r), t('movesCount', { n: r.moves.length }), whenText(r.endedAt)].join(' · ');
+  return h(
+    'button',
+    { type: 'button', class: 'resume last', 'data-action': 'last-game', on: { click: () => nav(`/records/${encodeURIComponent(r.id)}`) } },
+    h('span', { class: 'resume-art' }, art),
+    h('span', { class: 'resume-text' }, h('span', { class: 'resume-title', text: t('lastGame') }), h('span', { class: 'resume-sub', text: sub })),
+    h('span', { class: seal.cls, 'aria-label': seal.text, text: seal.text }),
+  );
+}
+
+/** 第一次来：一句话规则加一张小图 */
+function introCard(): HTMLElement {
+  const b = new BoardView(7, { still: true });
+  const stones = new Uint8Array(49);
+  const row = [22, 23, 24, 25, 26];
+  for (const i of row) stones[i] = 1;
+  stones[21] = 2;
+  stones[16] = 2;
+  stones[30] = 2;
+  b.update({ stones, last: -1, turn: null, winLine: row });
+  return h(
+    'div',
+    { class: 'go-intro' },
+    h('span', { class: 'go-intro-art', 'aria-hidden': 'true' }, b.el),
+    h('span', { class: 'go-intro-text' }, h('b', { text: t('introTitle') }), h('span', { text: t('introText') })),
+  );
 }
 
 export class HomeScreen implements Screen {
@@ -309,7 +348,7 @@ export class HomeScreen implements Screen {
       h(
         'header',
         { class: 'home-top' },
-        h('span', { class: 'brand-seal', 'aria-hidden': 'true', text: '五子' }),
+        h('span', { class: 'brand-seal', 'aria-hidden': 'true', text: t('brandSeal') }),
         gameSwitch('gomoku', this.nav),
         h('button', {
           type: 'button',
@@ -319,7 +358,7 @@ export class HomeScreen implements Screen {
         }),
       ),
       h('section', { class: 'hero' }, h('h1', { class: zh ? 'brush' : 'brush en', text: t('appName') }), h('p', { class: 'tagline', text: t('taglineShort') })),
-      this.resumeCard() ?? '',
+      this.resumeCard() ?? lastGameCard('gomoku', this.nav) ?? introCard(),
       h(
         'section',
         { class: 'modes' },
@@ -337,6 +376,6 @@ export class HomeScreen implements Screen {
       h('footer', { class: 'foot' }, h('p', { text: t('rulesNote') })),
       tabBar('play', this.nav),
     );
-    document.title = `${t('appName')} · ${t('tagline')}`;
+    document.title = `${t('siteName')} · ${t('tagline')}`;
   }
 }

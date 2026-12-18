@@ -1,8 +1,24 @@
-# 棋盘 · 免登录的网页五子棋和围棋
+<p align="center"><img src="docs/门面/banner.jpg" alt="五子棋 · 围棋：免登录，打开就下" width="100%"></p>
 
-打开就能下：不用注册，手机上也能准确落子。水墨宣纸风格，中英双语，跟随系统浅色/深色。
+<p align="center">
+  <b>免登录的网页五子棋和围棋</b> · 打开就能下，手机上也能准确落子<br>
+  <a href="https://qipan.fizzy-nerd.workers.dev"><b>在线试玩</b></a> · <a href="README.en.md">English</a> · 水墨宣纸风格 · 中英双语 · 浅色 / 深色
+</p>
 
-**在线试玩：https://qipan.fizzy-nerd.workers.dev**（名字和域名都是暂定的）
+<p align="center">
+  <img src="docs/门面/play.gif" alt="一盘五子棋：落子、五连、终局盖章" width="300">
+</p>
+
+| 手机首页 | 终局 | 吃子围棋（深色） | 复盘分析 |
+|:-:|:-:|:-:|:-:|
+| <img src="docs/门面/m-home-light.jpg" width="200"> | <img src="docs/门面/m-game-end-light.jpg" width="200"> | <img src="docs/门面/m-go-dark.jpg" width="200"> | <img src="docs/门面/m-analysis-light.jpg" width="200"> |
+
+<p align="center">
+  <img src="docs/门面/d-home-light.jpg" alt="电脑首页" width="49%">
+  <img src="docs/门面/d-game-dark.jpg" alt="电脑对局页（深色）" width="49%">
+</p>
+
+> 名字和域名都是暂定的。
 
 ## 能做什么
 
@@ -25,6 +41,7 @@
 - 前端：Vite + 原生 TypeScript，没有用界面框架。
 - 后端：一个 Cloudflare Worker，联机房间和匹配大厅是 Durable Object（SQLite 存储），免费计划就能跑。
 - 测试：Vitest 单元测试，外加联机冒烟测试脚本。
+- README 里的截图和动图由 `scripts/readme-shots.mjs` 用无头浏览器自动拍摄，横幅源文件是 `docs/门面/banner.html`。
 
 ## 本机运行
 

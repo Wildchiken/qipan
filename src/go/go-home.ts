@@ -4,7 +4,7 @@ import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { BoardView, miniBoard } from '../ui/board.ts';
 import { tabBar } from '../ui/tabbar.ts';
-import { gameSwitch, segmented, store } from '../ui/home.ts';
+import { gameSwitch, lastGameCard, segmented, store } from '../ui/home.ts';
 import { getLang, setLang, t } from '../i18n.ts';
 import { BLACK, WHITE } from '../game/rules.ts';
 import { newRoomId } from '../modes/online-mode.ts';
@@ -180,12 +180,13 @@ export class GoHome implements Screen {
       h(
         'header',
         { class: 'home-top' },
-        h('span', { class: 'brand-seal', 'aria-hidden': 'true', text: '围棋' }),
+        h('span', { class: 'brand-seal', 'aria-hidden': 'true', text: t('brandSeal') }),
         gameSwitch('go', this.nav),
         h('button', { type: 'button', class: 'text-btn', text: t('language'), on: { click: () => setLang(zh ? 'en' : 'zh') } }),
       ),
       h('section', { class: 'hero' }, h('h1', { class: zh ? 'brush' : 'brush en', text: zh ? '围棋' : 'Go' }), h('p', { class: 'tagline', text: t('goTagline') })),
       this.resumeCard() ??
+        lastGameCard('go', this.nav) ??
         h(
           'div',
           { class: 'go-intro' },

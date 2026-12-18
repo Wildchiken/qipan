@@ -120,6 +120,6 @@ export class RecordsScreen implements Screen {
           ),
       tabBar('records', this.nav),
     );
-    document.title = `${t('tabRecords')} · ${t('appName')}`;
+    document.title = `${t('tabRecords')} · ${t('siteName')}`;
   }
 }

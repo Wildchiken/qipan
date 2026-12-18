@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- 仓库封面横幅和分享预览图的源文件。用浏览器按 ?w=1280&h=640（GitHub 预览）或 ?w=1200&h=630（网站分享）打开后截图。
+     站名定了以后改 .title 和 .seal 里的字，重新截图。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;900&display=swap">
+<style>
+  html, body { margin: 0; background: #f1eadb; }
+  .card { position: relative; overflow: hidden; background: #f1eadb; color: #1c1a17; font-family: 'Noto Serif SC', serif; }
+  .card::before { content: ''; position: absolute; inset: 0; background:
+      radial-gradient(ellipse 60% 55% at 22% 35%, rgba(255,250,240,.55), transparent 70%),
+      radial-gradient(ellipse 70% 60% at 85% 80%, rgba(120,90,40,.10), transparent 70%); }
+  .grain { position: absolute; inset: 0; opacity: .5; }
+  .frame { position: absolute; inset: 22px; border: 3px solid #1c1a17; }
+  .frame::after { content: ''; position: absolute; inset: 8px; border: 1.5px solid #1c1a17; }
+  .left { position: absolute; left: 76px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 18px; z-index: 2; }
+  .seal { width: 64px; height: 64px; background: #b5382a; color: #f7f1e4; display: flex; align-items: center; justify-content: center;
+    writing-mode: vertical-rl; font-weight: 900; font-size: 22px; letter-spacing: 2px; border-radius: 4px;
+    box-shadow: inset 0 0 0 3px #b5382a, inset 0 0 0 5px rgba(247,241,228,.65); }
+  .title { font-family: 'Ma Shan Zheng', cursive; font-size: 150px; line-height: 1; letter-spacing: 4px; white-space: nowrap; }
+  .title small { font-size: .55em; margin: 0 .12em; color: #b5382a; }
+  .sub { font-size: 30px; font-weight: 600; letter-spacing: 4px; }
+  .en { font-size: 22px; color: #5e574c; letter-spacing: 1px; font-family: Georgia, 'Noto Serif SC', serif; }
+  .tags { display: flex; gap: 12px; margin-top: 8px; }
+  .tags span { font-size: 19px; padding: 6px 14px; box-shadow: inset 0 0 0 1.5px rgba(28,26,23,.45); border-radius: 2px; }
+  .board { position: absolute; right: -40px; top: 50%; transform: translateY(-50%) rotate(-6deg); z-index: 1;
+    filter: drop-shadow(0 30px 40px rgba(70,45,15,.30)); }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <svg class="grain" width="100%" height="100%"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="5"/><feColorMatrix values="0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .08 0"/></filter><rect width="100%" height="100%" filter="url(#g)"/></svg>
+  <div class="frame"></div>
+  <div class="left">
+    <div class="seal">对弈</div>
+    <div class="title">五子<small>·</small>围棋</div>
+    <div class="sub">免登录 · 打开就下</div>
+    <div class="en">No-login web Gomoku &amp; Go</div>
+    <div class="tags"><span>人机五档</span><span>约朋友下</span><span>复盘分析</span><span>吃子围棋</span></div>
+  </div>
+  <svg class="board" id="board" viewBox="-1.05 -1.05 16.1 16.1"></svg>
+</div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const W = +(q.get('w') || 1280), H = +(q.get('h') || 640);
+  const card = document.getElementById('card');
+  card.style.width = W + 'px'; card.style.height = H + 'px';
+  const scale = H / 640;
+  card.querySelector('.left').style.transform = `scale(${scale})`;
+  card.querySelector('.left').style.transformOrigin = 'left center';
+  const N = 15, svg = document.getElementById('board');
+  const size = H * 0.98; svg.setAttribute('width', size); svg.setAttribute('height', size);
+  let html = '<defs><radialGradient id="bk" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#57514a"/><stop offset=".45" stop-color="#22201c"/><stop offset="1" stop-color="#0d0c0a"/></radialGradient>'
+    + '<radialGradient id="wh" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#fffdf8"/><stop offset=".6" stop-color="#f1ece2"/><stop offset="1" stop-color="#d4ccbb"/></radialGradient></defs>'
+    + '<rect x="-1.05" y="-1.05" width="16.1" height="16.1" fill="#ebdfc6"/>'
+    + '<rect x="-.38" y="-.38" width="14.76" height="14.76" fill="none" stroke="#26221d" stroke-width=".02" opacity=".5"/>';
+  let d = '';
+  for (let i = 1; i < N - 1; i++) d += `M0 ${i}H14M${i} 0V14`;
+  html += `<path d="${d}" stroke="#26221d" stroke-width=".026" opacity=".62"/><rect width="14" height="14" fill="none" stroke="#26221d" stroke-width=".05" opacity=".85"/>`;
+  for (const [x, y] of [[3,3],[11,3],[7,7],[3,11],[11,11]]) html += `<circle cx="${x}" cy="${y}" r=".1" fill="#26221d"/>`;
+  // 一段斜向五连加白棋的挡
+  const black = [[5,9],[6,8],[7,7],[8,6],[9,5],[7,9],[8,8],[6,6]];
+  const white = [[4,10],[10,4],[7,8],[8,7],[6,7],[9,7],[5,6]];
+  html += `<line x1="4.55" y1="9.45" x2="9.45" y2="4.55" stroke="#b5382a" stroke-width=".09" stroke-linecap="round"/>`;
+  for (const [x, y] of white) html += `<circle cx="${x}" cy="${y}" r=".46" fill="url(#wh)" stroke="rgba(60,45,20,.18)" stroke-width=".015"/>`;
+  for (const [x, y] of black) html += `<circle cx="${x}" cy="${y}" r=".46" fill="url(#bk)"/>`;
+  for (const [x, y] of black.slice(0, 5)) html += `<circle cx="${x}" cy="${y}" r=".1" fill="#c2412f"/>`;
+  svg.innerHTML = html;
+  svg.style.right = (-H * 0.06) + 'px';
+</script>
+</body>
+</html>

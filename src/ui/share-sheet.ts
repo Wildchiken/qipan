@@ -41,7 +41,7 @@ export function openShareSheet(host: HTMLElement, src: GameSource): () => void {
         on: {
           click: () => {
             const file = blob ? new File([blob], src.go ? 'weiqi.png' : 'wuziqi.png', { type: 'image/png' }) : null;
-            const data: ShareData = { title: t('appName'), url };
+            const data: ShareData = { title: t('siteName'), url };
             if (file && navigator.canShare?.({ files: [file] })) data.files = [file];
             void navigator.share(data).catch(() => undefined);
           },

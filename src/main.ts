@@ -86,6 +86,8 @@ function route(): void {
     };
   }
   app.replaceChildren(current.el);
+  // 第一屏淡入以后，换页不再淡入（换页过渡另外做）
+  if (!document.documentElement.classList.contains('booted')) setTimeout(() => document.documentElement.classList.add('booted'), 400);
   window.scrollTo(0, 0);
 }
 

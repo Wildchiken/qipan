@@ -190,7 +190,7 @@ export class MatchScreen implements Screen {
       ),
       tabBar('play', this.nav),
     );
-    document.title = `${t('quickMatch')} · ${t('appName')}`;
+    document.title = `${t('quickMatch')} · ${t('siteName')}`;
   }
 
   dispose(): void {

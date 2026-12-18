@@ -140,7 +140,7 @@ export class AnalysisScreen implements Screen {
 
   private render(): void {
     this.titleEl.textContent = t('analysis');
-    document.title = `${t('analysis')} · ${t('appName')}`;
+    document.title = `${t('analysis')} · ${t('siteName')}`;
     this.renderBoard();
     this.renderCurve();
     this.renderCard();

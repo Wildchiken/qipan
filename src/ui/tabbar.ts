@@ -35,7 +35,7 @@ export function tabBar(active: Tab | null, nav: Navigate): HTMLElement {
       {
         href: '/',
         class: 'rail-seal',
-        'aria-label': t('appName'),
+        'aria-label': t('siteName'),
         on: {
           click: (e: MouseEvent) => {
             e.preventDefault();
@@ -43,7 +43,7 @@ export function tabBar(active: Tab | null, nav: Navigate): HTMLElement {
           },
         },
       },
-      '五子',
+      t('brandSeal'),
     ),
     item('play', '/', 'play', t('tabPlay')),
     item('records', '/records', 'records', t('tabRecords')),

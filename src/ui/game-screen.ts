@@ -215,7 +215,7 @@ export class GameScreen {
     this.subtitleEl.textContent = vm.subtitle ?? '';
     this.subtitleEl.hidden = !vm.subtitle;
     this.menuBtn.setAttribute('aria-label', t('more'));
-    document.title = vm.docTitle ?? `${vm.title} · ${t('appName')}`;
+    document.title = vm.docTitle ?? `${vm.title} · ${t('siteName')}`;
     this.renderPlayer(this.topEl, vm.top);
     this.renderPlayer(this.bottomEl, vm.bottom);
     this.renderBoard();
@@ -482,7 +482,7 @@ export class GameScreen {
             class: 'btn line-btn',
             type: 'button',
             text: t('share'),
-            on: { click: () => void navigator.share({ title: t('appName'), text: t('shareText'), url }).catch(() => undefined) },
+            on: { click: () => void navigator.share({ title: t('siteName'), text: t('shareText'), url }).catch(() => undefined) },
           }),
         );
       }
