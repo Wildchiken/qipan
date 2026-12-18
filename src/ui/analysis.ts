@@ -14,6 +14,7 @@ import { onSettingsChange } from '../store/settings.ts';
 import { sideName, type GameSource } from '../modes/game-source.ts';
 import type { Navigate, Screen } from '../modes/types.ts';
 import { openShareSheet } from './share-sheet.ts';
+import { tabBar } from './tabbar.ts';
 
 const TAG_TEXT: Record<Exclude<NoteTag, ''>, () => string> = {
   good: () => t('tagGood'),
@@ -68,6 +69,7 @@ export class AnalysisScreen implements Screen {
         h('div', { class: 'side-col' }, this.curveEl, this.cardEl, this.stripEl, this.navEl),
       ),
     );
+    this.el.append(tabBar(src.analysisPath.startsWith('/records') ? 'records' : null, nav));
     this.el.tabIndex = -1;
     this.el.addEventListener('keydown', (e) => {
       if (this.trial) return;

@@ -20,7 +20,7 @@ export class ReplayMode implements Screen {
     private readonly nav: Navigate,
     id: string,
   ) {
-    this.screen = new GameScreen({ onPlay: () => undefined, onBack: () => nav('/records'), nav });
+    this.screen = new GameScreen({ onPlay: () => undefined, onBack: () => nav('/records'), nav, tab: 'records' });
     this.el = this.screen.el;
     this.rec = getRecord(id);
     this.render();

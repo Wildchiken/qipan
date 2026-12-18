@@ -4,6 +4,7 @@
 import { BoardView, numbersFromMoves, stonesFromMoves } from './board.ts';
 import { h } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
+import { tabBar, type Tab } from './tabbar.ts';
 import { getLang, setLang, t } from '../i18n.ts';
 import { onSettingsChange, settings, updateSettings } from '../store/settings.ts';
 import { SIZE, BLACK, coordName, type Color, type GameResult } from '../game/rules.ts';
@@ -85,7 +86,7 @@ export class GameScreen {
   private readonly stripEl = h('div', { class: 'strip' });
   private readonly actionsEl = h('nav', { class: 'actions' });
 
-  constructor(private readonly opts: { onPlay: (idx: number) => void; onBack: () => void; nav?: (path: string) => void }) {
+  constructor(private readonly opts: { onPlay: (idx: number) => void; onBack: () => void; nav?: (path: string) => void; tab?: Tab | null }) {
     this.board = new BoardView(SIZE, {
       onPlay: (idx) => opts.onPlay(idx),
       onGhostChange: () => this.renderConfirm(),
@@ -108,6 +109,8 @@ export class GameScreen {
         h('div', { class: 'side-col' }, this.confirmEl, this.panelEl, this.stripEl, this.actionsEl),
       ),
     );
+    // 电脑宽度下左侧的主导航（手机上隐藏）
+    if (opts.nav) this.el.append(tabBar(opts.tab === undefined ? 'play' : opts.tab, opts.nav));
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && this.board.ghostIndex >= 0) this.board.commitGhost();
       if (e.key === 'Escape' && this.menuOpen) {
@@ -421,7 +424,10 @@ export class GameScreen {
     }
     const cur = list.querySelector<HTMLElement>('.cur, .next');
     requestAnimationFrame(() => {
-      if (cur) list.scrollLeft = cur.offsetLeft - list.clientWidth / 2 + cur.clientWidth / 2;
+      if (!cur) return;
+      // 手机上是横向一条，电脑上是两列竖排：两个方向都把当前这一手滚到中间
+      list.scrollLeft = cur.offsetLeft - list.clientWidth / 2 + cur.clientWidth / 2;
+      list.scrollTop = cur.offsetTop - list.clientHeight / 2 + cur.clientHeight / 2;
     });
   }
 

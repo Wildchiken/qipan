@@ -60,7 +60,12 @@ export class HomeScreen implements Screen {
     this.art = new BoardView(SIZE, { still: true });
     const L = 'abcdefghjklmnop';
     const at = (s: string) => (15 - parseInt(s.slice(1), 10)) * SIZE + L.indexOf(s[0]);
-    const moves = ['m12', 'n11', 'l11', 'm10', 'k10', 'l12', 'j9'].map(at);
+    // 手机上棋盘只露出右上角，摆一段斜向四连；电脑上整张棋盘都看得见，摆一盘中局
+    const wide = window.matchMedia?.('(min-width: 768px)').matches;
+    const pattern = wide
+      ? ['h8', 'j9', 'j8', 'g8', 'k8', 'h9', 'l8', 'm8', 'j7', 'k6', 'h7', 'g6', 'h6', 'h5', 'j6']
+      : ['m12', 'n11', 'l11', 'm10', 'k10', 'l12', 'j9'];
+    const moves = pattern.map(at);
     this.art.update({ stones: stonesFromMoves(moves, moves.length, SIZE), last: -1, turn: null });
     this.render();
   }

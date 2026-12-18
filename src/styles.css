@@ -1765,21 +1765,6 @@ p {
 }
 
 /* 宽屏首页：插画移到正文栏外，不压住玩法列表 */
-@media (min-width: 760px) {
-  body {
-    overflow-x: hidden;
-  }
-
-  .page.home {
-    overflow-x: visible;
-  }
-
-  .hero-art {
-    right: -300px;
-    top: 70px;
-    width: 340px;
-  }
-}
 
 /* 深色：黑子头像在暗背景上加一圈淡边 */
 :root[data-theme='dark'] .avatar.b {
@@ -2199,4 +2184,339 @@ a.btn[aria-disabled='true'] {
 
 .btn.wide {
   width: 100%;
+}
+
+/* ---------- 电脑宽度：左侧导航 + 各页两栏 ---------- */
+
+.rail-seal {
+  display: none;
+}
+
+.game > .tabbar {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  #app:has(.tabbar) {
+    padding-left: 96px;
+  }
+
+  .tabbar,
+  .game > .tabbar {
+    top: 0;
+    bottom: 0;
+    right: auto;
+    width: 96px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 26px;
+    padding: 28px 0;
+    border-top: 0;
+    border-right: 1px solid var(--rule);
+    background: transparent;
+    backdrop-filter: none;
+  }
+
+  .rail-seal {
+    display: flex;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 8px;
+    align-items: center;
+    justify-content: center;
+    background: var(--seal);
+    color: var(--seal-ink);
+    font-family: var(--serif);
+    font-weight: 900;
+    font-size: 15px;
+    line-height: 1.05;
+    writing-mode: vertical-rl;
+    border-radius: 3px;
+    box-shadow:
+      inset 0 0 0 2px var(--seal),
+      inset 0 0 0 4px rgba(247, 241, 228, 0.6);
+  }
+
+  .tab {
+    gap: 4px;
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+
+  .tab:hover {
+    color: var(--ink);
+  }
+
+  .page {
+    padding-bottom: 56px;
+  }
+
+}
+
+/* 平板（768–1023）：左侧导航，内容放宽成一列；首页标题和棋盘并排，玩法在下面通栏 */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .page.home {
+    max-width: 700px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
+    column-gap: 28px;
+    padding: 0 40px 48px;
+  }
+
+  .home > * {
+    grid-column: 1 / -1;
+  }
+
+  .home .home-top {
+    grid-column: 1;
+    grid-row: 1;
+    justify-content: flex-end;
+  }
+
+  .home .hero {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: center;
+  }
+
+  .home .brand-seal {
+    display: none;
+  }
+
+  .home .hero-art {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    position: relative;
+    right: auto;
+    top: auto;
+    width: 100%;
+    margin-top: 32px;
+    align-self: center;
+    transform: rotate(-3deg);
+  }
+
+  .home .brush {
+    font-size: 100px;
+  }
+
+  .page.records,
+  .page.me {
+    max-width: 700px;
+    padding-left: 40px;
+    padding-right: 40px;
+  }
+
+}
+
+/* 横屏小电脑 / 横屏平板（900–1023）：两栏，右栏收窄 */
+@media (min-width: 900px) and (max-width: 1023.98px) {
+  .game-body {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 28px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 899.98px) {
+  .game {
+    max-width: 700px;
+    padding: 0 24px;
+  }
+
+  .board-wrap {
+    padding: 0;
+  }
+
+  .player,
+  .player.bottom {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .analysis .board-col {
+    max-width: max(400px, calc(100dvh - 420px));
+  }
+
+  /* 竖屏平板：棋盘尽量大，但给下面的落子条、棋谱和按钮留出一屏的位置 */
+  .board-col {
+    width: 100%;
+    max-width: max(420px, calc(100dvh - 360px));
+    margin: 0 auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  /* 首页：左边标题和玩法，右边一张大棋盘 */
+  .page.home {
+    max-width: 1180px;
+    display: grid;
+    grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
+    column-gap: 80px;
+    align-content: center;
+    padding: 32px 56px 48px;
+  }
+
+  .home > * {
+    grid-column: 1;
+  }
+
+  .home .home-top {
+    position: absolute;
+    top: 28px;
+    right: 40px;
+  }
+
+  .home .brand-seal {
+    display: none;
+  }
+
+  .home .hero {
+    padding-top: 0;
+  }
+
+  .home .hero-art {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    position: relative;
+    right: auto;
+    top: auto;
+    align-self: center;
+    justify-self: center;
+    width: min(100%, calc(100dvh - 180px), 600px);
+    transform: rotate(-3deg);
+    opacity: 1;
+  }
+
+  .home .brush {
+    font-size: 116px;
+  }
+
+  .home .brush.en {
+    font-size: 72px;
+  }
+
+  .home .tagline {
+    font-size: 20px;
+  }
+
+  .mode-row:hover .mode-title,
+  .mode-row:hover .chev {
+    color: var(--seal);
+  }
+
+  /* 棋谱：两列 */
+  .page.records {
+    max-width: 1000px;
+    padding-left: 48px;
+    padding-right: 48px;
+  }
+
+  .records .rec-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+  }
+
+  .rec:hover .rec-title {
+    color: var(--seal);
+  }
+
+  /* 我的：内容放宽一些，标题区留白 */
+  .page.me {
+    max-width: 760px;
+    padding-left: 48px;
+    padding-right: 48px;
+  }
+
+  /* 对局页：左边棋盘，右边信息栏；棋盘按屏幕高度定大小，上下两个玩家都在一屏里 */
+  .game {
+    max-width: 1240px;
+  }
+
+  .board-col {
+    max-width: calc(100dvh - 200px);
+  }
+
+  /* 右栏：高度固定为一屏，棋谱列表在中间可滚动，按钮紧跟在下面 */
+  .game:not(.analysis) .side-col {
+    height: calc(100dvh - 96px);
+    min-height: 0;
+  }
+
+  .strip {
+    flex: 0 1 auto;
+    min-height: 120px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  .strip-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-bottom: 6px;
+    scrollbar-width: thin;
+  }
+
+  .strip-label {
+    grid-column: 1 / -1;
+    padding: 10px 0 6px;
+    font-size: 13px;
+  }
+
+  .strip .mv {
+    height: 34px;
+    padding: 0 12px;
+    text-align: left;
+    border-radius: 2px;
+  }
+
+  .strip .mv:hover {
+    color: var(--ink);
+    background: var(--paper-2);
+  }
+
+  .strip .mv.cur {
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: none;
+  }
+
+  .strip .back-now {
+    align-self: flex-start;
+    margin: 4px 0 10px;
+  }
+
+  .actions {
+    margin-top: 16px;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    gap: 8px;
+    padding: 0 0 20px;
+  }
+
+  .act {
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
+    height: 44px;
+    border: 1.5px solid var(--rule-2);
+    border-radius: 3px;
+    font-size: 14px;
+  }
+
+  .act:not(:disabled):hover {
+    border-color: var(--ink);
+  }
+
+  .act.on {
+    border-color: var(--seal);
+  }
 }

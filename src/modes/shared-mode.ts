@@ -18,7 +18,7 @@ export class SharedMode implements Screen {
     private readonly nav: Navigate,
     code: string,
   ) {
-    this.screen = new GameScreen({ onPlay: () => undefined, onBack: () => nav('/'), nav });
+    this.screen = new GameScreen({ onPlay: () => undefined, onBack: () => nav('/'), nav, tab: null });
     this.el = this.screen.el;
     const g = decodeGame(code);
     this.src = g ? sourceFromShared(code, g) : null;
