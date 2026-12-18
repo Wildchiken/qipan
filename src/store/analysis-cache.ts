@@ -10,7 +10,9 @@ interface Entry {
   a: GameAnalysis;
 }
 
-const movesKey = (moves: readonly number[]) => moves.map((m) => m.toString(36)).join('.');
+// 职业规则的分析不一样（避开禁手、开局不评），键前面加上规则
+const movesKey = (moves: readonly number[], rule = 'free') =>
+  (rule === 'renju' ? 'r:' : '') + moves.map((m) => m.toString(36)).join('.');
 
 function load(): Entry[] {
   try {
@@ -21,14 +23,14 @@ function load(): Entry[] {
   }
 }
 
-export function cachedAnalysis(moves: readonly number[]): GameAnalysis | null {
-  const k = movesKey(moves);
+export function cachedAnalysis(moves: readonly number[], rule?: string): GameAnalysis | null {
+  const k = movesKey(moves, rule);
   const hit = load().find((e) => e.k === k);
   return hit && hit.a.notes.length === moves.length ? hit.a : null;
 }
 
-export function saveAnalysis(moves: readonly number[], a: GameAnalysis): void {
-  const k = movesKey(moves);
+export function saveAnalysis(moves: readonly number[], a: GameAnalysis, rule?: string): void {
+  const k = movesKey(moves, rule);
   const list = [{ k, a }, ...load().filter((e) => e.k !== k)].slice(0, MAX);
   try {
     localStorage.setItem(KEY, JSON.stringify(list));

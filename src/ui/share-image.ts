@@ -2,7 +2,7 @@
 // 棋盘、双方、结果印章、日期竖排、底部二维码指向棋谱链接。
 
 import { getLang, t } from '../i18n.ts';
-import { BLACK, SIZE, colorOfMove, fiveThrough, replay } from '../game/rules.ts';
+import { BLACK, SIZE, colorOfMove, fiveThrough, replay, type Rule } from '../game/rules.ts';
 import { sideName, type GameSource } from '../modes/game-source.ts';
 import { makeQr } from './qr.ts';
 
@@ -74,7 +74,7 @@ function mulberry(seed: number): () => number {
   };
 }
 
-function board(ctx: CanvasRenderingContext2D, x0: number, y0: number, size: number, moves: readonly number[]): void {
+function board(ctx: CanvasRenderingContext2D, x0: number, y0: number, size: number, moves: readonly number[], rule: Rule): void {
   const M = 1.05;
   const span = SIZE - 1 + M * 2;
   const cell = size / span;
@@ -117,8 +117,8 @@ function board(ctx: CanvasRenderingContext2D, x0: number, y0: number, size: numb
     ctx.fill();
   }
 
-  const { board: stones, result } = replay(moves);
-  const line = result?.reason === 'five' ? fiveThrough(stones, moves[moves.length - 1]) : null;
+  const { board: stones, result } = replay(moves, SIZE, rule);
+  const line = result?.reason === 'five' ? fiveThrough(stones, moves[moves.length - 1], SIZE, rule) : null;
   const at = (i: number): [number, number] => [px(i % SIZE), y0 + (M + Math.floor(i / SIZE)) * cell];
 
   // 朱砂线在棋子下面
@@ -283,7 +283,7 @@ export async function drawShareImage(src: GameSource, url: string): Promise<HTML
   const bs = 768;
   const bx = (W - bs) / 2;
   const by = 330;
-  board(ctx, bx, by, bs, src.moves);
+  board(ctx, bx, by, bs, src.moves, src.rule);
   const sealText = resultSealText(src);
   if (sealText) seal(ctx, bx + bs - 60 - 168, by + bs + 32 - 168, 168, sealText);
 

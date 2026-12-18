@@ -185,6 +185,7 @@ export class OnlineMode implements Screen {
       opponent: v.names?.[opp] ?? undefined,
       rule: v.cfg.rule,
       tc: v.cfg.tc,
+      openEnd: v.openEnd || undefined,
       rated: v.cfg.rated || undefined,
       startedAt: this.gameStart.get(v.game) ?? Date.now(),
       endedAt: Date.now(),

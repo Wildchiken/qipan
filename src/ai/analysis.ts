@@ -2,7 +2,7 @@
 // 纯计算，在后台线程里跑（analysis-worker.ts），测试和脚本也直接调用。
 
 import { Engine, F_43, F_FIVE, F_FOUR, F_WIN, WIN_SCORE, type PositionEval } from './engine.ts';
-import { BLACK, colorOfMove, other, type Color } from '../game/rules.ts';
+import { BLACK, colorOfMove, forbiddenPoints, other, replay, type Color, type Rule } from '../game/rules.ts';
 
 export type NoteTag = '' | 'good' | 'dubious' | 'bad' | 'miss';
 
@@ -57,6 +57,10 @@ const ONLY = 0.3;
 export interface AnalyzeOptions {
   timeMs?: number;
   maxDepth?: number;
+  /** 职业规则：黑棋不推荐禁手点 */
+  rule?: Rule;
+  /** 开局摆子到第几手为止（Swap2）：这几手只算胜率，不评好坏 */
+  openEnd?: number;
 }
 
 interface Raw {
@@ -88,6 +92,8 @@ export function analyzeGame(
   const raws: Raw[] = [];
   let start = 0.5;
   const vcfSeen: [boolean, boolean] = [false, false];
+  const renju = opts.rule === 'renju';
+  const openEnd = renju ? (opts.openEnd ?? 0) : 0;
 
   const finalize = (i: number) => {
     const c = colorOfMove(i);
@@ -107,7 +113,9 @@ export function analyzeGame(
     let why: NoteWhy = '';
     const hadVcf = r.e.vcf >= 0;
     const ci = c - 1;
-    if (hadVcf && after < 1) {
+    if (i < openEnd) {
+      // 开局摆子：摆的人不一定执这个颜色，不评
+    } else if (hadVcf && after < 1) {
       tag = 'miss';
       const f = r.bestFlags;
       why = f & F_FIVE ? 'missFive' : f & F_WIN ? 'missOpenFour' : f & F_43 ? 'miss43' : 'missVcf';
@@ -140,7 +148,8 @@ export function analyzeGame(
     const th = engine.threats(opp);
     const fivePts = engine.fivePoints(opp);
     const playedFlags = engine.flagsAt(played, c);
-    const e = engine.analyzePosition(c, played, opts.timeMs ?? 260, opts.maxDepth ?? 8);
+    const banned = renju && c === BLACK ? new Set(forbiddenPoints(replay(moves.slice(0, i), undefined, 'renju').board)) : undefined;
+    const e = engine.analyzePosition(c, played, opts.timeMs ?? 260, opts.maxDepth ?? 8, banned);
     engine.setPosition(moves.slice(0, i));
     const bestFlags = e.best >= 0 ? engine.flagsAt(e.best, c) : 0;
     let oppWinsAfter = 0;

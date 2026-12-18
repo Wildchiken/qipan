@@ -2,11 +2,14 @@
 //
 // 编码是一串字节再转成 base64url：
 //   [版本 1][结果][日期 2 字节][手数][每手 1 字节 …][黑方名字长度][名字 UTF-8][白方名字长度][名字]
-// 结果：低 2 位是胜方（0 未结束、1 黑、2 白、3 和棋），第 3 位表示认输。
+// 结果字节：
+//   低 2 位是胜方（0 未结束、1 黑、2 白、3 和棋），第 3 位表示认输（老链接只有这些）；
+//   第 4 位：职业规则；第 5 位：Swap2 加摆了两子（开局到第 5 手，否则到第 3 手）；
+//   第 6、7 位：别的结束方式（1 超时、2 断线、3 协议和棋）。
 // 日期是 2020-01-01 起的天数。一盘 60 手的棋大约 90 个字符。
 
 import { NAME_MAX, cleanName } from '../shared/protocol.ts';
-import { replay, type Color, type GameResult } from './rules.ts';
+import { replay, type Color, type EndReason, type GameResult, type Rule } from './rules.ts';
 
 export interface SharedGame {
   moves: number[];
@@ -15,9 +18,16 @@ export interface SharedGame {
   white: string | null;
   /** 对局结束的日期（毫秒时间戳；链接里只存到天，解出来是那天中午） */
   date: number;
+  /** 规则（没有就是自由规则） */
+  rule?: Rule;
+  /** 职业规则的开局摆子到第几手为止 */
+  openEnd?: number;
 }
 
 const VERSION = 1;
+const RENJU = 8;
+const PLACE2 = 16;
+const OTHER_ENDS: EndReason[] = ['timeout', 'abandon', 'agreed'];
 const EPOCH = Date.UTC(2020, 0, 1);
 const DAY = 86_400_000;
 
@@ -49,7 +59,9 @@ export function encodeGame(g: SharedGame): string {
   const r = g.result;
   const winner = !r ? 0 : r.winner === 0 ? 3 : r.winner;
   out[0] = VERSION;
-  out[1] = winner | (r?.reason === 'resign' ? 4 : 0);
+  const renju = g.rule === 'renju';
+  const other = r ? OTHER_ENDS.indexOf(r.reason) + 1 : 0;
+  out[1] = winner | (r?.reason === 'resign' ? 4 : 0) | (renju ? RENJU : 0) | (renju && (g.openEnd ?? 0) >= 5 ? PLACE2 : 0) | (other << 5);
   // 按本地日期记天数（不带时刻），解码时还原成那天中午，避免时区让日期差一天
   const d = new Date(g.date);
   const day = Math.max(0, Math.min(65535, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - EPOCH) / DAY)));
@@ -87,22 +99,30 @@ export function decodeGame(code: string): SharedGame | null {
   const white = readName();
   if (black === undefined || white === undefined) return null;
 
+  const flag = bytes[1];
+  const rule: Rule = flag & RENJU ? 'renju' : 'free';
   let played: GameResult | null;
   try {
-    played = replay(moves).result;
+    played = replay(moves, undefined, rule).result;
   } catch {
     return null;
   }
-  const flag = bytes[1];
   const w = flag & 3;
+  const other = OTHER_ENDS[(flag >> 5) - 1];
   let result: GameResult | null = played;
   if (!played) {
     if (flag & 4 && (w === 1 || w === 2)) result = { winner: w as Color, reason: 'resign' };
-    else if (w === 3) result = { winner: 0, reason: 'draw' };
+    else if (other && (w === 1 || w === 2) && other !== 'agreed') result = { winner: w as Color, reason: other };
+    else if (w === 3) result = { winner: 0, reason: other === 'agreed' ? 'agreed' : 'draw' };
     else result = null;
   }
   const u = new Date(EPOCH + ((bytes[2] << 8) | bytes[3]) * DAY);
   const date = new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), 12).getTime();
-  return { moves, result, black, white, date };
+  const out: SharedGame = { moves, result, black, white, date };
+  if (rule === 'renju') {
+    out.rule = rule;
+    out.openEnd = Math.min(moves.length, flag & PLACE2 ? 5 : 3);
+  }
+  return out;
 }
 

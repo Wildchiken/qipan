@@ -6,7 +6,7 @@ import { decodeGame } from '../game/share-code.ts';
 import { GameScreen, type ActionDef } from '../ui/game-screen.ts';
 import { openShareSheet } from '../ui/share-sheet.ts';
 import { sideName, sourceFromShared, type GameSource } from './game-source.ts';
-import { dateText } from './format.ts';
+import { dateText, endHowText } from './format.ts';
 import type { Navigate, Screen } from './types.ts';
 
 export class SharedMode implements Screen {
@@ -51,7 +51,7 @@ export class SharedMode implements Screen {
     };
     const r = src.result;
     const text = !r ? '' : r.winner === 0 ? t('draw') : r.winner === BLACK ? t('blackWins') : t('whiteWins');
-    const how = !r ? '' : r.reason === 'five' ? t('byFive') : r.reason === 'resign' ? t('resigned') : t('boardFull');
+    const how = endHowText(r);
     const end: ActionDef[] = [
       { id: 'analysis', label: t('analyze'), primary: true, onClick: () => this.nav(src.analysisPath) },
       { id: 'play', label: t('playToo'), onClick: () => this.nav('/') },
@@ -59,6 +59,7 @@ export class SharedMode implements Screen {
     ];
     this.screen.render({
       title: `${t('sharedGame')} · ${sideName(src, BLACK)} ${t('imgVs')} ${sideName(src, WHITE)}`,
+      subtitle: src.rule === 'renju' ? t('ruleRenju') : undefined,
       moves: src.moves,
       result: r ?? { winner: 0, reason: 'draw' },
       resultText: text || t('sharedGame'),

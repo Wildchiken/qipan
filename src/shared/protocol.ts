@@ -63,6 +63,8 @@ export interface RoomView {
   actor: Seat | null;
   /** Swap2 进行到哪一步（不在开局阶段是 null） */
   opening: OpeningStage | null;
+  /** 开局摆子到第几手为止（职业规则 Swap2；自由规则是 0） */
+  openEnd: number;
   /** 谁提出了悔棋 */
   undo: Seat | null;
   /** 谁提出了和棋 */

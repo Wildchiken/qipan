@@ -6,7 +6,7 @@ import { BoardView, stonesFromMoves, type BoardNote } from './board.ts';
 import { h, s } from './dom.ts';
 import { icon } from './icons.ts';
 import { t } from '../i18n.ts';
-import { BLACK, SIZE, WHITE, colorOfMove, coordName, fiveThrough, replay, type Color } from '../game/rules.ts';
+import { BLACK, SIZE, WHITE, colorOfMove, coordName, fiveThrough, forbiddenPoints, legalFor, replay, type Color, type Rule } from '../game/rules.ts';
 import { tally, type GameAnalysis, type MoveNote, type NoteTag } from '../ai/analysis.ts';
 import type { AnalysisMessage, AnalysisRequest } from '../ai/analysis-worker.ts';
 import { cachedAnalysis, saveAnalysis } from '../store/analysis-cache.ts';
@@ -48,7 +48,7 @@ export class AnalysisScreen implements Screen {
   ) {
     this.src = src;
     this.board = new BoardView(SIZE, { onPlay: (i) => this.tryPlay(i), confirm: () => false });
-    const cached = cachedAnalysis(src.moves);
+    const cached = cachedAnalysis(src.moves, src.rule);
     this.analysis = cached ?? { v: 1, start: 0.5, notes: [] };
     this.done = !!cached;
 
@@ -92,13 +92,13 @@ export class AnalysisScreen implements Screen {
         this.analysis.notes[m.note.n] = m.note;
       } else {
         this.done = true;
-        saveAnalysis(this.src.moves, this.analysis);
+        saveAnalysis(this.src.moves, this.analysis, this.src.rule);
         w.terminate();
         this.worker = null;
       }
       this.render();
     };
-    const req: AnalysisRequest = { moves: [...this.src.moves] };
+    const req: AnalysisRequest = { moves: [...this.src.moves], rule: this.src.rule, openEnd: this.src.openEnd };
     w.postMessage(req);
     this.worker = w;
   }
@@ -126,8 +126,8 @@ export class AnalysisScreen implements Screen {
   private tryPlay(idx: number): void {
     if (!this.trial) return;
     const moves = [...this.src.moves.slice(0, this.at), ...this.trial];
-    const { board, result } = safeReplay(moves);
-    if (result || board[idx]) return;
+    const { board, result } = safeReplay(moves, this.src.rule);
+    if (result || !legalFor(board, idx, colorOfMove(moves.length), this.src.rule)) return;
     this.trial.push(idx);
     this.render();
   }
@@ -152,8 +152,9 @@ export class AnalysisScreen implements Screen {
     const base = this.src.moves.slice(0, this.at);
     if (this.trial) {
       const moves = [...base, ...this.trial];
-      const { board, result } = safeReplay(moves);
+      const { board, result } = safeReplay(moves, this.src.rule);
       const last = moves[moves.length - 1] ?? -1;
+      const banned = !result && this.src.rule === 'renju' && colorOfMove(moves.length) === BLACK ? forbiddenPoints(board) : undefined;
       const nums = new Int16Array(SIZE * SIZE);
       this.trial.forEach((m, k) => (nums[m] = k + 1));
       this.board.update({
@@ -162,6 +163,7 @@ export class AnalysisScreen implements Screen {
         winLine: result?.reason === 'five' ? result.line : null,
         numbers: this.trial.length ? nums : null,
         turn: result ? null : colorOfMove(moves.length),
+        banned,
       });
       return;
     }
@@ -177,7 +179,7 @@ export class AnalysisScreen implements Screen {
         notes.push({ idx: nt.best, kind: 'ring', label: t('markBest') });
       }
     }
-    const win = this.at === this.total && last >= 0 ? fiveThrough(stones, last) : null;
+    const win = this.at === this.total && last >= 0 ? fiveThrough(stones, last, SIZE, this.src.rule) : null;
     this.board.update({ stones, last, winLine: win, numbers: null, notes, turn: null });
   }
 
@@ -373,9 +375,9 @@ function pct(p: number): string {
   return `${Math.round(p * 100)}%`;
 }
 
-function safeReplay(moves: number[]) {
+function safeReplay(moves: number[], rule: Rule) {
   try {
-    return replay(moves);
+    return replay(moves, SIZE, rule);
   } catch {
     return { board: stonesFromMoves(moves, moves.length, SIZE), result: null };
   }

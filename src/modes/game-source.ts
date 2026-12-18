@@ -1,7 +1,7 @@
 // 一盘下完的棋，不管来自本机记录还是别人发来的链接，复盘分析和分享都用这一个形状。
 
 import { t } from '../i18n.ts';
-import { BLACK, WHITE, type Color, type GameResult } from '../game/rules.ts';
+import { BLACK, WHITE, type Color, type GameResult, type Rule } from '../game/rules.ts';
 import { encodeGame, type SharedGame } from '../game/share-code.ts';
 import { getRecord, type GameRecord } from '../store/records.ts';
 import type { ActionDef } from '../ui/game-screen.ts';
@@ -18,6 +18,10 @@ export interface GameSource {
   date: number;
   /** 本机这一方（复盘统计"你"的好棋、败着） */
   me?: Color;
+  /** 规则：职业规则复盘时黑棋避开禁手 */
+  rule: Rule;
+  /** 职业规则的开局摆子到第几手为止（这几手不评） */
+  openEnd: number;
   /** 分析页返回到哪 */
   back: string;
   /** 分析页地址 */
@@ -38,6 +42,8 @@ export function sourceFromRecord(r: GameRecord): GameSource {
     white: name(WHITE),
     date: r.endedAt,
     me: r.me,
+    rule: r.rule ?? 'free',
+    openEnd: r.rule === 'renju' ? (r.openEnd ?? Math.min(3, r.moves.length)) : 0,
     back: `/records/${encodeURIComponent(r.id)}`,
     analysisPath: `/records/${encodeURIComponent(r.id)}/analysis`,
   };
@@ -50,6 +56,8 @@ export function sourceFromShared(code: string, g: SharedGame): GameSource {
     black: g.black,
     white: g.white,
     date: g.date,
+    rule: g.rule ?? 'free',
+    openEnd: g.openEnd ?? 0,
     back: `/g/${code}`,
     analysisPath: `/g/${code}/analysis`,
   };
@@ -64,7 +72,7 @@ export function sideName(src: GameSource, c: Color): string {
 }
 
 export function shareCode(src: GameSource): string {
-  return encodeGame({ moves: src.moves, result: src.result, black: src.black, white: src.white, date: src.date });
+  return encodeGame({ moves: src.moves, result: src.result, black: src.black, white: src.white, date: src.date, rule: src.rule, openEnd: src.openEnd });
 }
 
 /** 对局结束后的"复盘分析""分享"两个按钮（人机、同屏、联机共用） */

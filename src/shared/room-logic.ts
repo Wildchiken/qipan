@@ -478,6 +478,7 @@ export function viewFor(
     spectators,
     actor: actor ? seatOf(s, actor) : null,
     opening: s.opening?.stage ?? null,
+    openEnd: s.openEnd,
     undo: s.undo,
     draw: s.draw,
     rematch: s.rematch,

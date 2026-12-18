@@ -17,6 +17,16 @@ export function recordTitle(r: GameRecord): string {
   return t('localTitle');
 }
 
+/** 联机棋谱的规则和时限：职业规则 · 3+2；自由规则不计时的老棋谱返回空 */
+export function recordRuleText(r: GameRecord): string {
+  if (r.mode !== 'online') return '';
+  const parts: string[] = [];
+  if (r.rule === 'renju') parts.push(t('ruleRenju'));
+  else if (r.tc) parts.push(t('ruleFree'));
+  if (r.tc) parts.push(r.tc);
+  return parts.join(' · ');
+}
+
 export function recordSeal(r: GameRecord): { text: string; cls: string } {
   const o = outcome(r);
   if (o === 'win') return { text: '胜', cls: 'stamp sm' };
@@ -66,8 +76,8 @@ export class RecordsScreen implements Screen {
     const rows = list.map((r) => {
       const seal = recordSeal(r);
       const side = r.me === undefined ? '' : r.me === BLACK ? t('playsBlack') : t('playsWhite');
-      const kind = r.mode === 'online' ? t('onlineShort') : '';
-      const meta = [kind, side, t('movesCount', { n: r.moves.length }), whenText(r.endedAt)].filter(Boolean).join(' · ');
+      const kind = r.mode === 'online' ? (r.rated ? t('matchShort') : t('onlineShort')) : '';
+      const meta = [kind, recordRuleText(r), side, t('movesCount', { n: r.moves.length }), whenText(r.endedAt)].filter(Boolean).join(' · ');
       return h(
         'a',
         {

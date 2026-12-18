@@ -77,3 +77,29 @@ describe('黑棋禁手', () => {
     expect(fiveThrough(w, at(4, 7), SIZE, 'renju')).not.toBeNull();
   });
 });
+
+describe('职业规则的复盘和棋谱链接', async () => {
+  const { analyzeGame } = await import('../src/ai/analysis.ts');
+  const { decodeGame, encodeGame } = await import('../src/game/share-code.ts');
+  // 黑 7,7 6,7 8,5 8,6；白子在四个角。轮到黑：8,7 是三三
+  const moves = [at(7, 7), at(0, 0), at(6, 7), at(14, 0), at(8, 5), at(0, 14), at(8, 6), at(14, 14), at(3, 12)];
+
+  it('自由规则会推荐三三点，职业规则不会；开局摆子不评', () => {
+    const free = analyzeGame(moves, undefined, { timeMs: 80, maxDepth: 4 });
+    const renju = analyzeGame(moves, undefined, { timeMs: 80, maxDepth: 4, rule: 'renju', openEnd: 3 });
+    expect(free.notes[8].best).toBe(at(8, 7));
+    expect(renju.notes[8].best).not.toBe(at(8, 7));
+    for (let i = 0; i < 3; i++) expect(renju.notes[i].tag).toBe('');
+  });
+
+  it('链接带上规则、开局手数和超时', () => {
+    const code = encodeGame({ moves, result: { winner: 2, reason: 'timeout' }, black: null, white: null, date: Date.now(), rule: 'renju', openEnd: 5 });
+    const g = decodeGame(code)!;
+    expect(g.rule).toBe('renju');
+    expect(g.openEnd).toBe(5);
+    expect(g.result).toEqual({ winner: 2, reason: 'timeout' });
+    const old = decodeGame(encodeGame({ moves, result: { winner: 0, reason: 'agreed' }, black: null, white: null, date: Date.now() }))!;
+    expect(old.rule).toBeUndefined();
+    expect(old.result).toEqual({ winner: 0, reason: 'agreed' });
+  });
+});

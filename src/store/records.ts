@@ -19,6 +19,8 @@ export interface GameRecord {
   /** 规则（没有就是自由规则）和时限 */
   rule?: Rule;
   tc?: string | null;
+  /** 职业规则：Swap2 开局摆子到第几手为止（复盘不评这几手） */
+  openEnd?: number;
   /** 快速匹配局 */
   rated?: boolean;
   startedAt: number;
@@ -31,7 +33,7 @@ const MAX = 300;
 function valid(r: GameRecord): boolean {
   try {
     if (!r || typeof r.id !== 'string' || !Array.isArray(r.moves) || !r.result) return false;
-    replay(r.moves);
+    replay(r.moves, undefined, r.rule === 'renju' ? 'renju' : 'free');
     return ['ai', 'online', 'local'].includes(r.mode);
   } catch {
     return false;

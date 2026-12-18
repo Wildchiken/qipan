@@ -3,11 +3,11 @@
 import { t } from '../i18n.ts';
 import { BLACK, WHITE } from '../game/rules.ts';
 import { GameScreen, type ActionDef } from '../ui/game-screen.ts';
-import { recordTitle } from '../ui/records.ts';
+import { recordRuleText, recordTitle } from '../ui/records.ts';
 import { getRecord, removeRecord, type GameRecord } from '../store/records.ts';
 import { settings } from '../store/settings.ts';
 import { startNewAIGame } from './ai-mode.ts';
-import { durationText, whenText } from './format.ts';
+import { durationText, endHowText, whenText } from './format.ts';
 import type { Navigate, Screen } from './types.ts';
 import { finishedGameActions } from './game-source.ts';
 
@@ -62,7 +62,7 @@ export class ReplayMode implements Screen {
     if (res.winner === 0) text = t('draw');
     else if (r.me === undefined) text = res.winner === BLACK ? t('blackWins') : t('whiteWins');
     else text = res.winner === r.me ? t('youWin') : t('youLose');
-    const how = res.reason === 'five' ? t('byFive') : res.reason === 'resign' ? t('resigned') : t('boardFull');
+    const how = endHowText(res);
     const fin = finishedGameActions(r.id, () => this.el, this.nav);
     const end: ActionDef[] = [fin.analysis];
     if (r.mode === 'ai') {
@@ -86,6 +86,7 @@ export class ReplayMode implements Screen {
     });
     this.screen.render({
       title: `${t('tabRecords')} · ${recordTitle(r)}`,
+      subtitle: recordRuleText(r) || undefined,
       moves: r.moves,
       result: res,
       resultText: text,

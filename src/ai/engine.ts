@@ -660,13 +660,17 @@ export class Engine {
   /**
    * 分析一个局面（轮到 c 走）：最佳点、局势分（c 的角度），以及实际下的那一手 played 的分。
    * 分数和搜索用的是同一把尺子：±WIN_SCORE 附近表示算出了胜负。
+   * banned：这一方不能下的点（职业规则黑棋的禁手），不会被推荐。
+   * 只在这一层排除；往下的搜索仍按自由规则估，是近似。
    */
-  analyzePosition(c: Color, playedIdx: number, timeMs = 300, maxDepth = 8): PositionEval {
+  analyzePosition(c: Color, playedIdx: number, timeMs = 300, maxDepth = 8, banned?: ReadonlySet<number>): PositionEval {
     const ci = c - 1;
     const o = 3 - c;
     const played = playedIdx >= 0 ? this.pad(playedIdx) : -1;
     const second = { move: -1, score: -Infinity };
-    const vcfP = this.vcfFrom(c, 20, 30000);
+    const isBanned = (p: number) => !!banned?.size && banned.has(this.unpad(p));
+    let vcfP = this.vcfFrom(c, 20, 30000);
+    if (vcfP >= 0 && isBanned(vcfP)) vcfP = -1;
     const vcf = vcfP >= 0 ? this.unpad(vcfP) : -1;
     const won = WIN_SCORE - 20;
 
@@ -680,7 +684,7 @@ export class Engine {
     }
 
     this.width = 13;
-    let roots = this.genMoves(c, 17).filter((m) => m !== played);
+    let roots = this.genMoves(c, 17).filter((m) => m !== played && !isBanned(m));
     if (played >= 0) roots.unshift(played);
     if (!roots.length) return { best: -1, score: 0, played: 0, second: -1, secondScore: -Infinity, vcf };
 

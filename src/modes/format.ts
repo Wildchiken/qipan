@@ -1,6 +1,28 @@
 // 时间、日期的显示格式。
 
 import { getLang, t } from '../i18n.ts';
+import type { GameResult } from '../game/rules.ts';
+
+/** 怎么结束的：五子连珠、认输、超时…… */
+export function endHowText(r: GameResult | null): string {
+  if (!r) return '';
+  switch (r.reason) {
+    case 'five':
+      return t('byFive');
+    case 'resign':
+      return t('resigned');
+    case 'timeout':
+      return t('endTimeout');
+    case 'abandon':
+      return t('endAbandon');
+    case 'agreed':
+      return t('byAgreement');
+    case 'aborted':
+      return t('aborted');
+    default:
+      return t('boardFull');
+  }
+}
 
 /** 3:12、1:02:05 */
 export function durationText(ms: number): string {
