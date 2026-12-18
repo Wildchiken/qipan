@@ -1,1 +1,230 @@
-{"v": 3, "createdOnFiles": {"v": 1, "at": "2026-12-18T11:20:00Z"}, "title": "五子棋设计稿", "launch": {"view": "canvas"}, "pages": [], "boards": {"Main.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 2140, "title": "设计规范 · 水墨宣纸"}, "Board.dc.html": {"x": 1520, "y": 0, "w": 400, "h": 400, "title": "棋盘组件"}, "Home.dc.html": {"x": 0, "y": 2480, "w": 390, "h": 900, "title": "首页", "is_interactive": true}, "Game.dc.html": {"x": 470, "y": 2480, "w": 390, "h": 844, "title": "人机对局 · 落子确认", "is_interactive": true}, "Online.dc.html": {"x": 940, "y": 2480, "w": 390, "h": 844, "title": "联机 · 计时、禁手、短语", "is_interactive": true}, "Swap2.dc.html": {"x": 1410, "y": 2480, "w": 390, "h": 844, "title": "职业规则 · Swap2 选择"}, "Match.dc.html": {"x": 1880, "y": 2480, "w": 390, "h": 844, "title": "快速匹配 · 等待", "is_interactive": true}, "Result.dc.html": {"x": 2350, "y": 2480, "w": 390, "h": 844, "title": "终局 · 盖章", "is_interactive": true}, "Analysis.dc.html": {"x": 2820, "y": 2480, "w": 390, "h": 844, "title": "复盘分析", "is_interactive": true}, "Share.dc.html": {"x": 0, "y": 3660, "w": 540, "h": 720, "title": "分享图 · 3:4"}, "Records.dc.html": {"x": 620, "y": 3660, "w": 390, "h": 844, "title": "棋谱记录", "is_interactive": true}, "Puzzle.dc.html": {"x": 1090, "y": 3660, "w": 390, "h": 844, "title": "每日一题", "is_interactive": true}, "Learn.dc.html": {"x": 1560, "y": 3660, "w": 390, "h": 844, "title": "新手教学", "is_interactive": true}, "Settings.dc.html": {"x": 2030, "y": 3660, "w": 390, "h": 1000, "title": "我的 · 设置", "is_interactive": true}, "GameDark.dc.html": {"x": 2500, "y": 3660, "w": 390, "h": 844, "title": "深色 · 灯下的纸", "is_interactive": true}, "Desktop.dc.html": {"x": 0, "y": 4900, "w": 1440, "h": 900, "title": "电脑版 · 复盘分析", "is_interactive": true}}, "order": ["Main.dc.html", "Board.dc.html", "Home.dc.html", "Game.dc.html", "Online.dc.html", "Swap2.dc.html", "Match.dc.html", "Result.dc.html", "Analysis.dc.html", "Share.dc.html", "Records.dc.html", "Puzzle.dc.html", "Learn.dc.html", "Settings.dc.html", "GameDark.dc.html", "Desktop.dc.html"], "notes": {"t1": {"x": 0, "y": 2220, "text": "核心流程 · 手机", "kind": "title1", "maxW": 3210}, "t2": {"x": 0, "y": 3410, "text": "复盘之外 · 记录、学习、设置、深色", "kind": "title1", "maxW": 3000}, "t3": {"x": 0, "y": 4650, "text": "电脑版", "kind": "title1", "maxW": 1440}, "s1": {"x": 1520, "y": 480, "w": 400, "text": "棋盘组件是所有页面共用的一块：纸面纤维、文武线外框、带墨晕的棋线、云子棋子、最后一手朱砂方块、预览子十字线、禁手 ×、败着/好棋角标、推荐点虚线圈、五连一笔朱砂。"}}, "designSystems": []}
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-18T11:20:00Z"
+  },
+  "title": "五子棋设计稿",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 2140,
+      "title": "设计规范 · 水墨宣纸"
+    },
+    "Board.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 400,
+      "h": 400,
+      "title": "棋盘组件"
+    },
+    "Home.dc.html": {
+      "x": 0,
+      "y": 2480,
+      "w": 390,
+      "h": 900,
+      "title": "首页",
+      "is_interactive": true
+    },
+    "Game.dc.html": {
+      "x": 470,
+      "y": 2480,
+      "w": 390,
+      "h": 844,
+      "title": "人机对局 · 落子确认",
+      "is_interactive": true
+    },
+    "Online.dc.html": {
+      "x": 940,
+      "y": 2480,
+      "w": 390,
+      "h": 844,
+      "title": "联机 · 计时、禁手、短语",
+      "is_interactive": true
+    },
+    "Swap2.dc.html": {
+      "x": 1410,
+      "y": 2480,
+      "w": 390,
+      "h": 844,
+      "title": "职业规则 · Swap2 选择"
+    },
+    "Match.dc.html": {
+      "x": 1880,
+      "y": 2480,
+      "w": 390,
+      "h": 844,
+      "title": "快速匹配 · 等待",
+      "is_interactive": true
+    },
+    "Result.dc.html": {
+      "x": 2350,
+      "y": 2480,
+      "w": 390,
+      "h": 844,
+      "title": "终局 · 盖章",
+      "is_interactive": true
+    },
+    "Analysis.dc.html": {
+      "x": 2820,
+      "y": 2480,
+      "w": 390,
+      "h": 844,
+      "title": "复盘分析",
+      "is_interactive": true
+    },
+    "Share.dc.html": {
+      "x": 0,
+      "y": 3660,
+      "w": 540,
+      "h": 720,
+      "title": "分享图 · 3:4"
+    },
+    "Records.dc.html": {
+      "x": 620,
+      "y": 3660,
+      "w": 390,
+      "h": 844,
+      "title": "棋谱记录",
+      "is_interactive": true
+    },
+    "Puzzle.dc.html": {
+      "x": 1090,
+      "y": 3660,
+      "w": 390,
+      "h": 844,
+      "title": "每日一题",
+      "is_interactive": true
+    },
+    "Learn.dc.html": {
+      "x": 1560,
+      "y": 3660,
+      "w": 390,
+      "h": 844,
+      "title": "新手教学",
+      "is_interactive": true
+    },
+    "Settings.dc.html": {
+      "x": 2030,
+      "y": 3660,
+      "w": 390,
+      "h": 1000,
+      "title": "我的 · 设置",
+      "is_interactive": true
+    },
+    "GameDark.dc.html": {
+      "x": 2500,
+      "y": 3660,
+      "w": 390,
+      "h": 844,
+      "title": "深色 · 灯下的纸",
+      "is_interactive": true
+    },
+    "Desktop.dc.html": {
+      "x": 0,
+      "y": 4900,
+      "w": 1440,
+      "h": 900,
+      "title": "电脑版 · 复盘分析",
+      "is_interactive": true
+    },
+    "GoHome.dc.html": {
+      "x": 0,
+      "y": 6300,
+      "w": 390,
+      "h": 900,
+      "title": "围棋 · 首页切换棋种",
+      "is_interactive": true
+    },
+    "GoGame.dc.html": {
+      "x": 470,
+      "y": 6300,
+      "w": 390,
+      "h": 844,
+      "title": "吃子围棋 · 对局",
+      "is_interactive": true
+    },
+    "GoBoard.dc.html": {
+      "x": 940,
+      "y": 6300,
+      "w": 400,
+      "h": 400,
+      "title": "围棋棋盘组件"
+    },
+    "GoHomeDesktop.dc.html": {
+      "x": 0,
+      "y": 7320,
+      "w": 1440,
+      "h": 900,
+      "title": "电脑版 · 围棋首页",
+      "is_interactive": true
+    },
+    "GoGameDesktop.dc.html": {
+      "x": 1520,
+      "y": 7320,
+      "w": 1440,
+      "h": 900,
+      "title": "电脑版 · 吃子围棋对局",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Board.dc.html",
+    "Home.dc.html",
+    "Game.dc.html",
+    "Online.dc.html",
+    "Swap2.dc.html",
+    "Match.dc.html",
+    "Result.dc.html",
+    "Analysis.dc.html",
+    "Share.dc.html",
+    "Records.dc.html",
+    "Puzzle.dc.html",
+    "Learn.dc.html",
+    "Settings.dc.html",
+    "GameDark.dc.html",
+    "Desktop.dc.html",
+    "GoBoard.dc.html",
+    "GoHome.dc.html",
+    "GoGame.dc.html",
+    "GoHomeDesktop.dc.html",
+    "GoGameDesktop.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "x": 0,
+      "y": 2220,
+      "text": "核心流程 · 手机",
+      "kind": "title1",
+      "maxW": 3210
+    },
+    "t2": {
+      "x": 0,
+      "y": 3410,
+      "text": "复盘之外 · 记录、学习、设置、深色",
+      "kind": "title1",
+      "maxW": 3000
+    },
+    "t3": {
+      "x": 0,
+      "y": 4650,
+      "text": "电脑版",
+      "kind": "title1",
+      "maxW": 1440
+    },
+    "s1": {
+      "x": 1520,
+      "y": 480,
+      "w": 400,
+      "text": "棋盘组件是所有页面共用的一块：纸面纤维、文武线外框、带墨晕的棋线、云子棋子、最后一手朱砂方块、预览子十字线、禁手 ×、败着/好棋角标、推荐点虚线圈、五连一笔朱砂。"
+    }
+  },
+  "designSystems": []
+}

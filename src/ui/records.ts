@@ -7,18 +7,21 @@ import { levelName, t } from '../i18n.ts';
 import { BLACK } from '../game/rules.ts';
 import { listRecords, outcome, type GameRecord, type RecordMode } from '../store/records.ts';
 import { whenText } from '../modes/format.ts';
+import { replayGo } from '../go/rules.ts';
+import { goLevelName } from '../go/view.ts';
 import type { Navigate, Screen } from '../modes/types.ts';
 
-type Filter = 'all' | RecordMode;
+type Filter = 'all' | RecordMode | 'go';
 
 export function recordTitle(r: GameRecord): string {
-  if (r.mode === 'ai') return `${t('computerShort')} · ${levelName(r.level ?? 2)}`;
+  if (r.mode === 'ai') return `${t('computerShort')} · ${r.game === 'go' ? goLevelName(r.level ?? 1) : levelName(r.level ?? 2)}`;
   if (r.mode === 'online') return r.opponent ?? t('friend');
   return t('localTitle');
 }
 
 /** 联机棋谱的规则和时限：职业规则 · 3+2；自由规则不计时的老棋谱返回空 */
 export function recordRuleText(r: GameRecord): string {
+  if (r.game === 'go' && r.go) return `${t('goTitle')} · ${t('goSizeName', { n: r.go.size })}`;
   if (r.mode !== 'online') return '';
   const parts: string[] = [];
   if (r.rule === 'renju') parts.push(t('ruleRenju'));
@@ -53,7 +56,8 @@ export class RecordsScreen implements Screen {
 
   private render(): void {
     const all = listRecords();
-    const list = this.filter === 'all' ? all : all.filter((r) => r.mode === this.filter);
+    const list =
+      this.filter === 'all' ? all : this.filter === 'go' ? all.filter((r) => r.game === 'go') : all.filter((r) => r.mode === this.filter && r.game !== 'go');
     const mine = all.filter((r) => r.me !== undefined);
     const win = mine.filter((r) => outcome(r) === 'win').length;
     const loss = mine.filter((r) => outcome(r) === 'loss').length;
@@ -91,7 +95,7 @@ export class RecordsScreen implements Screen {
             },
           },
         },
-        h('span', { class: 'rec-art' }, miniBoard(r.moves)),
+        h('span', { class: 'rec-art' }, r.game === 'go' && r.go ? miniBoard(r.moves, r.go.size, replayGo(r.moves, r.go.size).board) : miniBoard(r.moves)),
         h('span', { class: 'rec-text' }, h('span', { class: 'rec-title', text: recordTitle(r) }), h('span', { class: 'rec-meta', text: meta })),
         h('span', { class: seal.cls, 'aria-label': seal.text, text: seal.text }),
       );
@@ -104,7 +108,7 @@ export class RecordsScreen implements Screen {
         h('h1', { text: t('tabRecords') }),
         h('p', { class: 'muted', text: t('recordsSummary', { n: all.length, w: win, l: loss, d: draw }) }),
       ),
-      h('div', { class: 'chips' }, chip('all', t('filterAll')), chip('ai', t('computerShort')), chip('online', t('onlineShort')), chip('local', t('localShort'))),
+      h('div', { class: 'chips' }, chip('all', t('filterAll')), chip('ai', t('computerShort')), chip('online', t('onlineShort')), chip('local', t('localShort')), chip('go', t('gameGo'))),
       rows.length
         ? h('div', { class: 'rec-list' }, ...rows)
         : h(

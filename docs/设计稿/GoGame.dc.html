@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>吃子围棋 · 对局</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&amp;family=Noto+Serif+SC:wght@400;600;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:#b5382a}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; background: #f1eadb; color: #1c1a17; font-family: -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif; overflow: hidden">
+  <svg width="100%" height="100%" style="position: absolute; inset: 0; pointer-events: none" aria-hidden="true"><filter id="pg"><feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="3" seed="2" result="m"></feTurbulence><feColorMatrix in="m" values="0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .07 0" result="mo"></feColorMatrix><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="5" result="g"></feTurbulence><feColorMatrix in="g" values="0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .06 0" result="gr"></feColorMatrix><feMerge><feMergeNode in="mo"></feMergeNode><feMergeNode in="gr"></feMergeNode></feMerge></filter><rect width="100%" height="100%" filter="url(#pg)"></rect></svg>
+
+  <header style="position: relative; display: flex; align-items: center; height: 44px; margin-top: 48px; padding: 0 8px">
+    <a href="GoHome.dc.html" aria-label="返回" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <div style="flex: 1; text-align: center">
+      <p style="margin: 0; font-family: 'Noto Serif SC', serif; font-size: 17px; font-weight: 600; letter-spacing: 1px">吃子围棋 · 入门</p>
+      <p style="margin: 1px 0 0; font-size: 12px; color: #5e574c">9 路 · 先吃 5 子获胜</p>
+    </div>
+    <button type="button" aria-label="更多" style="width: 44px; height: 44px; border: 0; background: none; color: #1c1a17; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+  </header>
+
+  <div style="position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px">
+    <span style="width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255,255,255,.9), rgba(255,255,255,0) 70%), radial-gradient(circle at 46% 42%, #fdfcf9 0%, #f7f4ee 45%, #ebe6db 82%, #ddd6c6 100%); box-shadow: inset 0 0 0 1px rgba(90,70,40,.35), 0 2px 3px rgba(45,30,10,.3); display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 16px">机</span>
+    <span style="flex: 1"><span style="display: block; font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600">电脑 · 入门</span><span style="display: block; font-size: 12px; color: #5e574c">执白</span></span>
+    <span style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px">
+      <span style="font-size: 12px; color: #5e574c">已吃 <span style="font-family: 'Noto Serif SC', serif; font-size: 15px; font-weight: 600; color: #1c1a17">2</span> / 5</span>
+      <span style="display: flex; gap: 4px" aria-hidden="true">
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #1c1a17"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #1c1a17"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(28,26,23,.35)"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(28,26,23,.35)"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(28,26,23,.35)"></span>
+      </span>
+    </span>
+  </div>
+
+  <div style="position: relative; display: flex; justify-content: center">
+    <dc-import name="GoBoard" size="{{ 366 }}" black="e6 f6 g5 g4 f3 e4 c5 h6 d3" white="e5 f5 f4 d4 c6 d7 g7" last="g7" atari="e5 f5 f4" ghost="bd5" hint-size="366px,366px"></dc-import>
+  </div>
+
+  <div style="position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 18px 0">
+    <span style="width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255,255,255,.11), rgba(255,255,255,0) 70%), radial-gradient(circle at 42% 38%, #2c2d2b 0%, #1a1b1a 38%, #0f0f0f 72%, #0a0a0a 100%); box-shadow: 0 2px 3px rgba(45,30,10,.4); display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 16px; color: #f1eadb">你</span>
+    <span style="flex: 1"><span style="display: block; font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600">你</span><span style="display: block; font-size: 12px; color: #5e574c">执黑 · <span style="color: #b5382a">轮到你</span></span></span>
+    <span style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px">
+      <span style="font-size: 12px; color: #b5382a">已吃 <span style="font-family: 'Noto Serif SC', serif; font-size: 15px; font-weight: 600">4</span> / 5 · 差 1 子</span>
+      <span style="display: flex; gap: 4px" aria-hidden="true">
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #fbf9f3; box-shadow: inset 0 0 0 1px rgba(28,26,23,.45)"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #fbf9f3; box-shadow: inset 0 0 0 1px rgba(28,26,23,.45)"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #fbf9f3; box-shadow: inset 0 0 0 1px rgba(28,26,23,.45)"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #fbf9f3; box-shadow: inset 0 0 0 1px rgba(28,26,23,.45)"></span>
+        <span style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 1.5px dashed #b5382a"></span>
+      </span>
+    </span>
+  </div>
+
+  <div style="position: relative; display: flex; align-items: center; gap: 12px; margin: 12px 18px 0; padding: 8px 8px 8px 17px; background: #e8dfcb; color: #1c1a17; box-shadow: inset 0 0 0 1px rgba(28,26,23,.12), inset 3px 0 0 #1c1a17; border-radius: 2px">
+    <span style="flex: 1; display: flex; flex-direction: column; gap: 1px">
+      <span style="font-size: 14px; color: #5e574c">预选 <span style="font-family: 'Noto Serif SC', serif; font-size: 18px; font-weight: 600; color: #1c1a17">D5</span> · 再点一次确认</span>
+      <span style="font-size: 12px; color: #b5382a">这里能提掉白棋 3 子，直接获胜</span>
+    </span>
+    <button type="button" style="height: 44px; padding: 0 24px; border: 0; border-radius: 2px; background: #b5382a; color: #f7f1e4; font-family: 'Noto Serif SC', serif; font-size: 17px; font-weight: 600; letter-spacing: 3px">落子</button>
+  </div>
+
+  <div style="position: relative; display: flex; align-items: center; margin: 12px 18px 0; border-top: 1px solid rgba(28,26,23,.16); border-bottom: 1px solid rgba(28,26,23,.16); height: 44px; font-family: 'Noto Serif SC', serif; font-size: 14px; white-space: nowrap; overflow: hidden">
+    <span style="color: #6f675a; padding-right: 12px">棋谱</span>
+    <span style="padding: 0 9px; color: #5e574c">19 G4</span>
+    <span style="padding: 0 9px; color: #5e574c">20 C6</span>
+    <span style="padding: 0 9px; color: #5e574c">21 H6</span>
+    <span style="padding: 0 9px; color: #1c1a17; font-weight: 600; box-shadow: inset 0 -2px 0 #b5382a">22 G7</span>
+    <span style="padding: 0 9px; color: #b5382a">23 …</span>
+  </div>
+
+  <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 92px; box-sizing: border-box; padding: 8px 18px 30px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))" aria-label="对局操作">
+    <button type="button" style="display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; color: #1c1a17"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h11a5 5 0 0 1 0 10h-3"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px">悔棋</span></button>
+    <button type="button" aria-pressed="true" style="display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; color: #b5382a"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"></circle><circle cx="12" cy="12" r="10" stroke-dasharray="2.4 2.4"></circle></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px">看气</span></button>
+    <a href="Result.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; color: #1c1a17"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"></path><path d="M5 4h11l-2 4 2 4H5"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px">认输</span></a>
+    <button type="button" style="display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; color: #1c1a17"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px">棋谱</span></button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

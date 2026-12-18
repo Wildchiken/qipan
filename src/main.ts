@@ -2,7 +2,10 @@ import './styles.css';
 import { getLang, onLangChange, t } from './i18n.ts';
 import { ROOM_ID_RE, isTimeControl } from './shared/protocol.ts';
 import { MatchScreen, parseMatchTc } from './ui/match.ts';
-import { HomeScreen } from './ui/home.ts';
+import { HomeScreen, lastGame } from './ui/home.ts';
+import { GoHome } from './go/go-home.ts';
+import { GoMode } from './go/go-mode.ts';
+import { isGoSize, isGoTarget } from './go/rules.ts';
 import { AIMode, type ColorChoice } from './modes/ai-mode.ts';
 import { LocalMode } from './modes/local-mode.ts';
 import { OnlineMode } from './modes/online-mode.ts';
@@ -29,21 +32,30 @@ function navigate(path: string): void {
 function route(): void {
   current?.dispose();
   current = null;
-  const path = location.pathname.replace(/\/+$/, '') || '/';
+  let path = location.pathname.replace(/\/+$/, '') || '/';
+  // 首页记住上次选的棋种
+  if (path === '/' && !location.search && lastGame() === 'go') {
+    history.replaceState(null, '', '/go');
+    path = '/go';
+  }
   const room = path.match(/^\/r\/([^/]+)$/);
   const recAnalysis = path.match(/^\/records\/([^/]+)\/analysis$/);
   const shared = path.match(/^\/g\/([A-Za-z0-9_-]+)(\/analysis)?$/);
   if (path === '/') current = new HomeScreen(navigate);
+  else if (path === '/go') current = new GoHome(navigate);
+  else if (path === '/go/ai') current = new GoMode(navigate, 'ai');
+  else if (path === '/go/local') current = new GoMode(navigate, 'local');
   else if (path === '/ai') current = new AIMode(navigate);
   else if (path === '/local') current = new LocalMode(navigate);
   else if (path === '/records') current = new RecordsScreen(navigate);
   else if (recAnalysis) {
     const rec = getRecord(decodeURIComponent(recAnalysis[1]));
-    current = rec ? new AnalysisScreen(navigate, sourceFromRecord(rec)) : new ReplayMode(navigate, decodeURIComponent(recAnalysis[1]));
+    // 吃子围棋没有复盘分析，打开棋谱回放
+    current = rec && rec.game !== 'go' ? new AnalysisScreen(navigate, sourceFromRecord(rec)) : new ReplayMode(navigate, decodeURIComponent(recAnalysis[1]));
   } else if (path.startsWith('/records/')) current = new ReplayMode(navigate, decodeURIComponent(path.slice(9)));
   else if (shared) {
     const g = shared[2] ? decodeGame(shared[1]) : null;
-    current = g ? new AnalysisScreen(navigate, sourceFromShared(shared[1], g)) : new SharedMode(navigate, shared[1]);
+    current = g && !g.go ? new AnalysisScreen(navigate, sourceFromShared(shared[1], g)) : new SharedMode(navigate, shared[1]);
   }
   else if (path === '/me') current = new MeScreen(navigate);
   else if (path === '/match') current = new MatchScreen(navigate, parseMatchTc(new URLSearchParams(location.search).get('tc')?.replace(' ', '+') ?? null));
@@ -57,7 +69,10 @@ function route(): void {
     const rule = ruleRaw === 'renju' || ruleRaw === 'free' ? ruleRaw : undefined;
     // 建房参数只用一次，免得把带参数的地址分享出去
     if (location.search) history.replaceState(null, '', `/r/${room[1]}`);
-    current = new OnlineMode(navigate, room[1], { want, tc, rule, match: q.get('m') === '1' });
+    const size = Number(q.get('size'));
+    const target = Number(q.get('target'));
+    const go = q.get('game') === 'go' && isGoSize(size) && isGoTarget(target) ? { size, target } : undefined;
+    current = new OnlineMode(navigate, room[1], { want, tc, rule, match: q.get('m') === '1', go });
   } else {
     current = {
       el: h(

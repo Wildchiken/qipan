@@ -256,3 +256,45 @@ describe('等级分和配对', () => {
     expect(later.length).toBe(2);
   });
 });
+
+describe('吃子围棋房间', () => {
+  const G = (x: number, y: number) => y * 9 + x;
+
+  it('按围棋规则落子，先吃够目标的赢，再来一局换先后', () => {
+    const s = friendRoom({ go: { size: 9, target: 1 }, rule: 'renju' });
+    expect(s.cfg.go).toEqual({ size: 9, target: 1 });
+    expect(s.cfg.rule).toBe('free');
+    expect(s.opening).toBeNull();
+    // 白 (4,3) 被黑四面围住
+    for (const m of [G(4, 4), G(4, 3), G(3, 3), G(8, 8), G(5, 3), G(0, 8)]) expect(play(s, m)).toBe(true);
+    // 9 路棋盘外的点不能下
+    expect(play(s, 81)).toBe(false);
+    expect(play(s, G(4, 2))).toBe(true);
+    expect(s.status).toBe('ended');
+    expect(s.result).toEqual({ winner: BLACK, reason: 'capture' });
+    const v = viewFor(s, A, new Set([A, B]), 0, 0);
+    expect(v.cfg.go).toEqual({ size: 9, target: 1 });
+    apply(s, A, { t: 'rematch' }, 0);
+    apply(s, B, { t: 'rematch' }, 0);
+    expect(s.status).toBe('playing');
+    expect(s.seats.black).toBe(B);
+  });
+
+  it('不能自杀，打劫不能马上提回', () => {
+    const s = friendRoom({ go: { size: 9, target: 5 } });
+    // 白占 B9、A8，黑再下 A9 是自杀
+    for (const m of [G(8, 8), G(1, 0), G(7, 7), G(0, 1)]) expect(play(s, m)).toBe(true);
+    expect(play(s, G(0, 0))).toBe(false);
+
+    const k = friendRoom({ go: { size: 9, target: 5 } });
+    // . B W .
+    // B W . W
+    // . B W .
+    for (const m of [G(1, 0), G(2, 0), G(0, 1), G(1, 1), G(1, 2), G(3, 1), G(8, 8), G(2, 2)]) expect(play(k, m)).toBe(true);
+    expect(play(k, G(2, 1))).toBe(true); // 黑提一子
+    expect(play(k, G(1, 1))).toBe(false); // 白不能马上提回
+    expect(play(k, G(6, 6))).toBe(true);
+    expect(play(k, G(7, 6))).toBe(true);
+    expect(play(k, G(1, 1))).toBe(true); // 隔一手可以
+  });
+});

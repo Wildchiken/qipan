@@ -10,6 +10,8 @@ import { startNewAIGame } from './ai-mode.ts';
 import { durationText, endHowText, whenText } from './format.ts';
 import type { Navigate, Screen } from './types.ts';
 import { finishedGameActions } from './game-source.ts';
+import { goReplayPosition, goSubtitle } from '../go/view.ts';
+import { startNewGoGame, loadGoSettings } from '../go/go-mode.ts';
 
 export class ReplayMode implements Screen {
   readonly el: HTMLElement;
@@ -20,9 +22,10 @@ export class ReplayMode implements Screen {
     private readonly nav: Navigate,
     id: string,
   ) {
-    this.screen = new GameScreen({ onPlay: () => undefined, onBack: () => nav('/records'), nav, tab: 'records' });
-    this.el = this.screen.el;
     this.rec = getRecord(id);
+    const size = this.rec?.game === 'go' ? this.rec.go?.size : undefined;
+    this.screen = new GameScreen({ onPlay: () => undefined, onBack: () => nav('/records'), nav, tab: 'records', size });
+    this.el = this.screen.el;
     this.render();
   }
 
@@ -62,10 +65,21 @@ export class ReplayMode implements Screen {
     if (res.winner === 0) text = t('draw');
     else if (r.me === undefined) text = res.winner === BLACK ? t('blackWins') : t('whiteWins');
     else text = res.winner === r.me ? t('youWin') : t('youLose');
-    const how = endHowText(res);
+    const go = r.game === 'go' ? r.go : undefined;
+    const how = endHowText(res, go?.target);
     const fin = finishedGameActions(r.id, () => this.el, this.nav);
-    const end: ActionDef[] = [fin.analysis];
-    if (r.mode === 'ai') {
+    const end: ActionDef[] = go ? [] : [fin.analysis];
+    if (r.mode === 'ai' && go) {
+      end.push({
+        id: 'again',
+        label: t('playAgainLevel'),
+        primary: true,
+        onClick: () => {
+          startNewGoGame('ai', { ...loadGoSettings(), ...go, level: r.level === 2 || r.level === 3 ? r.level : 1 });
+          this.nav('/go/ai');
+        },
+      });
+    } else if (r.mode === 'ai') {
       end.push({
         id: 'again',
         label: t('playAgainLevel'),
@@ -86,7 +100,9 @@ export class ReplayMode implements Screen {
     });
     this.screen.render({
       title: `${t('tabRecords')} · ${recordTitle(r)}`,
-      subtitle: recordRuleText(r) || undefined,
+      subtitle: go ? goSubtitle(go.size, go.target) : recordRuleText(r) || undefined,
+      positionAt: go ? goReplayPosition(r.moves, go.size) : undefined,
+      docTitle: go ? `${t('tabRecords')} · ${recordTitle(r)} · ${t('gameGo')}` : undefined,
       moves: r.moves,
       result: res,
       resultText: text,

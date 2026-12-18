@@ -1,6 +1,7 @@
 // 浏览器和对局服务器之间的消息格式（JSON，走 WebSocket）。
 
 import type { GameResult, Rule } from '../game/rules.ts';
+import type { GoCfg } from '../go/rules.ts';
 
 export type Seat = 'black' | 'white';
 export type Role = Seat | 'spectator';
@@ -25,6 +26,8 @@ export interface RoomCfg {
   rule: Rule;
   rated: boolean;
   kind: 'friend' | 'match';
+  /** 吃子围棋的房间：路数和目标；没有就是五子棋 */
+  go?: GoCfg | null;
 }
 
 /** 快捷短语（不开放打字聊天） */
@@ -38,7 +41,7 @@ export type OpeningStage = 'place3' | 'choose' | 'place2' | 'choose2';
 export type OpeningPick = 'black' | 'white' | 'place2';
 
 export type ClientMsg =
-  | { t: 'hello'; pid: string; want?: 'black' | 'white' | 'random'; name?: string; tc?: TimeControl | null; rule?: Rule }
+  | { t: 'hello'; pid: string; want?: 'black' | 'white' | 'random'; name?: string; tc?: TimeControl | null; rule?: Rule; go?: GoCfg | null }
   | { t: 'move'; idx: number; n: number }
   | { t: 'choose'; pick: OpeningPick }
   | { t: 'undo' }

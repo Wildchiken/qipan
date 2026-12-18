@@ -2,7 +2,11 @@
 // 棋盘、双方、结果印章、日期竖排、底部二维码指向棋谱链接。
 
 import { getLang, t } from '../i18n.ts';
-import { BLACK, SIZE, colorOfMove, fiveThrough, replay, type Rule } from '../game/rules.ts';
+import { BLACK, SIZE as FIVE_SIZE, colorOfMove, fiveThrough, replay, type Rule } from '../game/rules.ts';
+import { replayGo, type GoCfg } from '../go/rules.ts';
+import { goSubtitle } from '../go/view.ts';
+import { endHowText } from '../modes/format.ts';
+import { starPoints } from './board.ts';
 import { sideName, type GameSource } from '../modes/game-source.ts';
 import { makeQr } from './qr.ts';
 
@@ -74,7 +78,8 @@ function mulberry(seed: number): () => number {
   };
 }
 
-function board(ctx: CanvasRenderingContext2D, x0: number, y0: number, size: number, moves: readonly number[], rule: Rule): void {
+function board(ctx: CanvasRenderingContext2D, x0: number, y0: number, size: number, moves: readonly number[], rule: Rule, go?: GoCfg): void {
+  const SIZE = go?.size ?? FIVE_SIZE;
   const M = 1.05;
   const span = SIZE - 1 + M * 2;
   const cell = size / span;
@@ -111,14 +116,16 @@ function board(ctx: CanvasRenderingContext2D, x0: number, y0: number, size: numb
   ctx.lineWidth = cell * 0.05;
   ctx.strokeRect(px(0), y0 + M * cell, (SIZE - 1) * cell, (SIZE - 1) * cell);
   ctx.fillStyle = '#26221d';
-  for (const [sx, sy] of [[3, 3], [11, 3], [7, 7], [3, 11], [11, 11]]) {
+  for (const [sx, sy] of starPoints(SIZE)) {
     ctx.beginPath();
     ctx.arc(px(sx), y0 + (M + sy) * cell, cell * 0.1, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  const { board: stones, result } = replay(moves, SIZE, rule);
-  const line = result?.reason === 'five' ? fiveThrough(stones, moves[moves.length - 1], SIZE, rule) : null;
+  // 围棋有提子：画终局局面；五子棋按手数画（同样是终局）
+  const goBoard = go ? replayGo(moves, SIZE).board : null;
+  const five = go ? null : replay(moves, SIZE, rule);
+  const line = five?.result?.reason === 'five' ? fiveThrough(five.board, moves[moves.length - 1], SIZE, rule) : null;
   const at = (i: number): [number, number] => [px(i % SIZE), y0 + (M + Math.floor(i / SIZE)) * cell];
 
   // 朱砂线在棋子下面
@@ -137,13 +144,15 @@ function board(ctx: CanvasRenderingContext2D, x0: number, y0: number, size: numb
   }
 
   const r = cell * 0.47;
-  moves.forEach((m, n) => {
+  const placed: [number, boolean][] = goBoard
+    ? [...goBoard].flatMap((c, i) => (c ? [[i, c === BLACK] as [number, boolean]] : []))
+    : moves.map((m, n) => [m, colorOfMove(n) === BLACK]);
+  placed.forEach(([m, black]) => {
     const [cx, cy] = at(m);
     ctx.save();
     ctx.shadowColor = 'rgba(40, 28, 12, 0.38)';
     ctx.shadowBlur = r * 0.35;
     ctx.shadowOffsetY = r * 0.14;
-    const black = colorOfMove(n) === BLACK;
     const g = ctx.createRadialGradient(cx - r * 0.32, cy - r * 0.38, r * 0.05, cx, cy, r);
     if (black) {
       g.addColorStop(0, '#57514a');
@@ -250,7 +259,7 @@ export async function drawShareImage(src: GameSource, url: string): Promise<HTML
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
   ctx.font = `${zh ? 148 : 96}px ${zh ? BRUSH : SERIF}`;
-  ctx.fillText(t('imgTitle'), 96, 214);
+  ctx.fillText(src.go ? t('goTitle') : t('imgTitle'), 96, 214);
 
   // 黑方 执黑 对 白方 执白
   const b = sideName(src, BLACK);
@@ -283,7 +292,7 @@ export async function drawShareImage(src: GameSource, url: string): Promise<HTML
   const bs = 768;
   const bx = (W - bs) / 2;
   const by = 330;
-  board(ctx, bx, by, bs, src.moves, src.rule);
+  board(ctx, bx, by, bs, src.moves, src.rule, src.go);
   const sealText = resultSealText(src);
   if (sealText) seal(ctx, bx + bs - 60 - 168, by + bs + 32 - 168, 168, sealText);
 
@@ -298,9 +307,10 @@ export async function drawShareImage(src: GameSource, url: string): Promise<HTML
 
   ctx.textAlign = 'left';
   ctx.fillStyle = INK;
-  const how = src.result?.reason === 'five' ? t('byFive') : src.result?.reason === 'resign' ? t('resigned') : src.result ? t('boardFull') : '';
+  const how = endHowText(src.result, src.go?.target);
+  const goSub = src.go ? goSubtitle(src.go.size, src.go.target) : '';
   ctx.font = `600 32px ${SERIF}`;
-  ctx.fillText([how, t('movesCount', { n: src.moves.length })].filter(Boolean).join(' · '), 96, H - 80 - 92);
+  ctx.fillText([goSub, how, t('movesCount', { n: src.moves.length })].filter(Boolean).join(' · '), 96, H - 80 - 92);
   ctx.font = `26px ${SANS}`;
   ctx.fillStyle = INK2;
   wrap(ctx, t('imgFooter'), 96, H - 80 - 50, qx - 96 - 32, 34);

@@ -7,9 +7,13 @@
 //   第 4 位：职业规则；第 5 位：Swap2 加摆了两子（开局到第 5 手，否则到第 3 手）；
 //   第 6、7 位：别的结束方式（1 超时、2 断线、3 协议和棋）。
 // 日期是 2020-01-01 起的天数。一盘 60 手的棋大约 90 个字符。
+//
+// 吃子围棋用版本 2：日期后面多两个字节（路数、先吃几子），其余相同。胜负按棋谱重算，
+// 吃够了子就是 capture；没吃够才看结果字节里的认输、超时等。
 
 import { NAME_MAX, cleanName } from '../shared/protocol.ts';
 import { replay, type Color, type EndReason, type GameResult, type Rule } from './rules.ts';
+import { captureResult, isGoSize, isGoTarget, replayGo, type GoCfg } from '../go/rules.ts';
 
 export interface SharedGame {
   moves: number[];
@@ -22,9 +26,12 @@ export interface SharedGame {
   rule?: Rule;
   /** 职业规则的开局摆子到第几手为止 */
   openEnd?: number;
+  /** 吃子围棋：路数和目标 */
+  go?: GoCfg;
 }
 
 const VERSION = 1;
+const VERSION_GO = 2;
 const RENJU = 8;
 const PLACE2 = 16;
 const OTHER_ENDS: EndReason[] = ['timeout', 'abandon', 'agreed'];
@@ -55,11 +62,12 @@ function nameBytes(name: string | null): Uint8Array {
 export function encodeGame(g: SharedGame): string {
   const b = nameBytes(g.black);
   const w = nameBytes(g.white);
-  const out = new Uint8Array(5 + g.moves.length + 2 + b.length + w.length);
+  const go = g.go ? 2 : 0;
+  const out = new Uint8Array(5 + go + g.moves.length + 2 + b.length + w.length);
   const r = g.result;
   const winner = !r ? 0 : r.winner === 0 ? 3 : r.winner;
-  out[0] = VERSION;
-  const renju = g.rule === 'renju';
+  out[0] = g.go ? VERSION_GO : VERSION;
+  const renju = !g.go && g.rule === 'renju';
   const other = r ? OTHER_ENDS.indexOf(r.reason) + 1 : 0;
   out[1] = winner | (r?.reason === 'resign' ? 4 : 0) | (renju ? RENJU : 0) | (renju && (g.openEnd ?? 0) >= 5 ? PLACE2 : 0) | (other << 5);
   // 按本地日期记天数（不带时刻），解码时还原成那天中午，避免时区让日期差一天
@@ -67,9 +75,13 @@ export function encodeGame(g: SharedGame): string {
   const day = Math.max(0, Math.min(65535, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - EPOCH) / DAY)));
   out[2] = day >> 8;
   out[3] = day & 255;
-  out[4] = g.moves.length;
-  out.set(g.moves, 5);
-  let k = 5 + g.moves.length;
+  if (g.go) {
+    out[4] = g.go.size;
+    out[5] = g.go.target;
+  }
+  out[4 + go] = g.moves.length;
+  out.set(g.moves, 5 + go);
+  let k = 5 + go + g.moves.length;
   out[k++] = b.length;
   out.set(b, k);
   k += b.length;
@@ -81,11 +93,20 @@ export function encodeGame(g: SharedGame): string {
 /** 解不开或棋谱不合法返回 null */
 export function decodeGame(code: string): SharedGame | null {
   const bytes = fromB64url(code);
-  if (!bytes || bytes.length < 7 || bytes[0] !== VERSION) return null;
-  const n = bytes[4];
-  if (bytes.length < 5 + n + 2) return null;
-  const moves = [...bytes.slice(5, 5 + n)];
-  let k = 5 + n;
+  if (!bytes || bytes.length < 7 || (bytes[0] !== VERSION && bytes[0] !== VERSION_GO)) return null;
+  let go: GoCfg | undefined;
+  let k = 4;
+  if (bytes[0] === VERSION_GO) {
+    const size = bytes[4];
+    const target = bytes[5];
+    if (!isGoSize(size) || !isGoTarget(target)) return null;
+    go = { size, target };
+    k = 6;
+  }
+  const n = bytes[k++];
+  if (bytes.length < k + n + 2) return null;
+  const moves = [...bytes.slice(k, k + n)];
+  k += n;
   const dec = new TextDecoder('utf-8', { fatal: false });
   const readName = (): string | null | undefined => {
     if (k >= bytes.length) return undefined;
@@ -100,10 +121,13 @@ export function decodeGame(code: string): SharedGame | null {
   if (black === undefined || white === undefined) return null;
 
   const flag = bytes[1];
-  const rule: Rule = flag & RENJU ? 'renju' : 'free';
+  const rule: Rule = !go && flag & RENJU ? 'renju' : 'free';
   let played: GameResult | null;
   try {
-    played = replay(moves, undefined, rule).result;
+    if (go) {
+      const st = replayGo(moves, go.size);
+      played = captureResult(st, go.target);
+    } else played = replay(moves, undefined, rule).result;
   } catch {
     return null;
   }
@@ -119,6 +143,7 @@ export function decodeGame(code: string): SharedGame | null {
   const u = new Date(EPOCH + ((bytes[2] << 8) | bytes[3]) * DAY);
   const date = new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), 12).getTime();
   const out: SharedGame = { moves, result, black, white, date };
+  if (go) out.go = go;
   if (rule === 'renju') {
     out.rule = rule;
     out.openEnd = Math.min(moves.length, flag & PLACE2 ? 5 : 3);

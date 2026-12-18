@@ -8,6 +8,7 @@ import { openShareSheet } from '../ui/share-sheet.ts';
 import { sideName, sourceFromShared, type GameSource } from './game-source.ts';
 import { dateText, endHowText } from './format.ts';
 import type { Navigate, Screen } from './types.ts';
+import { goReplayPosition, goSubtitle } from '../go/view.ts';
 
 export class SharedMode implements Screen {
   readonly el: HTMLElement;
@@ -18,10 +19,10 @@ export class SharedMode implements Screen {
     private readonly nav: Navigate,
     code: string,
   ) {
-    this.screen = new GameScreen({ onPlay: () => undefined, onBack: () => nav('/'), nav, tab: null });
-    this.el = this.screen.el;
     const g = decodeGame(code);
     this.src = g ? sourceFromShared(code, g) : null;
+    this.screen = new GameScreen({ onPlay: () => undefined, onBack: () => nav(g?.go ? '/go' : '/'), nav, tab: null, size: g?.go?.size });
+    this.el = this.screen.el;
     this.render();
   }
 
@@ -51,15 +52,18 @@ export class SharedMode implements Screen {
     };
     const r = src.result;
     const text = !r ? '' : r.winner === 0 ? t('draw') : r.winner === BLACK ? t('blackWins') : t('whiteWins');
-    const how = endHowText(r);
+    const go = src.go;
+    const how = endHowText(r, go?.target);
     const end: ActionDef[] = [
-      { id: 'analysis', label: t('analyze'), primary: true, onClick: () => this.nav(src.analysisPath) },
-      { id: 'play', label: t('playToo'), onClick: () => this.nav('/') },
+      ...(go ? [] : [{ id: 'analysis', label: t('analyze'), primary: true, onClick: () => this.nav(src.analysisPath) }]),
+      { id: 'play', label: t('playToo'), primary: !!go, onClick: () => this.nav(go ? '/go' : '/') },
       { id: 'share', label: t('share'), onClick: () => openShareSheet(this.el, src) },
     ];
     this.screen.render({
       title: `${t('sharedGame')} · ${sideName(src, BLACK)} ${t('imgVs')} ${sideName(src, WHITE)}`,
-      subtitle: src.rule === 'renju' ? t('ruleRenju') : undefined,
+      subtitle: go ? goSubtitle(go.size, go.target) : src.rule === 'renju' ? t('ruleRenju') : undefined,
+      positionAt: go ? goReplayPosition(src.moves, go.size) : undefined,
+      docTitle: go ? `${t('sharedGame')} · ${t('goTitle')}` : undefined,
       moves: src.moves,
       result: r ?? { winner: 0, reason: 'draw' },
       resultText: text || t('sharedGame'),

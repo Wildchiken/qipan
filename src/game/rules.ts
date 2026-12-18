@@ -12,7 +12,7 @@ export type Cell = 0 | 1 | 2;
 export type Rule = 'free' | 'renju';
 
 /** five 连五；draw 下满；resign 认输；timeout 超时；abandon 掉线太久；agreed 同意和棋；aborted 有人没进来，对局取消 */
-export type EndReason = 'five' | 'draw' | 'resign' | 'timeout' | 'abandon' | 'agreed' | 'aborted';
+export type EndReason = 'five' | 'draw' | 'resign' | 'timeout' | 'abandon' | 'agreed' | 'aborted' | 'capture' | 'noMoves';
 
 export interface GameResult {
   /** 0 表示和棋 */

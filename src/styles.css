@@ -380,21 +380,21 @@ p {
 .board .frame {
   fill: none;
   stroke: var(--ink-line);
-  stroke-width: 0.02;
+  stroke-width: calc(0.02 * var(--span, 16.1) / 16.1);
   opacity: 0.5;
 }
 
 .board .grid {
   fill: none;
   stroke: var(--ink-line);
-  stroke-width: 0.026;
+  stroke-width: calc(0.026 * var(--span, 16.1) / 16.1);
   opacity: 0.62;
 }
 
 .board .grid-edge {
   fill: none;
   stroke: var(--ink-line);
-  stroke-width: 0.05;
+  stroke-width: calc(0.05 * var(--span, 16.1) / 16.1);
   opacity: 0.85;
 }
 
@@ -418,7 +418,7 @@ p {
 
 .board .cross line {
   stroke: var(--seal);
-  stroke-width: 0.05;
+  stroke-width: calc(0.05 * var(--span, 16.1) / 16.1);
   stroke-dasharray: 0.18 0.12;
   opacity: 0.8;
 }
@@ -441,11 +441,11 @@ p {
 /* 棋子：直径 0.92 格；font-size 等于直径，投影用 em 跟着棋盘大小走 */
 .st {
   position: absolute;
-  width: calc(100% * 0.92 / 16.1);
+  width: calc(100% * 0.92 / var(--span, 16.1));
   aspect-ratio: 1;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  font-size: calc(100cqw * 0.92 / 16.1);
+  font-size: calc(100cqw * 0.92 / var(--span, 16.1));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -508,6 +508,50 @@ p {
   box-shadow: none;
 }
 
+/* 围棋：只剩一口气的子加朱砂圈，那口气画虚线小圈；刚被提掉的子留淡影后消失 */
+.st.atari {
+  outline: max(1.5px, 0.07em) solid var(--seal);
+  outline-offset: 0.04em;
+}
+
+.lib-mark {
+  position: absolute;
+  width: calc(100% * 0.62 / var(--span, 16.1));
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: max(1.2px, calc(100cqw * 0.05 / var(--span, 16.1))) dashed var(--seal);
+  border-radius: 50%;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.st.taken {
+  pointer-events: none;
+  animation: stone-taken 0.9s ease-out both;
+}
+
+@keyframes stone-taken {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  60% {
+    opacity: 0.18;
+    transform: translate(-50%, -50%) scale(0.88);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.86);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st.taken {
+    animation: none;
+    opacity: 0;
+  }
+}
+
 .st .num {
   font-family: var(--serif);
   font-weight: 600;
@@ -531,17 +575,17 @@ p {
 }
 
 .last-mark {
-  width: calc(100% * 0.2 / 16.1);
+  width: calc(100% * 0.2 / var(--span, 16.1));
   aspect-ratio: 1;
   background: var(--seal-dot);
 }
 
 .win-dot {
-  width: calc(100% * 0.2 / 16.1);
+  width: calc(100% * 0.2 / var(--span, 16.1));
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--seal-dot);
-  box-shadow: 0 0 0 calc(100cqw * 0.05 / 16.1) rgba(194, 65, 47, 0.25);
+  box-shadow: 0 0 0 calc(100cqw * 0.05 / var(--span, 16.1)) rgba(194, 65, 47, 0.25);
   animation: dot-in 0.3s ease-out both;
 }
 
@@ -681,6 +725,39 @@ p {
   background: color-mix(in srgb, var(--paper) 80%, transparent);
   border-radius: 3px;
   padding: 4px 8px;
+}
+
+/* 首页顶部：五子棋 | 围棋 */
+.game-switch {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  height: 40px;
+  margin: 0 auto 0 12px;
+  box-shadow: inset 0 0 0 1px var(--rule-2);
+  border-radius: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--paper) 85%, transparent);
+}
+
+.game-tab {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font-family: var(--serif);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.game-tab.on {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  letter-spacing: 2px;
+  padding: 0 18px;
 }
 
 .brand-seal {
@@ -848,6 +925,82 @@ p {
   animation: unfold 0.22s ease-out both;
 }
 
+/* 围棋首页 */
+@media (max-width: 767px) {
+  .go-home .hero-art {
+    right: -18px;
+    top: 92px;
+    width: 168px;
+  }
+}
+
+.field-row {
+  display: flex;
+  gap: 12px;
+}
+
+.field-row .field:first-child {
+  flex: 1;
+}
+
+.field-row .field:last-child {
+  flex: 1.3;
+}
+
+.go-intro {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 30px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 3px;
+  background: var(--paper-2);
+}
+
+.go-intro-art {
+  flex: none;
+  width: 72px;
+}
+
+.go-intro-art .board {
+  box-shadow: none;
+}
+
+.go-intro-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.go-intro-text b {
+  font-family: var(--serif);
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.mode-row.soon {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.mode-row.soon .mode-title {
+  color: var(--ink-2);
+}
+
+.soon-tag {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--rule-2);
+  font-family: var(--serif);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
 .field {
   margin: 0;
   padding: 0;
@@ -963,7 +1116,44 @@ p {
 }
 
 .board-wrap {
+  position: relative;
   padding: 0 12px;
+}
+
+/* 围棋提子：棋盘右上角盖一下朱砂印 */
+.take-stamp {
+  position: absolute;
+  top: 6%;
+  right: 7%;
+  z-index: 5;
+  padding: 6px 10px;
+  border: 2px solid var(--seal);
+  border-radius: 4px;
+  color: var(--seal);
+  background: color-mix(in srgb, var(--paper, #f1eadb) 70%, transparent);
+  font-family: 'Ma Shan Zheng', var(--serif);
+  font-size: 26px;
+  line-height: 1;
+  pointer-events: none;
+  animation: take-stamp 1.6s ease-out both;
+}
+
+@keyframes take-stamp {
+  0% {
+    opacity: 0;
+    transform: rotate(-8deg) scale(1.5);
+  }
+  14% {
+    opacity: 0.95;
+    transform: rotate(-8deg) scale(1);
+  }
+  75% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-8deg) scale(1);
+  }
 }
 
 .player {
@@ -1103,6 +1293,65 @@ p {
   font-size: 18px;
   font-weight: 600;
   color: var(--ink);
+}
+
+.confirm-text .ghost-hint {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--seal);
+}
+
+/* 吃子围棋：已吃 n / 目标 */
+.tally {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.tally b {
+  font-family: var(--serif);
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.tally.near .tally-text {
+  color: var(--seal);
+}
+
+.tally.near b {
+  color: var(--seal);
+}
+
+.pips {
+  display: flex;
+  gap: 4px;
+}
+
+.pip {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px dashed var(--rule-2);
+  box-sizing: border-box;
+}
+
+.pip.b {
+  border: none;
+  background: radial-gradient(circle at 40% 35%, #3a3a38, #111);
+}
+
+.pip.w {
+  border: 1px solid rgba(28, 26, 23, 0.3);
+  background: radial-gradient(circle at 40% 35%, #fff, #e4ded1);
+}
+
+.pip.need {
+  border: 1.5px solid var(--seal);
 }
 
 .confirm-bar .seal-btn {
@@ -1790,13 +2039,13 @@ p {
 }
 
 .note-badge {
-  width: calc(100cqw * 0.5 / 16.1);
-  height: calc(100cqw * 0.5 / 16.1);
-  transform: translate(calc(100cqw * 0.22 / 16.1), calc(100cqw * -0.72 / 16.1));
+  width: calc(100cqw * 0.5 / var(--span, 16.1));
+  height: calc(100cqw * 0.5 / var(--span, 16.1));
+  transform: translate(calc(100cqw * 0.22 / var(--span, 16.1)), calc(100cqw * -0.72 / var(--span, 16.1)));
   border-radius: 1.5px;
   background: var(--seal);
   color: #f7f1e4;
-  font-size: calc(100cqw * 0.34 / 16.1);
+  font-size: calc(100cqw * 0.34 / var(--span, 16.1));
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   animation: dot-in 0.25s ease-out both;
 }
@@ -1817,14 +2066,14 @@ p {
 }
 
 .note-ring {
-  width: calc(100cqw * 0.92 / 16.1);
+  width: calc(100cqw * 0.92 / var(--span, 16.1));
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  border: max(1.2px, calc(100cqw * 0.06 / 16.1)) dashed var(--seal);
+  border: max(1.2px, calc(100cqw * 0.06 / var(--span, 16.1))) dashed var(--seal);
   border-radius: 50%;
   box-sizing: border-box;
   color: var(--seal);
-  font-size: calc(100cqw * 0.44 / 16.1);
+  font-size: calc(100cqw * 0.44 / var(--span, 16.1));
 }
 
 /* ---------- 复盘分析页 ---------- */
@@ -2291,7 +2540,7 @@ a.btn[aria-disabled='true'] {
 /* 棋盘上的禁手点 × */
 .ban-mark {
   position: absolute;
-  width: calc(100cqw * 0.5 / 16.1);
+  width: calc(100cqw * 0.5 / var(--span, 16.1));
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -2304,7 +2553,7 @@ a.btn[aria-disabled='true'] {
   left: 50%;
   top: 50%;
   width: 100%;
-  height: max(1.5px, calc(100cqw * 0.07 / 16.1));
+  height: max(1.5px, calc(100cqw * 0.07 / var(--span, 16.1)));
   background: var(--seal);
   border-radius: 1px;
   transform: translate(-50%, -50%) rotate(45deg);

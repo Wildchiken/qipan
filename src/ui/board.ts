@@ -19,6 +19,15 @@ export interface BoardState {
   notes?: BoardNote[] | null;
   /** 黑棋禁手点：画 ×，本机执黑时不能下 */
   banned?: readonly number[] | null;
+  /** 不能下的点（围棋的自杀、打劫），不画记号 */
+  illegal?: readonly number[] | null;
+  /** 围棋：只剩一口气的子（外加朱砂圈）和那口气（虚线小圈） */
+  atari?: readonly number[] | null;
+  libs?: readonly number[] | null;
+  /** 围棋：刚被提掉的子，留一个淡影 */
+  taken?: readonly { idx: number; color: Color }[] | null;
+  /** 明确指定刚落下的一颗（围棋提子后子数会变少，猜不准）；-1 表示没有 */
+  fresh?: number;
 }
 
 export interface BoardNote {
@@ -33,6 +42,17 @@ export interface BoardOptions {
   confirm?: () => boolean;
   /** 只展示（首页插画等）：不响应点击、不出声 */
   still?: boolean;
+}
+
+/** 星位：五子棋 15 路三三和天元；围棋按路数 */
+export function starPoints(size: number): [number, number][] {
+  const span = size - 1;
+  const c = Math.floor(span / 2);
+  if (size <= 7) return [[c, c]];
+  const e = size >= 13 ? 3 : 2;
+  const corners: [number, number][] = [[e, e], [span - e, e], [e, span - e], [span - e, span - e], [c, c]];
+  if (size === 19) corners.push([c, e], [c, span - e], [e, c], [span - e, c]);
+  return corners;
 }
 
 /** 棋盘四周留白（格），坐标字写在留白里 */
@@ -66,6 +86,8 @@ export class BoardView {
     const span = size - 1 + M * 2;
     this.el = document.createElement('div');
     this.el.className = 'board';
+    this.el.dataset.size = String(size);
+    this.el.style.setProperty('--span', String(span));
     this.svg = s('svg', { viewBox: `${-M} ${-M} ${span} ${span}`, role: 'img', 'aria-label': 'board' });
 
     const defs = s('defs');
@@ -95,12 +117,7 @@ export class BoardView {
       s('path', { d: grid, class: 'grid' }),
       s('rect', { x: 0, y: 0, width: size - 1, height: size - 1, class: 'grid-edge' }),
     );
-    const star = size === 15 ? [3, 7, 11] : [3, Math.floor(size / 2), size - 4];
-    for (const y of star)
-      for (const x of star) {
-        if ((x === star[1]) !== (y === star[1])) continue;
-        this.svg.append(s('circle', { cx: x, cy: y, r: 0.1, class: 'star' }));
-      }
+    for (const [x, y] of starPoints(size)) this.svg.append(s('circle', { cx: x, cy: y, r: 0.1, class: 'star' }));
     const letters = 'ABCDEFGHJKLMNOPQRST';
     const coords = s('g', { class: 'coords', 'aria-hidden': 'true' });
     for (let i = 0; i < size; i++) {
@@ -170,6 +187,7 @@ export class BoardView {
     const d = document.createElement('div');
     d.className = `st ${c === BLACK ? 'b' : 'w'}${cls ? ' ' + cls : ''}`;
     d.setAttribute('style', this.pos(i));
+    d.dataset.i = String(i);
     return d;
   }
 
@@ -184,7 +202,10 @@ export class BoardView {
     // 新落下的一颗：动画 + 声音（恢复对局、整盘重画时不响）
     let count = 0;
     for (let i = 0; i < stones.length; i++) if (stones[i]) count++;
-    const fresh = this.prevCount >= 0 && count === this.prevCount + 1 && last !== this.prevLast ? last : -1;
+    const fresh =
+      this.state.fresh !== undefined
+        ? (this.state.fresh !== this.prevLast ? this.state.fresh : -1)
+        : this.prevCount >= 0 && count === this.prevCount + 1 && last !== this.prevLast ? last : -1;
     if (count !== this.prevCount || last !== this.prevLast) {
       if (fresh >= 0 && !this.opts.still) playStone();
       this.prevCount = count;
@@ -238,6 +259,23 @@ export class BoardView {
       this.marksEl.append(m);
     }
 
+    for (const t of this.state.taken ?? []) {
+      if (stones[t.idx]) continue;
+      this.marksEl.append(this.stone(t.color, t.idx, 'taken'));
+    }
+    const atari = new Set(this.state.atari ?? []);
+    for (const el of this.stonesEl.children) {
+      const i = Number((el as HTMLElement).dataset.i);
+      if (atari.has(i)) el.classList.add('atari');
+    }
+    for (const i of this.state.libs ?? []) {
+      if (stones[i]) continue;
+      const m = document.createElement('span');
+      m.className = 'lib-mark';
+      m.setAttribute('style', this.pos(i));
+      this.marksEl.append(m);
+    }
+
     for (const i of this.state.banned ?? []) {
       if (stones[i]) continue;
       const m = document.createElement('span');
@@ -283,6 +321,7 @@ export class BoardView {
 
   private free(idx: number): boolean {
     if (idx < 0 || this.state.stones[idx]) return false;
+    if (this.state.illegal?.includes(idx)) return false;
     return !(this.state.turn === BLACK && this.state.banned?.includes(idx));
   }
 
@@ -366,7 +405,8 @@ export function numbersFromMoves(moves: readonly number[], n: number, size: numb
 }
 
 /** 列表里的小棋盘：只画棋线和扁平棋子，很轻 */
-export function miniBoard(moves: readonly number[], size = 15): SVGSVGElement {
+/** 小棋盘缩略图；围棋有提子，传 stones（终局局面）代替按手数画 */
+export function miniBoard(moves: readonly number[], size = 15, stones?: ArrayLike<number>): SVGSVGElement {
   const svg = s('svg', { viewBox: `-0.8 -0.8 ${size + 0.6} ${size + 0.6}`, class: 'mini-board', 'aria-hidden': 'true' });
   let d = '';
   for (let i = 0; i < size; i++) d += `M0 ${i}H${size - 1}M${i} 0V${size - 1}`;
@@ -374,6 +414,12 @@ export function miniBoard(moves: readonly number[], size = 15): SVGSVGElement {
     s('rect', { x: -0.8, y: -0.8, width: size + 0.6, height: size + 0.6, class: 'mini-bg' }),
     s('path', { d, class: 'mini-grid' }),
   );
+  if (stones) {
+    for (let i = 0; i < size * size; i++) {
+      if (stones[i]) svg.append(s('circle', { cx: i % size, cy: Math.floor(i / size), r: 0.46, class: stones[i] === BLACK ? 'mini-b' : 'mini-w' }));
+    }
+    return svg;
+  }
   moves.forEach((m, i) => {
     svg.append(s('circle', { cx: m % size, cy: Math.floor(m / size), r: 0.46, class: i % 2 === 0 ? 'mini-b' : 'mini-w' }));
   });

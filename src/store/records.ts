@@ -1,6 +1,7 @@
 // 对局记录：每盘下完存一条在本机，棋谱页列出来，可以打开复盘。
 
 import { replay, type Color, type GameResult, type Rule } from '../game/rules.ts';
+import { isGoSize, isGoTarget, replayGo, type GoCfg } from '../go/rules.ts';
 
 export type RecordMode = 'ai' | 'online' | 'local';
 
@@ -23,6 +24,10 @@ export interface GameRecord {
   openEnd?: number;
   /** 快速匹配局 */
   rated?: boolean;
+  /** 棋种：没有就是五子棋 */
+  game?: 'go';
+  /** 吃子围棋：路数和目标 */
+  go?: GoCfg;
   startedAt: number;
   endedAt: number;
 }
@@ -33,7 +38,10 @@ const MAX = 300;
 function valid(r: GameRecord): boolean {
   try {
     if (!r || typeof r.id !== 'string' || !Array.isArray(r.moves) || !r.result) return false;
-    replay(r.moves, undefined, r.rule === 'renju' ? 'renju' : 'free');
+    if (r.game === 'go') {
+      if (!r.go || !isGoSize(r.go.size) || !isGoTarget(r.go.target)) return false;
+      replayGo(r.moves, r.go.size);
+    } else replay(r.moves, undefined, r.rule === 'renju' ? 'renju' : 'free');
     return ['ai', 'online', 'local'].includes(r.mode);
   } catch {
     return false;

@@ -3,6 +3,7 @@
 // 所有时间都由调用方传入 now（毫秒）。
 
 import { BLACK, WHITE, colorOfMove, legalFor, replay, type Color, type GameResult } from '../game/rules.ts';
+import { captureResult, isGoSize, isGoTarget, isLegal, replayGo } from '../go/rules.ts';
 import {
   isTimeControl,
   tcMs,
@@ -210,6 +211,18 @@ export function configure(s: RoomState, cfg: Partial<RoomCfg>): void {
   if (s.seats.black || s.seats.white) return;
   if (cfg.tc === null || isTimeControl(cfg.tc)) s.cfg.tc = cfg.tc;
   if (cfg.rule === 'free' || cfg.rule === 'renju') s.cfg.rule = cfg.rule;
+  // 吃子围棋：没有禁手和 Swap2
+  if (cfg.go && isGoSize(cfg.go.size) && isGoTarget(cfg.go.target)) {
+    s.cfg.go = { size: cfg.go.size, target: cfg.go.target };
+    s.cfg.rule = 'free';
+  }
+}
+
+/** 这一盘下完了没有（五子棋或吃子围棋） */
+function boardResult(s: RoomState): GameResult | null {
+  const go = s.cfg.go;
+  if (go) return captureResult(replayGo(s.moves, go.size), go.target);
+  return replay(s.moves, undefined, s.cfg.rule).result;
 }
 
 /** 匹配大厅建房：两个座位已定，等双方进来 */
@@ -346,16 +359,20 @@ export function apply(s: RoomState, pid: string, msg: ClientMsg, now: number): b
       if (msg.n !== s.moves.length) return false;
       const o = s.opening;
       if (o && o.stage !== 'place3' && o.stage !== 'place2') return false;
-      const board = replay(s.moves, undefined, s.cfg.rule).board;
-      const color = colorOfMove(s.moves.length);
-      // 开局摆子不查禁手；之后黑棋按规则查
-      if (!legalFor(board, msg.idx, color, o ? 'free' : s.cfg.rule)) return false;
+      if (s.cfg.go) {
+        if (!Number.isInteger(msg.idx) || !isLegal(replayGo(s.moves, s.cfg.go.size), msg.idx)) return false;
+      } else {
+        const board = replay(s.moves, undefined, s.cfg.rule).board;
+        const color = colorOfMove(s.moves.length);
+        // 开局摆子不查禁手；之后黑棋按规则查
+        if (!legalFor(board, msg.idx, color, o ? 'free' : s.cfg.rule)) return false;
+      }
       s.moves.push(msg.idx);
       s.undo = null;
       s.draw = null;
       if (o?.stage === 'place3' && s.moves.length === 3) o.stage = 'choose';
       else if (o?.stage === 'place2' && s.moves.length === 5) o.stage = 'choose2';
-      const result = replay(s.moves, undefined, s.cfg.rule).result;
+      const result = boardResult(s);
       if (result) {
         endGame(s, result, now);
         return true;

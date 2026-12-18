@@ -4,9 +4,13 @@ import { getLang, t } from '../i18n.ts';
 import type { GameResult } from '../game/rules.ts';
 
 /** 怎么结束的：五子连珠、认输、超时…… */
-export function endHowText(r: GameResult | null): string {
+export function endHowText(r: GameResult | null, target?: number): string {
   if (!r) return '';
   switch (r.reason) {
+    case 'capture':
+      return t('goByCapture', { n: target ?? 0 });
+    case 'noMoves':
+      return t('goNoMoves');
     case 'five':
       return t('byFive');
     case 'resign':

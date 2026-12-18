@@ -25,6 +25,10 @@ import { saveRecord } from '../store/records.ts';
 import { finishedGameActions } from './game-source.ts';
 import { durationText } from './format.ts';
 import { playerId, randomId, saveRating } from '../store/player.ts';
+import { h } from '../ui/dom.ts';
+import { SIZE } from '../game/rules.ts';
+import { isLegal, type GoCfg } from '../go/rules.ts';
+import { GoTimeline, ghostHint, goSubtitle, takeStampText } from '../go/view.ts';
 
 /** 给朋友的房间号：去掉容易看错的字符 */
 export function newRoomId(): string {
@@ -50,11 +54,18 @@ export interface RoomSetup {
   rule?: Rule;
   /** 从快速匹配进来的（房间状态到之前标题就显示"快速匹配"） */
   match?: boolean;
+  /** 建吃子围棋的房间 */
+  go?: GoCfg;
 }
 
 export class OnlineMode implements Screen {
-  readonly el: HTMLElement;
-  private readonly screen: GameScreen;
+  /** 外层容器：知道是围棋几路后要换一块棋盘，所以对局页面放在里面 */
+  readonly el = h('div', { class: 'screen-host' });
+  private screen!: GameScreen;
+  private boardSize = 0;
+  /** 围棋：按手数算局面 */
+  private goTl: GoTimeline | null = null;
+  private libs = false;
   private readonly pid = playerId();
   private ws: WebSocket | null = null;
   private conn: Conn = 'connecting';
@@ -82,10 +93,23 @@ export class OnlineMode implements Screen {
     private readonly roomId: string,
     private readonly setup: RoomSetup,
   ) {
-    this.screen = new GameScreen({ onPlay: (i) => this.play(i), onBack: () => nav('/'), nav });
-    this.el = this.screen.el;
+    this.useBoard(setup.go?.size ?? SIZE);
     this.render();
     ensureNickname(this.el, () => this.connect());
+  }
+
+  /** 换一块指定路数的棋盘（第一次，或者进了别人建的围棋房间） */
+  private useBoard(size: number): void {
+    if (size === this.boardSize) return;
+    this.screen?.dispose();
+    this.boardSize = size;
+    this.screen = new GameScreen({ onPlay: (i) => this.play(i), onBack: () => this.nav(this.goCfg ? '/go' : '/'), nav: this.nav, size });
+    if (size !== SIZE) this.screen.el.classList.add('go');
+    this.el.replaceChildren(this.screen.el);
+  }
+
+  private get goCfg(): GoCfg | null {
+    return this.view ? (this.view.cfg.go ?? null) : (this.setup.go ?? null);
   }
 
   private get shareUrl(): string {
@@ -107,6 +131,7 @@ export class OnlineMode implements Screen {
         name: settings().nickname ?? undefined,
         tc: this.setup.tc,
         rule: this.setup.rule,
+        go: this.setup.go ?? null,
       });
       clearInterval(this.pingTimer);
       this.pingTimer = window.setInterval(() => {
@@ -124,6 +149,9 @@ export class OnlineMode implements Screen {
       }
       if (msg.t === 'state') {
         this.view = msg as RoomView;
+        const go = this.view.cfg.go;
+        if (go && !this.goTl) this.goTl = new GoTimeline(go.size);
+        this.useBoard(go?.size ?? SIZE);
         this.receivedAt = Date.now();
         this.pendingMove = false;
         this.track(this.view);
@@ -183,7 +211,9 @@ export class OnlineMode implements Screen {
       result: v.result,
       me: seatColor(seat),
       opponent: v.names?.[opp] ?? undefined,
-      rule: v.cfg.rule,
+      rule: v.cfg.go ? undefined : v.cfg.rule,
+      game: v.cfg.go ? 'go' : undefined,
+      go: v.cfg.go ?? undefined,
       tc: v.cfg.tc,
       openEnd: v.openEnd || undefined,
       rated: v.cfg.rated || undefined,
@@ -231,8 +261,13 @@ export class OnlineMode implements Screen {
   private play(idx: number): void {
     const v = this.view;
     if (!v || !this.canMove()) return;
-    const color = colorOfMove(v.moves.length);
-    if (!legalFor(replay(v.moves).board, idx, color, v.opening ? 'free' : v.cfg.rule)) return;
+    if (v.cfg.go && this.goTl) {
+      this.goTl.setMoves(v.moves);
+      if (!isLegal(this.goTl.last, idx)) return;
+    } else {
+      const color = colorOfMove(v.moves.length);
+      if (!legalFor(replay(v.moves).board, idx, color, v.opening ? 'free' : v.cfg.rule)) return;
+    }
     this.pendingMove = true;
     // 先在本地显示，服务器确认后以服务器为准
     this.view = { ...v, moves: [...v.moves, idx] };
@@ -298,8 +333,18 @@ export class OnlineMode implements Screen {
       case 'agreed':
         sub = t('byAgreement');
         break;
+      case 'capture':
+        sub = t('goByCapture', { n: v.cfg.go?.target ?? 0 });
+        break;
+      case 'noMoves':
+        sub = t('goNoMoves');
+        break;
       default:
         sub = t('boardFull');
+    }
+    if (v.cfg.go && this.goTl) {
+      const cap = this.goTl.last.captures;
+      sub += ` · ${t('blackStones')} ${cap[BLACK]} : ${cap[WHITE]} ${t('whiteStones')}`;
     }
     sub += ` · ${t('movesCount', { n: moves })}`;
     if (seat) {
@@ -317,6 +362,9 @@ export class OnlineMode implements Screen {
     const moves = v?.moves ?? [];
     const turn = colorOfMove(moves.length);
     const playing = v?.status === 'playing';
+    const go = this.goCfg;
+    const tl = go ? this.goTl : null;
+    tl?.setMoves(moves);
 
     const line = (s: Seat, isMe: boolean): PlayerLine => {
       const color = seatColor(s);
@@ -346,6 +394,10 @@ export class OnlineMode implements Screen {
         mine: isMe,
         clock: c ? { ms: c.left[s], at: this.receivedAt, running: playing && c.running === s } : null,
         bubble: this.bubbles[s]?.text ?? null,
+        tally:
+          go && tl && !c
+            ? { n: Math.min(tl.last.captures[color], go.target), of: go.target, stone: color === BLACK ? WHITE : BLACK, near: !v?.result && go.target - tl.last.captures[color] === 1 }
+            : null,
       };
     };
 
@@ -429,6 +481,7 @@ export class OnlineMode implements Screen {
           disabled: !!v.undo || !!v.opening || !moves.some((_, i) => colorOfMove(i) === seatColor(seat)),
         });
       }
+      if (go) actions.push({ id: 'libs', label: t('seeLibs'), icon: 'libs', pressed: this.libs, onClick: () => ((this.libs = !this.libs), this.render()) });
       actions.push(
         {
           id: 'draw',
@@ -452,7 +505,8 @@ export class OnlineMode implements Screen {
     }
     if (seat && v && this.saved.has(v.game)) {
       const fin = finishedGameActions(`${this.roomId}-${v.game}`, () => this.el, this.nav);
-      endActions.push({ ...fin.analysis, primary: endActions.length === 0 }, fin.share);
+      if (!go) endActions.push({ ...fin.analysis, primary: endActions.length === 0 });
+      endActions.push(fin.share);
     } else if (!aborted) {
       endActions.push({ id: 'review', label: t('review'), primary: endActions.length === 0, onClick: () => this.screen.showMove(0) });
     }
@@ -460,18 +514,22 @@ export class OnlineMode implements Screen {
       const tc = v.cfg.tc ?? 'none';
       endActions.push({ id: 'match-again', label: t('quickMatch'), primary: endActions.length === 0, onClick: () => this.nav(`/match?tc=${encodeURIComponent(tc)}`) });
     }
-    endActions.push({ id: 'home', label: t('home'), onClick: () => this.nav('/') });
+    endActions.push({ id: 'home', label: t('home'), onClick: () => this.nav(go ? '/go' : '/') });
 
     const waiting = !!v && !!seat && !v.seated[otherSeat(seat)];
     const kind = v?.cfg.kind ?? (this.setup.match ? 'match' : 'friend');
-    let title = kind === 'match' ? t('quickMatch') : t('playFriend');
+    let title = kind === 'match' ? t('quickMatch') : go ? `${t('goTitle')} · ${t('playFriend')}` : t('playFriend');
     if (v && v.game > 1) title += ` · ${t('gameN', { n: v.game })}`;
     const score = v && (v.game > 1 || v.score.black || v.score.white) ? `${v.score[bottomSeat]} : ${v.score[topSeat]}` : undefined;
     const rule = v?.cfg.rule ?? this.setup.rule ?? 'free';
 
     const vm: GameViewModel = {
       title,
-      subtitle: cfgText(rule, v ? v.cfg.tc : (this.setup.tc ?? null)),
+      subtitle: go ? goSubtitle(go.size, go.target) : cfgText(rule, v ? v.cfg.tc : (this.setup.tc ?? null)),
+      docTitle: go ? `${title} · ${t('gameGo')}` : undefined,
+      positionAt: tl ? (n) => tl.position(n, this.libs) : undefined,
+      ghostHint: tl && go ? (idx) => ghostHint(tl.last, idx, go.target) : undefined,
+      stamp: tl && tl.last.lastTaken.length ? { key: moves.length, text: takeStampText(tl.last.lastTaken.length) } : null,
       moves,
       result: r,
       resultText: rt?.text,

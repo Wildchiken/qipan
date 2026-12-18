@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>围棋棋盘组件</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&amp;family=Noto+Serif+SC:wght@400;600;900&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes go-take{0%{opacity:.9;transform:scale(1)}100%{opacity:.16;transform:scale(.86)}}
+@media (prefers-reduced-motion: reduce){[data-anim]{animation:none!important}}
+</style>
+</helmet>
+<div style="{{rootStyle}}" role="img" aria-label="{{label}}">
+  <svg width="100%" height="100%" style="position: absolute; inset: 0; display: block" aria-hidden="true">
+    <defs>
+      <filter id="go-fiber" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.014" numOctaves="3" seed="7" result="f"></feTurbulence>
+        <feColorMatrix in="f" values="0 0 0 0 0.42  0 0 0 0 0.33  0 0 0 0 0.2  0 0 0 0.08 0" result="fib"></feColorMatrix>
+        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="g"></feTurbulence>
+        <feColorMatrix in="g" values="0 0 0 0 0.35  0 0 0 0 0.28  0 0 0 0 0.18  0 0 0 0.07 0" result="grain"></feColorMatrix>
+        <feMerge><feMergeNode in="fib"></feMergeNode><feMergeNode in="grain"></feMergeNode></feMerge>
+      </filter>
+      <radialGradient id="go-age" cx="50%" cy="46%" r="75%">
+        <stop offset="0%" stop-color="#fffaf0" stop-opacity="0.35"></stop>
+        <stop offset="70%" stop-color="#fffaf0" stop-opacity="0"></stop>
+        <stop offset="100%" stop-color="#6b4f28" stop-opacity="0.06"></stop>
+      </radialGradient>
+    </defs>
+    <rect width="100%" height="100%" filter="url(#go-fiber)"></rect>
+    <rect width="100%" height="100%" fill="url(#go-age)"></rect>
+  </svg>
+  <svg viewBox="{{viewBox}}" width="100%" height="100%" style="position: absolute; inset: 0; display: block" aria-hidden="true">
+    <defs>
+      <filter id="go-ink" x="-2%" y="-2%" width="104%" height="104%">
+        <feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="2" seed="11" result="t"></feTurbulence>
+        <feDisplacementMap in="SourceGraphic" in2="t" scale="0.03" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+      </filter>
+    </defs>
+    <rect x="-0.38" y="-0.38" width="{{frameW}}" height="{{frameW}}" fill="none" stroke="#26221d" stroke-width="0.02" opacity="0.5"></rect>
+    <path d="{{gridPath}}" stroke="#26221d" stroke-width="0.024" opacity="0.62" fill="none" filter="url(#go-ink)"></path>
+    <rect x="0" y="0" width="{{span}}" height="{{span}}" fill="none" stroke="#26221d" stroke-width="0.045" opacity="0.85" filter="url(#go-ink)"></rect>
+    <path d="{{starPath}}" fill="#26221d"></path>
+    <path d="{{crossPath}}" stroke="#b5382a" stroke-width="0.04" stroke-dasharray="0.16 0.11" opacity="0.8" fill="none"></path>
+  </svg>
+  <sc-if value="{{coords}}" hint-placeholder-val="{{ false }}">
+    <sc-for list="{{coordLabels}}" as="c" hint-placeholder-count="18">
+      <span style="{{c.style}}">{{c.t}}</span>
+    </sc-for>
+  </sc-if>
+  <sc-for list="{{taken}}" as="t" hint-placeholder-count="0">
+    <div style="{{t.style}}" data-anim="take"></div>
+  </sc-for>
+  <sc-for list="{{stones}}" as="s" hint-placeholder-count="10">
+    <div style="{{s.style}}">
+      <sc-if value="{{s.last}}" hint-placeholder-val="{{ false }}"><span style="{{s.lastStyle}}"></span></sc-if>
+    </div>
+  </sc-for>
+  <sc-for list="{{marks}}" as="m" hint-placeholder-count="0">
+    <div style="{{m.style}}"><span style="{{m.textStyle}}">{{m.t}}</span></div>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"size":{"editor":"int","default":400,"min":40,"max":900},"n":{"editor":"int","default":9,"min":5,"max":19},"black":{"editor":"text","default":"c3 d4 e4 f3 e6 d6"},"white":{"editor":"text","default":"d3 e3 e5 d5 f5"},"last":{"editor":null},"atari":{"editor":null},"libs":{"editor":null},"taken":{"editor":null},"ghost":{"editor":null},"coords":{"editor":"boolean","default":false},"flat":{"editor":"boolean","default":false},"$preview":{"width":400,"height":400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = 'abcdefghjklmnopqrst';
+    const n = this.props.n ?? 9;
+    const span = n - 1;
+    const pt = (s) => { s = String(s).trim().toLowerCase(); return { x: L.indexOf(s[0]), y: n - parseInt(s.slice(1), 10) }; };
+    const list = (v) => String(v ?? '').split(/\s+/).filter(Boolean);
+    const size = this.props.size ?? 400;
+    const total = span + 2.1;
+    const u = size / total;
+    const d = 0.93 * u;
+    const pos = (x, y, w) => `left:${((x + 1.05) * u - w / 2).toFixed(1)}px;top:${((y + 1.05) * u - w / 2).toFixed(1)}px;width:${w.toFixed(1)}px;height:${w.toFixed(1)}px;`;
+    const sh = (k) => `0 ${(0.012*d).toFixed(2)}px ${(0.015*d).toFixed(2)}px rgba(20,12,4,${0.6*k}), 0 ${(0.06*d).toFixed(1)}px ${(0.09*d).toFixed(1)}px rgba(40,28,10,${0.32*k}), 0 ${(0.18*d).toFixed(1)}px ${(0.3*d).toFixed(1)}px ${(-0.05*d).toFixed(1)}px rgba(60,40,15,${0.26*k})`;
+    const black = `background:radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255,255,255,.11), rgba(255,255,255,0) 70%), radial-gradient(circle at 42% 38%, #2c2d2b 0%, #1a1b1a 38%, #0f0f0f 72%, #0a0a0a 100%);box-shadow:inset 0 ${(0.018*d).toFixed(2)}px ${(0.02*d).toFixed(2)}px rgba(255,255,255,.14), inset 0 ${(-0.05*d).toFixed(1)}px ${(0.08*d).toFixed(1)}px rgba(0,0,0,.45), ${sh(1)};`;
+    const shell = d >= 40 ? 'repeating-radial-gradient(ellipse 160% 90% at 50% 140%, rgba(150,130,100,0) 0 8%, rgba(150,130,100,.035) 8% 8.8%), ' : '';
+    const white = `background:radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255,255,255,.9), rgba(255,255,255,0) 70%), ${shell}radial-gradient(circle at 46% 42%, #fdfcf9 0%, #f7f4ee 45%, #ebe6db 82%, #ddd6c6 100%);box-shadow:inset 0 ${(-0.04*d).toFixed(1)}px ${(0.06*d).toFixed(1)}px rgba(110,85,50,.14), inset 0 0 0 ${Math.max(0.5, 0.01*d).toFixed(2)}px rgba(70,55,35,.22), ${sh(0.8)};`;
+    const flat = !!this.props.flat;
+    const look = (c) => flat ? (c === 'b' ? 'background:#1c1a17;' : 'background:#fbf9f3;box-shadow:inset 0 0 0 1.2px #1c1a17;') : (c === 'b' ? black : white);
+    const atari = new Set(list(this.props.atari).map((s) => s.toLowerCase()));
+    const last = String(this.props.last ?? '').toLowerCase();
+    const ring = Math.max(1.5, 0.07 * u).toFixed(1);
+    const stones = [];
+    const add = (c, s) => {
+      const p = pt(s);
+      const key = s.toLowerCase();
+      const inAtari = atari.has(key);
+      stones.push({
+        style: `position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;${pos(p.x, p.y, d)}${look(c)}${inAtari ? `outline:${ring}px solid #b5382a;outline-offset:${(0.05*u).toFixed(1)}px;` : ''}`,
+        last: key === last,
+        lastStyle: `width:${(0.2 * u).toFixed(1)}px;height:${(0.2 * u).toFixed(1)}px;background:#c2412f`,
+      });
+    };
+    list(this.props.black).forEach((s) => add('b', s));
+    list(this.props.white).forEach((s) => add('w', s));
+    const taken = list(this.props.taken).map((m) => {
+      const p = pt(m.slice(1));
+      return { style: `position:absolute;border-radius:50%;opacity:.16;${pos(p.x, p.y, d)}${look(m[0])}animation:go-take .6s ease-out both;` };
+    });
+    const marks = [];
+    list(this.props.libs).forEach((m) => {
+      const [at, t] = m.split(':');
+      const p = pt(at);
+      const w = 0.62 * u;
+      marks.push({ style: `position:absolute;border-radius:50%;border:${Math.max(1.2, 0.05 * u).toFixed(1)}px dashed #b5382a;box-sizing:border-box;display:flex;align-items:center;justify-content:center;${pos(p.x, p.y, w)}`, t: t || '', textStyle: `font-family:'Noto Serif SC',serif;font-weight:900;color:#b5382a;font-size:${(0.32 * u).toFixed(1)}px;line-height:1` });
+    });
+    let crossPath = 'M0 0';
+    const g = this.props.ghost;
+    if (g) {
+      const p = pt(g.slice(1));
+      stones.push({ style: `position:absolute;border-radius:50%;opacity:.55;${pos(p.x, p.y, d)}${look(g[0])}`, last: false });
+      crossPath = `M-0.5 ${p.y}H${span + 0.5}M${p.x} -0.5V${span + 0.5}`;
+    }
+    let gridPath = '';
+    for (let i = 1; i < span; i++) gridPath += `M0 ${i}H${span}M${i} 0V${span}`;
+    const sp = (x, y) => `M${x + 0.09} ${y}a.09 .09 0 1 0 -.18 0a.09 .09 0 1 0 .18 0`;
+    const c = Math.floor(span / 2);
+    const e = n >= 13 ? 3 : 2;
+    const stars = n <= 7 ? [[c, c]] : n === 9 ? [[e, e], [span - e, e], [e, span - e], [span - e, span - e], [c, c]] : [[e, e], [span - e, e], [e, span - e], [span - e, span - e], [c, c], ...(n === 19 ? [[c, e], [c, span - e], [e, c], [span - e, c]] : [])];
+    const coordLabels = [];
+    const cs = `position:absolute;font-family:'Noto Serif SC',serif;font-size:${Math.max(9, 0.3 * u).toFixed(1)}px;color:rgba(38,34,29,.6);transform:translate(-50%,-50%);line-height:1;`;
+    for (let i = 0; i < n; i++) {
+      coordLabels.push({ t: L[i].toUpperCase(), style: `${cs}left:${((i + 1.05) * u).toFixed(1)}px;top:${((span + 1.05 + 0.72) * u).toFixed(1)}px` });
+      coordLabels.push({ t: String(n - i), style: `${cs}left:${((1.05 - 0.72) * u).toFixed(1)}px;top:${((i + 1.05) * u).toFixed(1)}px` });
+    }
+    return {
+      rootStyle: `position:relative;width:${size}px;height:${size}px;background:#ebdfc6;border-radius:2px;overflow:hidden;box-shadow:0 0 0 1px rgba(70,50,20,.07), 0 1px 2px rgba(60,40,15,.08), 0 22px 40px -24px rgba(70,45,15,.38);flex:none`,
+      label: `${n} 路围棋棋盘`,
+      viewBox: `-1.05 -1.05 ${total} ${total}`,
+      frameW: span + 0.76, span, gridPath,
+      starPath: stars.map(([x, y]) => sp(x, y)).join(''),
+      crossPath, coords: !!this.props.coords, coordLabels, stones, taken, marks,
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -29,7 +29,7 @@ export function openShareSheet(host: HTMLElement, src: GameSource): () => void {
     setTimeout(() => (copyBtn.textContent = t('copyLink')), 1600);
   });
 
-  const saveBtn = h('a', { class: 'btn line-btn', download: 'wuziqi.png', href: '#', text: t('saveImage'), 'aria-disabled': 'true' });
+  const saveBtn = h('a', { class: 'btn line-btn', download: src.go ? 'weiqi.png' : 'wuziqi.png', href: '#', text: t('saveImage'), 'aria-disabled': 'true' });
   const row = h('div', { class: 'btn-row' }, copyBtn, saveBtn);
 
   const canShare = typeof navigator.share === 'function';
@@ -40,7 +40,7 @@ export function openShareSheet(host: HTMLElement, src: GameSource): () => void {
         text: t('sendTo'),
         on: {
           click: () => {
-            const file = blob ? new File([blob], 'wuziqi.png', { type: 'image/png' }) : null;
+            const file = blob ? new File([blob], src.go ? 'weiqi.png' : 'wuziqi.png', { type: 'image/png' }) : null;
             const data: ShareData = { title: t('appName'), url };
             if (file && navigator.canShare?.({ files: [file] })) data.files = [file];
             void navigator.share(data).catch(() => undefined);

@@ -20,7 +20,7 @@ const FRIEND_COLOR_KEY = 'qipan.friend.color';
 const FRIEND_CFG_KEY = 'qipan.friend.cfg';
 const MATCH_TC_KEY = 'qipan.match.tc';
 
-function store(key: string, v: unknown): void {
+export function store(key: string, v: unknown): void {
   try {
     localStorage.setItem(key, typeof v === 'string' ? v : JSON.stringify(v));
   } catch {
@@ -59,6 +59,65 @@ function unfinished(): Unfinished | null {
     // 同上
   }
   return null;
+}
+
+/** 一组分段按钮（档位、颜色、时限） */
+export function segmented<T extends string | number>(
+  label: string,
+  name: string,
+  options: { value: T; text: string }[],
+  current: T,
+  onPick: (v: T) => void,
+): HTMLElement {
+  return h(
+    'fieldset',
+    { class: 'field' },
+    h('legend', { text: label }),
+    h(
+      'div',
+      { class: `segmented ${name}` },
+      ...options.map((o) =>
+        h('button', {
+          type: 'button',
+          class: o.value === current ? 'seg on' : 'seg',
+          'aria-pressed': o.value === current ? 'true' : 'false',
+          'data-value': String(o.value),
+          text: o.text,
+          on: { click: () => onPick(o.value) },
+        }),
+      ),
+    ),
+  );
+}
+
+const LAST_GAME_KEY = 'qipan.lastGame';
+
+/** 上次在首页选的棋种 */
+export function lastGame(): 'gomoku' | 'go' {
+  try {
+    return localStorage.getItem(LAST_GAME_KEY) === 'go' ? 'go' : 'gomoku';
+  } catch {
+    return 'gomoku';
+  }
+}
+
+/** 首页顶部"五子棋 | 围棋"切换 */
+export function gameSwitch(current: 'gomoku' | 'go', nav: Navigate): HTMLElement {
+  const item = (g: 'gomoku' | 'go', text: string, path: string) =>
+    h('button', {
+      type: 'button',
+      class: g === current ? 'game-tab on' : 'game-tab',
+      'aria-current': g === current ? 'page' : false,
+      'data-game': g,
+      text,
+      on: {
+        click: () => {
+          store(LAST_GAME_KEY, g);
+          if (g !== current) nav(path);
+        },
+      },
+    });
+  return h('nav', { class: 'game-switch', 'aria-label': t('gameSwitch') }, item('gomoku', t('gameGomoku'), '/'), item('go', t('gameGo'), '/go'));
 }
 
 export class HomeScreen implements Screen {
@@ -100,30 +159,10 @@ export class HomeScreen implements Screen {
     current: T,
     onPick: (v: T) => void,
   ): HTMLElement {
-    return h(
-      'fieldset',
-      { class: 'field' },
-      h('legend', { text: label }),
-      h(
-        'div',
-        { class: `segmented ${name}` },
-        ...options.map((o) =>
-          h('button', {
-            type: 'button',
-            class: o.value === current ? 'seg on' : 'seg',
-            'aria-pressed': o.value === current ? 'true' : 'false',
-            'data-value': String(o.value),
-            text: o.text,
-            on: {
-              click: () => {
-                onPick(o.value);
-                this.render();
-              },
-            },
-          }),
-        ),
-      ),
-    );
+    return segmented(label, name, options, current, (v) => {
+      onPick(v);
+      this.render();
+    });
   }
 
   private colorOptions(randomFirst: boolean): { value: ColorChoice; text: string }[] {
@@ -271,6 +310,7 @@ export class HomeScreen implements Screen {
         'header',
         { class: 'home-top' },
         h('span', { class: 'brand-seal', 'aria-hidden': 'true', text: '五子' }),
+        gameSwitch('gomoku', this.nav),
         h('button', {
           type: 'button',
           class: 'text-btn',

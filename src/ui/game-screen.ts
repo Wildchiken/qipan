@@ -26,6 +26,18 @@ export interface PlayerLine {
   clock?: { ms: number; at: number; running: boolean } | null;
   /** 刚发的快捷短语（气泡） */
   bubble?: string | null;
+  /** 吃子围棋：已吃 n / 目标，用对方棋子的颜色画小圆格 */
+  tally?: { n: number; of: number; stone: Color; near?: boolean } | null;
+}
+
+/** 某一手之后的棋盘（围棋有提子，不能按手数直接摆） */
+export interface Position {
+  stones: Uint8Array;
+  taken?: { idx: number; color: Color }[];
+  atari?: number[];
+  libs?: number[];
+  /** 不能下的点（自杀、打劫） */
+  illegal?: number[];
 }
 
 /** 一组大按钮让玩家选（Swap2 选颜色） */
@@ -47,6 +59,8 @@ export interface ActionDef {
   primary?: boolean;
   disabled?: boolean;
   icon?: IconName;
+  /** 开关按钮（看气）：现在是开着的 */
+  pressed?: boolean;
 }
 
 export interface Notice {
@@ -76,6 +90,8 @@ export interface GameViewModel {
   ghost?: number;
   /** 棋谱回放：一打开就停在第一手 */
   replay?: boolean;
+  /** 浏览器标签上的标题；不给就是"标题 · 五子棋" */
+  docTitle?: string;
   /** 标题下面一行小字（规则 · 时限） */
   subtitle?: string;
   /** 黑棋禁手点 */
@@ -84,6 +100,12 @@ export interface GameViewModel {
   choices?: { text: string; help?: string; items: ChoiceDef[] } | null;
   /** 棋盘下面的说明行：禁手图例、比分 */
   legend?: { ban?: boolean; score?: string } | null;
+  /** 围棋：按手数算出棋盘；不给就按五子棋摆 */
+  positionAt?: (n: number) => Position;
+  /** 围棋提子后在棋盘上盖一下"提一子"的印（key 变了才盖） */
+  stamp?: { key: number; text: string } | null;
+  /** 预选点的一句提示（"这里能提掉白棋 3 子"） */
+  ghostHint?: (idx: number) => string | null;
   /** 快捷短语 */
   phrases?: { items: { k: string; label: string }[]; onSay: (k: string) => void; disabled?: boolean } | null;
 }
@@ -99,6 +121,7 @@ export class GameScreen {
   private copiedUntil = 0;
   private menuOpen = false;
   private stamped = false;
+  private takeKey = -1;
   private asking: { text: string; yes: string; onYes: () => void } | null = null;
   private readonly offSettings: () => void;
 
@@ -114,13 +137,18 @@ export class GameScreen {
   private readonly panelEl = h('div', { class: 'panel-stack' });
   private readonly stripEl = h('div', { class: 'strip' });
   private readonly actionsEl = h('nav', { class: 'actions' });
+  private readonly boardWrap = h('div', { class: 'board-wrap' });
 
-  constructor(private readonly opts: { onPlay: (idx: number) => void; onBack: () => void; nav?: (path: string) => void; tab?: Tab | null }) {
-    this.board = new BoardView(SIZE, {
+  private readonly size: number;
+
+  constructor(private readonly opts: { onPlay: (idx: number) => void; onBack: () => void; nav?: (path: string) => void; tab?: Tab | null; size?: number }) {
+    this.size = opts.size ?? SIZE;
+    this.board = new BoardView(this.size, {
       onPlay: (idx) => opts.onPlay(idx),
       onGhostChange: () => this.renderConfirm(),
       confirm: () => settings().confirm,
     });
+    this.boardWrap.append(this.board.el);
     const back = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('back'), on: { click: () => opts.onBack() } }, icon('back'));
     this.menuBtn.append(icon('more'));
     this.menuBtn.addEventListener('click', () => {
@@ -134,7 +162,7 @@ export class GameScreen {
       h(
         'div',
         { class: 'game-body' },
-        h('div', { class: 'board-col' }, this.topEl, h('div', { class: 'board-wrap' }, this.board.el), this.bottomEl),
+        h('div', { class: 'board-col' }, this.topEl, this.boardWrap, this.bottomEl),
         h('div', { class: 'side-col' }, this.confirmEl, this.panelEl, this.stripEl, this.extraEl, this.actionsEl),
       ),
     );
@@ -187,7 +215,7 @@ export class GameScreen {
     this.subtitleEl.textContent = vm.subtitle ?? '';
     this.subtitleEl.hidden = !vm.subtitle;
     this.menuBtn.setAttribute('aria-label', t('more'));
-    document.title = `${vm.title} · ${t('appName')}`;
+    document.title = vm.docTitle ?? `${vm.title} · ${t('appName')}`;
     this.renderPlayer(this.topEl, vm.top);
     this.renderPlayer(this.bottomEl, vm.bottom);
     this.renderBoard();
@@ -332,10 +360,22 @@ export class GameScreen {
       clock = h('span', { class: p.clock.running ? 'clock running' : 'clock', role: 'timer' });
       this.paintClock(clock, p.clock);
     }
+    let tally: HTMLElement | null = null;
+    if (p.tally) {
+      const tl = p.tally;
+      const pips = h('span', { class: 'pips', 'aria-hidden': 'true' });
+      for (let k = 0; k < tl.of; k++) pips.append(h('i', { class: k < tl.n ? `pip ${tl.stone === BLACK ? 'b' : 'w'}` : k === tl.n && tl.near ? 'pip need' : 'pip' }));
+      tally = h(
+        'span',
+        { class: tl.near ? 'tally near' : 'tally' },
+        h('span', { class: 'tally-text' }, t('captured'), ' ', h('b', { text: String(tl.n) }), ` / ${tl.of}`, tl.near ? ` · ${t('needOne')}` : ''),
+        pips,
+      );
+    }
     el.replaceChildren(
       av,
       h('span', { class: 'who' }, h('span', { class: 'name', text: p.label }), h('span', { class: 'sub', text: p.sub ?? '' })),
-      h('span', { class: p.mine && p.active ? 'status urgent' : 'status', text: p.status ?? '' }),
+      tally ?? h('span', { class: p.mine && p.active ? 'status urgent' : 'status', text: p.status ?? '' }),
       clock ?? '',
       p.bubble ? h('span', { class: 'say-bubble', role: 'status', text: p.bubble }) : '',
     );
@@ -347,15 +387,36 @@ export class GameScreen {
     if (!vm) return;
     const total = vm.moves.length;
     const at = this.at;
-    const stones = stonesFromMoves(vm.moves, at, SIZE);
+    const live = !this.reviewing && !vm.result;
+    const pos = vm.positionAt?.(at);
+    const stones = pos?.stones ?? stonesFromMoves(vm.moves, at, this.size);
+    const last = at > 0 ? vm.moves[at - 1] : -1;
     this.board.update({
       stones,
-      last: at > 0 ? vm.moves[at - 1] : -1,
+      last,
       winLine: vm.result?.line && at === total ? vm.result.line : null,
-      numbers: this.showNumbers ? numbersFromMoves(vm.moves, at, SIZE) : null,
-      turn: vm.canPlay && !vm.result && !this.reviewing ? vm.turnColor : null,
-      banned: !this.reviewing && !vm.result ? vm.banned ?? null : null,
+      // 围棋有提子，第几手的号码会被后来的子盖住，不显示手数
+      numbers: this.showNumbers && !pos ? numbersFromMoves(vm.moves, at, this.size) : null,
+      turn: vm.canPlay && live ? vm.turnColor : null,
+      banned: live ? vm.banned ?? null : null,
+      illegal: pos?.illegal ?? null,
+      atari: pos?.atari ?? null,
+      libs: live ? pos?.libs ?? null : null,
+      taken: pos?.taken ?? null,
+      fresh: pos ? (this.reviewing ? -1 : last) : undefined,
     });
+    const st = vm.stamp;
+    if (st && st.key !== this.takeKey && !this.reviewing) {
+      const first = this.takeKey === -1;
+      this.takeKey = st.key;
+      // 刚打开页面（恢复对局）不盖
+      if (!first) {
+        this.boardWrap.querySelector('.take-stamp')?.remove();
+        const el = h('span', { class: 'take-stamp', 'aria-hidden': 'true', text: st.text });
+        this.boardWrap.append(el);
+        setTimeout(() => el.remove(), 1600);
+      }
+    } else if (!st) this.takeKey = -2;
   }
 
   private renderConfirm(): void {
@@ -364,8 +425,11 @@ export class GameScreen {
     if (!vm || vm.result || !vm.canPlay || !settings().confirm || this.reviewing) return;
     const g = this.board.ghostIndex;
     const text = h('span', { class: 'confirm-text' });
-    if (g >= 0) text.append(t('preselect'), ' ', h('b', { text: coordName(g) }), ` · ${t('confirmHint')}`);
-    else text.append(t('tapToPlace'));
+    if (g >= 0) {
+      text.append(t('preselect'), ' ', h('b', { text: coordName(g, this.size) }), ` · ${t('confirmHint')}`);
+      const hint = vm.ghostHint?.(g);
+      if (hint) text.append(h('small', { class: 'ghost-hint', text: hint }));
+    } else text.append(t('tapToPlace'));
     this.confirmEl.append(
       h(
         'div',
@@ -547,7 +611,7 @@ export class GameScreen {
           type: 'button',
           class: i + 1 === at ? 'mv cur' : 'mv',
           'aria-current': i + 1 === at ? 'step' : false,
-          text: `${i + 1} ${coordName(m)}`,
+          text: `${i + 1} ${coordName(m, this.size)}`,
           on: { click: () => this.showMove(i + 1) },
         }),
       );
@@ -602,8 +666,7 @@ export class GameScreen {
   private renderActions(): void {
     const vm = this.vm;
     if (!vm) return;
-    const list: ActionDef[] = [
-      ...vm.actions,
+    const numbers: ActionDef[] = vm.positionAt ? [] : [
       {
         id: 'numbers',
         label: t('showNumbers'),
@@ -615,6 +678,8 @@ export class GameScreen {
         },
       },
     ];
+    const list: ActionDef[] = [...vm.actions, ...numbers];
+    const pressed = (a: ActionDef) => (a.id === 'numbers' ? this.showNumbers : a.pressed);
     this.actionsEl.setAttribute('aria-label', t('gameActions'));
     this.actionsEl.replaceChildren(
       ...list.map((a) =>
@@ -622,10 +687,10 @@ export class GameScreen {
           'button',
           {
             type: 'button',
-            class: a.id === 'numbers' && this.showNumbers ? 'act on' : 'act',
+            class: pressed(a) ? 'act on' : 'act',
             'data-action': a.id,
             disabled: !!a.disabled,
-            'aria-pressed': a.id === 'numbers' ? (this.showNumbers ? 'true' : 'false') : false,
+            'aria-pressed': pressed(a) === undefined ? false : pressed(a) ? 'true' : 'false',
             on: { click: () => a.onClick() },
           },
           icon(a.icon ?? 'list'),

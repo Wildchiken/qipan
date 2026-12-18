@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>电脑版 · 围棋首页</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&amp;family=Noto+Serif+SC:wght@400;600;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:#b5382a}
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 900px; box-sizing: border-box; background: #f1eadb; color: #1c1a17; font-family: -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif; display: flex; overflow: hidden">
+  <svg width="100%" height="100%" style="position: absolute; inset: 0; pointer-events: none" aria-hidden="true"><filter id="pg"><feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="3" seed="2" result="m"></feTurbulence><feColorMatrix in="m" values="0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .07 0" result="mo"></feColorMatrix><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="5" result="g"></feTurbulence><feColorMatrix in="g" values="0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .06 0" result="gr"></feColorMatrix><feMerge><feMergeNode in="mo"></feMergeNode><feMergeNode in="gr"></feMergeNode></feMerge></filter><rect width="100%" height="100%" filter="url(#pg)"></rect></svg>
+  <nav style="position: relative; flex: 0 0 96px; display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 32px 0; border-right: 1px solid rgba(28,26,23,.14)" aria-label="主导航">
+    <span style="width: 44px; height: 44px; background: #b5382a; color: #f7f1e4; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 15px; writing-mode: vertical-rl; border-radius: 3px; box-shadow: inset 0 0 0 2px #b5382a, inset 0 0 0 4px rgba(247,241,228,.6)" aria-hidden="true">围棋</span>
+    <a href="GoHomeDesktop.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 4px; color: #1c1a17"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"></rect><path d="M3 9h18M3 15h18M9 3v18M15 3v18"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px; font-weight: 600">对弈</span></a>
+    <a href="Records.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; color: #6f675a"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"></path><path d="M9 9h6M9 13h6M9 17h3"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px">棋谱</span></a>
+    <a href="Settings.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; color: #6f675a"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg><span style="font-family: 'Noto Serif SC', serif; font-size: 13px">我的</span></a>
+  </nav>
+
+  <main style="position: relative; flex: 1; min-width: 0; display: grid; grid-template-columns: 460px minmax(0, 1fr); gap: 80px; align-items: start; padding: 56px 72px 40px">
+    <section>
+      <nav aria-label="切换棋种" style="display: inline-flex; height: 40px; box-shadow: inset 0 0 0 1px rgba(28,26,23,.3); border-radius: 2px; overflow: hidden">
+        <a href="Desktop.dc.html" style="display: flex; align-items: center; padding: 0 18px; font-family: 'Noto Serif SC', serif; font-size: 15px; color: #5e574c">五子棋</a>
+        <a href="GoHomeDesktop.dc.html" aria-current="page" style="display: flex; align-items: center; padding: 0 20px; background: #1c1a17; color: #f1eadb; font-family: 'Noto Serif SC', serif; font-size: 15px; font-weight: 600; letter-spacing: 2px">围棋</a>
+      </nav>
+      <h1 style="margin: 24px 0 0; font-family: 'Ma Shan Zheng', cursive; font-weight: 400; font-size: 100px; line-height: 1; letter-spacing: 4px">围棋</h1>
+      <p style="margin: 10px 0 0; font-family: 'Noto Serif SC', serif; font-size: 18px; font-weight: 600; letter-spacing: 2px">先学吃子 · 免登录 · 打开就下</p>
+  <div style="position: relative; margin: 28px 0 0; border-top: 2px solid #1c1a17">
+    <section style="border-bottom: 1px solid rgba(28,26,23,.14)">
+      <button type="button" aria-expanded="true" style="width: 100%; display: flex; align-items: center; gap: 16px; padding: 10px 0; border: 0; background: none; color: #1c1a17; text-align: left; font: inherit">
+        <span style="width: 30px; font-family: 'Noto Serif SC', serif; font-size: 24px; color: #b5382a; text-align: center">一</span>
+        <span style="flex: 1"><span style="display: block; font-family: 'Noto Serif SC', serif; font-size: 20px; font-weight: 600; letter-spacing: 1px">和电脑下</span><span style="display: block; font-size: 13px; color: #5e574c">入门档会标出只剩一口气的子</span></span>
+        <span style="font-size: 20px; color: #8e8574">−</span>
+      </button>
+      <div style="display: flex; flex-direction: column; gap: 10px; padding: 0 0 12px 46px">
+        <div style="display: flex; gap: 12px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 12px; color: #5e574c">棋盘</span>
+            <div role="group" aria-label="棋盘" style="display: grid; grid-template-columns: 1fr 1fr; height: 40px; box-shadow: inset 0 0 0 1px rgba(28,26,23,.3); border-radius: 2px; overflow: hidden">
+              <button type="button" aria-pressed="false" style="border: 0; background: none; color: #1c1a17; font-family: 'Noto Serif SC', serif; font-size: 14px">7 路</button>
+              <button type="button" aria-pressed="true" style="border: 0; background: #1c1a17; color: #f1eadb; font-family: 'Noto Serif SC', serif; font-size: 14px; font-weight: 600">9 路</button>
+            </div>
+          </div>
+          <div style="flex: 1.3; display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 12px; color: #5e574c">先吃几子赢</span>
+            <div role="group" aria-label="先吃几子赢" style="display: grid; grid-template-columns: 1fr 1fr 1fr; height: 40px; box-shadow: inset 0 0 0 1px rgba(28,26,23,.3); border-radius: 2px; overflow: hidden">
+              <button type="button" aria-pressed="false" style="border: 0; background: none; color: #1c1a17; font-family: 'Noto Serif SC', serif; font-size: 14px">1</button>
+              <button type="button" aria-pressed="false" style="border: 0; background: none; color: #1c1a17; font-family: 'Noto Serif SC', serif; font-size: 14px">3</button>
+              <button type="button" aria-pressed="true" style="border: 0; background: #1c1a17; color: #f1eadb; font-family: 'Noto Serif SC', serif; font-size: 14px; font-weight: 600">5</button>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 12px; color: #5e574c">难度</span>
+          <div role="group" aria-label="难度" style="display: grid; grid-template-columns: 1fr 1fr 1fr; height: 40px; box-shadow: inset 0 0 0 1px rgba(28,26,23,.3); border-radius: 2px; overflow: hidden">
+            <button type="button" aria-pressed="true" style="border: 0; background: #1c1a17; color: #f1eadb; font-family: 'Noto Serif SC', serif; font-size: 14px; font-weight: 600">入门</button>
+            <button type="button" aria-pressed="false" style="border: 0; background: none; color: #1c1a17; font-family: 'Noto Serif SC', serif; font-size: 14px">普通</button>
+            <button type="button" aria-pressed="false" style="border: 0; background: none; color: #1c1a17; font-family: 'Noto Serif SC', serif; font-size: 14px">进阶</button>
+          </div>
+        </div>
+        <a href="GoGameDesktop.dc.html" style="display: flex; align-items: center; justify-content: center; height: 46px; border-radius: 2px; background: #b5382a; color: #f7f1e4; font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600; letter-spacing: 4px">开始</a>
+      </div>
+    </section>
+    <a href="Online.dc.html" style="display: flex; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid rgba(28,26,23,.14)">
+      <span style="width: 30px; font-family: 'Noto Serif SC', serif; font-size: 24px; color: #8e8574; text-align: center">二</span>
+      <span style="flex: 1"><span style="display: block; font-family: 'Noto Serif SC', serif; font-size: 20px; font-weight: 600; letter-spacing: 1px">约朋友下</span><span style="display: block; font-size: 13px; color: #5e574c">生成链接，朋友点开就能对局</span></span>
+      <span style="font-size: 20px; color: #8e8574">→</span>
+    </a>
+    <a href="GoGameDesktop.dc.html" style="display: flex; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid rgba(28,26,23,.14)">
+      <span style="width: 30px; font-family: 'Noto Serif SC', serif; font-size: 24px; color: #8e8574; text-align: center">三</span>
+      <span style="flex: 1"><span style="display: block; font-family: 'Noto Serif SC', serif; font-size: 20px; font-weight: 600; letter-spacing: 1px">同屏双人</span><span style="display: block; font-size: 13px; color: #5e574c">一台电脑，两个人轮流下</span></span>
+      <span style="font-size: 20px; color: #8e8574">→</span>
+    </a>
+    <div style="display: flex; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid rgba(28,26,23,.14); color: #8e8574">
+      <span style="width: 30px; font-family: 'Noto Serif SC', serif; font-size: 24px; text-align: center">四</span>
+      <span style="flex: 1"><span style="display: block; font-family: 'Noto Serif SC', serif; font-size: 20px; font-weight: 600; letter-spacing: 1px; color: #5e574c">完整围棋</span><span style="display: block; font-size: 13px; color: #6f675a">9 / 13 / 19 路 · 数子计胜负</span></span>
+      <span style="font-family: 'Noto Serif SC', serif; font-size: 13px; color: #5e574c; box-shadow: inset 0 0 0 1px rgba(28,26,23,.25); padding: 3px 8px; border-radius: 2px">筹备中</span>
+    </div>
+  </div>
+
+    </section>
+    <section style="display: flex; flex-direction: column; align-items: center; gap: 28px; padding-top: 8px">
+      <div style="transform: rotate(-2.5deg)" aria-hidden="true">
+        <dc-import name="GoBoard" size="{{ 560 }}" black="e6 f6 g5 g4 f3 e4 c5 h6 d3 c7 b6 d6" white="e5 f5 f4 d4 d7 g7 c3 h5" last="c7" taken="wc6" hint-size="560px,560px"></dc-import>
+      </div>
+      <div style="width: 520px; display: flex; align-items: center; gap: 16px; padding: 12px 16px 12px 12px; background: #e8dfcb; border-radius: 3px">
+        <span style="flex: none; width: 72px; height: 72px" aria-hidden="true"><dc-import name="GoBoard" size="{{ 72 }}" n="{{ 5 }}" black="b3 c4 d3" white="c3" libs="c2" hint-size="72px,72px"></dc-import></span>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 4px">
+          <span style="font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 600">吃子围棋怎么下</span>
+          <span style="font-size: 14px; line-height: 1.5; color: #5e574c">把对方的子四面围住，就能提掉它。谁先吃够 5 个子谁赢。吃子是围棋的第一课，学会了再下完整围棋。</span>
+        </span>
+      </div>
+    </section>
+  </main>
+  <button type="button" style="position: absolute; top: 20px; right: 28px; height: 36px; padding: 0 12px; border: 0; background: none; color: #5e574c; font-size: 13px">English</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
