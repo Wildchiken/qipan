@@ -22,3 +22,16 @@ export function whenText(ts: number, now = Date.now()): string {
   if (getLang() === 'zh') return `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
   return d.toLocaleDateString('en', { month: 'short', day: 'numeric' });
 }
+
+/** 只有日期：今天 / 昨天 / 12 月 15 日 / 2025 年 12 月 15 日 */
+export function dateText(ts: number, now = Date.now()): string {
+  const d = new Date(ts);
+  const n = new Date(now);
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(n) - day(d)) / 86_400_000);
+  if (diff === 0) return t('today');
+  if (diff === 1) return t('yesterday');
+  const sameYear = d.getFullYear() === n.getFullYear();
+  if (getLang() === 'zh') return `${sameYear ? '' : `${d.getFullYear()} 年 `}${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+  return d.toLocaleDateString('en', sameYear ? { month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' });
+}

@@ -5,6 +5,7 @@ import { BLACK, WHITE, canPlay, colorOfMove, replay, type GameResult } from '../
 import { GameScreen, type GameViewModel } from '../ui/game-screen.ts';
 import { readJSON, removeKey, writeJSON, type Navigate, type Screen } from './types.ts';
 import { newRecordId, saveRecord } from '../store/records.ts';
+import { finishedGameActions } from './game-source.ts';
 import { durationText } from './format.ts';
 
 const GAME_KEY = 'qipan.local.game';
@@ -22,7 +23,10 @@ export class LocalMode implements Screen {
   private startedAt = Date.now();
   private endedAt = 0;
 
+  private readonly nav: Navigate;
+
   constructor(nav: Navigate) {
+    this.nav = nav;
     this.screen = new GameScreen({ onPlay: (i) => this.play(i), onBack: () => nav('/'), nav });
     this.el = this.screen.el;
     const saved = readJSON<{ moves: number[]; id?: string; startedAt?: number; endedAt?: number }>(GAME_KEY);
@@ -82,6 +86,7 @@ export class LocalMode implements Screen {
   private render(): void {
     const r = this.result;
     const turn = colorOfMove(this.moves.length);
+    const fin = finishedGameActions(this.id, () => this.el, this.nav);
     const vm: GameViewModel = {
       title: t('playLocal'),
       moves: this.moves,
@@ -115,8 +120,9 @@ export class LocalMode implements Screen {
         { id: 'new', label: t('newGame'), icon: 'newGame', onClick: () => this.askNewGame() },
       ],
       endActions: [
-        { id: 'review', label: t('review'), onClick: () => this.screen.showMove(0), primary: true },
+        fin.analysis,
         { id: 'again', label: t('rematch'), onClick: () => this.newGame() },
+        fin.share,
         { id: 'undo', label: t('undo'), onClick: () => this.undo() },
       ],
     };

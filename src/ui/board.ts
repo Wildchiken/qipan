@@ -15,6 +15,14 @@ export interface BoardState {
   numbers?: Int16Array | null;
   /** 现在能不能由本机落子；能的话是哪种颜色 */
   turn: Color | null;
+  /** 复盘标注：棋子右上角的小印（好/疑/败），或者虚线圈出的推荐点 */
+  notes?: BoardNote[] | null;
+}
+
+export interface BoardNote {
+  idx: number;
+  kind: 'good' | 'dubious' | 'bad' | 'ring';
+  label: string;
 }
 
 export interface BoardOptions {
@@ -216,7 +224,19 @@ export class BoardView {
       });
     }
 
-    if (last >= 0 && stones[last] && !numbers && !winLine?.length) {
+    for (const note of this.state.notes ?? []) {
+      const m = document.createElement('span');
+      m.className = note.kind === 'ring' ? 'note-ring' : `note-badge ${note.kind}`;
+      m.setAttribute('style', this.pos(note.idx));
+      if (note.label) {
+        const t = document.createElement('i');
+        t.textContent = note.label;
+        m.append(t);
+      }
+      this.marksEl.append(m);
+    }
+
+    if (last >= 0 && stones[last] && !numbers && !winLine?.length && !this.state.notes?.length) {
       const m = document.createElement('span');
       m.className = 'last-mark';
       m.setAttribute('style', this.pos(last));

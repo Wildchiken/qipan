@@ -11,6 +11,11 @@ import { RecordsScreen } from './ui/records.ts';
 import { MeScreen } from './ui/me.ts';
 import { ReplayMode } from './modes/replay-mode.ts';
 import { applyTheme } from './store/settings.ts';
+import { SharedMode } from './modes/shared-mode.ts';
+import { AnalysisScreen } from './ui/analysis.ts';
+import { decodeGame } from './game/share-code.ts';
+import { getRecord } from './store/records.ts';
+import { sourceFromRecord, sourceFromShared } from './modes/game-source.ts';
 
 const app = document.getElementById('app')!;
 let current: Screen | null = null;
@@ -25,11 +30,20 @@ function route(): void {
   current = null;
   const path = location.pathname.replace(/\/+$/, '') || '/';
   const room = path.match(/^\/r\/([^/]+)$/);
+  const recAnalysis = path.match(/^\/records\/([^/]+)\/analysis$/);
+  const shared = path.match(/^\/g\/([A-Za-z0-9_-]+)(\/analysis)?$/);
   if (path === '/') current = new HomeScreen(navigate);
   else if (path === '/ai') current = new AIMode(navigate);
   else if (path === '/local') current = new LocalMode(navigate);
   else if (path === '/records') current = new RecordsScreen(navigate);
-  else if (path.startsWith('/records/')) current = new ReplayMode(navigate, decodeURIComponent(path.slice(9)));
+  else if (recAnalysis) {
+    const rec = getRecord(decodeURIComponent(recAnalysis[1]));
+    current = rec ? new AnalysisScreen(navigate, sourceFromRecord(rec)) : new ReplayMode(navigate, decodeURIComponent(recAnalysis[1]));
+  } else if (path.startsWith('/records/')) current = new ReplayMode(navigate, decodeURIComponent(path.slice(9)));
+  else if (shared) {
+    const g = shared[2] ? decodeGame(shared[1]) : null;
+    current = g ? new AnalysisScreen(navigate, sourceFromShared(shared[1], g)) : new SharedMode(navigate, shared[1]);
+  }
   else if (path === '/me') current = new MeScreen(navigate);
   else if (room && ROOM_ID_RE.test(room[1])) {
     const c = new URLSearchParams(location.search).get('c');

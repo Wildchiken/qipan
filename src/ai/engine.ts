@@ -65,6 +65,20 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
+export interface PositionEval {
+  /** 最佳点（不带边框的下标），-1 表示没地方下 */
+  best: number;
+  /** 最佳点的分（轮到走的一方的角度） */
+  score: number;
+  /** 实际那一手的分 */
+  played: number;
+  /** 次佳点和它的分（分数是上界，只用来判断"是不是唯一好棋"） */
+  second: number;
+  secondScore: number;
+  /** 有连续冲四必胜时的第一步，没有是 -1 */
+  vcf: number;
+}
+
 export class Engine {
   readonly size: number;
   readonly W: number;
@@ -639,6 +653,123 @@ export class Engine {
   findVcf(c: Color, depth = 16, limit = 20000): number {
     const p = this.vcfFrom(c, depth, limit);
     return p < 0 ? -1 : this.unpad(p);
+  }
+
+  // ---------- 复盘分析 ----------
+
+  /**
+   * 分析一个局面（轮到 c 走）：最佳点、局势分（c 的角度），以及实际下的那一手 played 的分。
+   * 分数和搜索用的是同一把尺子：±WIN_SCORE 附近表示算出了胜负。
+   */
+  analyzePosition(c: Color, playedIdx: number, timeMs = 300, maxDepth = 8): PositionEval {
+    const ci = c - 1;
+    const o = 3 - c;
+    const played = playedIdx >= 0 ? this.pad(playedIdx) : -1;
+    const second = { move: -1, score: -Infinity };
+    const vcfP = this.vcfFrom(c, 20, 30000);
+    const vcf = vcfP >= 0 ? this.unpad(vcfP) : -1;
+    const won = WIN_SCORE - 20;
+
+    let playedScore = NaN;
+    if (played >= 0) {
+      if (this.pflags[ci][played] & F_FIVE) playedScore = WIN_SCORE;
+      else if (vcfP >= 0 && (played === vcfP || this.keepsWin(c, played))) playedScore = won;
+    }
+    if (vcfP >= 0 && (played < 0 || !Number.isNaN(playedScore))) {
+      return { best: vcf, score: won, played: playedScore, second: -1, secondScore: -Infinity, vcf };
+    }
+
+    this.width = 13;
+    let roots = this.genMoves(c, 17).filter((m) => m !== played);
+    if (played >= 0) roots.unshift(played);
+    if (!roots.length) return { best: -1, score: 0, played: 0, second: -1, secondScore: -Infinity, vcf };
+
+    this.tt.clear();
+    this.aborted = false;
+    this.nodes = 0;
+    const start = performance.now();
+    let scores = new Map<number, number>();
+    let prev = new Map<number, number>();
+    let order = roots;
+    for (let depth = 1; depth <= maxDepth; depth++) {
+      this.deadline = depth <= 2 ? Infinity : start + timeMs;
+      const res = new Map<number, number>();
+      let alpha = -Infinity;
+      // 实际那一手用全窗口算，得到准确的分；其余只需要知道是不是更好
+      const list = played >= 0 ? [played, ...order.filter((m) => m !== played)] : order;
+      for (const m of list) {
+        this.place(m, c);
+        const v = m === played
+          ? -this.negamax(depth - 1, -Infinity, Infinity, o, 1)
+          : -this.negamax(depth - 1, -Infinity, -alpha, o, 1);
+        this.unplace();
+        if (this.aborted) break;
+        res.set(m, v);
+        if (v > alpha) alpha = v;
+      }
+      if (this.aborted) break;
+      prev = scores;
+      scores = res;
+      order = [...roots].sort((a, b) => (res.get(b) ?? -Infinity) - (res.get(a) ?? -Infinity));
+      if (Math.abs(res.get(order[0]) ?? 0) > WIN_SCORE / 2) break;
+      if (performance.now() - start > timeMs * 0.55) break;
+    }
+    this.deadline = Infinity;
+    // 估值偏向轮到走的一方，奇数层和偶数层的分会来回跳：取最后两层的平均
+    const smooth = new Map<number, number>();
+    for (const [m, v] of scores) {
+      const pv = prev.get(m);
+      smooth.set(m, pv === undefined || Math.abs(v) > WIN_SCORE / 2 || Math.abs(pv) > WIN_SCORE / 2 ? v : (v + pv) / 2);
+    }
+    scores = smooth;
+    order = [...scores.keys()].sort((a, b) => (scores.get(b) ?? 0) - (scores.get(a) ?? 0));
+
+    const bestP = order[0];
+    let score = scores.get(bestP) ?? 0;
+    for (const m of order.slice(1)) {
+      const v = scores.get(m);
+      if (v !== undefined) {
+        second.move = m;
+        second.score = v;
+        break;
+      }
+    }
+    if (Number.isNaN(playedScore) && played >= 0) playedScore = scores.get(played) ?? score;
+    let best = this.unpad(bestP);
+    if (vcfP >= 0) {
+      best = vcf;
+      score = won;
+    }
+    return {
+      best,
+      score,
+      played: playedScore,
+      second: second.move >= 0 ? this.unpad(second.move) : -1,
+      secondScore: second.score,
+      vcf,
+    };
+  }
+
+  /** c 下了 p 之后，是不是还保持着连续冲四的必胜 */
+  private keepsWin(c: number, p: number): boolean {
+    const ci = c - 1;
+    const oi = 2 - c;
+    this.place(p, c);
+    let ok = false;
+    if (this.cnt[oi][B_FIVE] > 0) ok = false;
+    else if (this.cnt[ci][B_FIVE] >= 2) ok = true;
+    else if (this.cnt[ci][B_FIVE] === 1) {
+      this.place(this.firstFive(ci), 3 - c);
+      ok = this.vcfFrom(c, 20, 30000) >= 0;
+      this.unplace();
+    }
+    this.unplace();
+    return ok;
+  }
+
+  /** 某方的威胁：能成五的点数、能成活四/双四的点数（= 有活三） */
+  threats(c: Color): { fives: number; wins: number } {
+    return { fives: this.cnt[c - 1][B_FIVE], wins: this.cnt[c - 1][B_WIN] };
   }
 
   private vcfRec(c: number, depth: number): number {

@@ -9,6 +9,7 @@ import { settings } from '../store/settings.ts';
 import { startNewAIGame } from './ai-mode.ts';
 import { durationText, whenText } from './format.ts';
 import type { Navigate, Screen } from './types.ts';
+import { finishedGameActions } from './game-source.ts';
 
 export class ReplayMode implements Screen {
   readonly el: HTMLElement;
@@ -62,30 +63,27 @@ export class ReplayMode implements Screen {
     else if (r.me === undefined) text = res.winner === BLACK ? t('blackWins') : t('whiteWins');
     else text = res.winner === r.me ? t('youWin') : t('youLose');
     const how = res.reason === 'five' ? t('byFive') : res.reason === 'resign' ? t('resigned') : t('boardFull');
-    const end: ActionDef[] = [];
+    const fin = finishedGameActions(r.id, () => this.el, this.nav);
+    const end: ActionDef[] = [fin.analysis];
     if (r.mode === 'ai') {
       end.push({
         id: 'again',
         label: t('playAgainLevel'),
-        primary: true,
         onClick: () => {
           startNewAIGame({ level: r.level ?? 2, color: r.me === WHITE ? 'white' : 'black' });
           this.nav('/ai');
         },
       });
     }
-    end.push(
-      { id: 'records', label: t('tabRecords'), primary: end.length === 0, onClick: () => this.nav('/records') },
-      {
-        id: 'delete',
-        label: t('deleteRecord'),
-        onClick: () =>
-          this.screen.ask(t('confirmDelete'), t('deleteRecord'), () => {
-            removeRecord(r.id);
-            this.nav('/records');
-          }),
-      },
-    );
+    end.push(fin.share, {
+      id: 'delete',
+      label: t('deleteRecord'),
+      onClick: () =>
+        this.screen.ask(t('confirmDelete'), t('deleteRecord'), () => {
+          removeRecord(r.id);
+          this.nav('/records');
+        }),
+    });
     this.screen.render({
       title: `${t('tabRecords')} · ${recordTitle(r)}`,
       moves: r.moves,

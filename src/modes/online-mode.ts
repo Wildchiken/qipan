@@ -10,6 +10,7 @@ import type { Navigate, Screen } from './types.ts';
 import { ensureNickname } from '../ui/name-sheet.ts';
 import { settings } from '../store/settings.ts';
 import { saveRecord } from '../store/records.ts';
+import { finishedGameActions } from './game-source.ts';
 import { durationText } from './format.ts';
 
 const PID_KEY = 'qipan.pid';
@@ -272,7 +273,12 @@ export class OnlineMode implements Screen {
     if (seat && !v?.rematch[seat]) {
       endActions.push({ id: 'rematch', label: t('rematch'), primary: true, onClick: () => this.send({ t: 'rematch' }) });
     }
-    endActions.push({ id: 'review', label: t('review'), primary: endActions.length === 0, onClick: () => this.screen.showMove(0) });
+    if (seat && v && this.saved.has(v.game)) {
+      const fin = finishedGameActions(`${this.roomId}-${v.game}`, () => this.el, this.nav);
+      endActions.push({ ...fin.analysis, primary: endActions.length === 0 }, fin.share);
+    } else {
+      endActions.push({ id: 'review', label: t('review'), primary: endActions.length === 0, onClick: () => this.screen.showMove(0) });
+    }
     endActions.push({ id: 'home', label: t('home'), onClick: () => this.nav('/') });
 
     const waiting = !!v && !!seat && !v.seated[otherSeat(seat)];

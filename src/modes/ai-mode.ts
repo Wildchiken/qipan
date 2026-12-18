@@ -5,6 +5,7 @@ import { levelConfig } from '../ai/levels.ts';
 import { levelName, t } from '../i18n.ts';
 import { BLACK, WHITE, canPlay, coordName, colorOfMove, other, replay, type Color, type GameResult } from '../game/rules.ts';
 import { newRecordId, saveRecord } from '../store/records.ts';
+import { finishedGameActions } from './game-source.ts';
 import { settings } from '../store/settings.ts';
 import { durationText } from './format.ts';
 import { GameScreen, type ActionDef, type GameViewModel } from '../ui/game-screen.ts';
@@ -67,7 +68,10 @@ export class AIMode implements Screen {
   private startedAt = Date.now();
   private endedAt = 0;
 
+  private readonly nav: Navigate;
+
   constructor(nav: Navigate) {
+    this.nav = nav;
     this.screen = new GameScreen({ onPlay: (i) => this.play(i), onBack: () => nav('/'), nav });
     this.el = this.screen.el;
     const saved = readJSON<SavedGame>(GAME_KEY);
@@ -273,6 +277,7 @@ export class AIMode implements Screen {
     }
     const lastAI = [...this.moves].reverse().find((_, k) => colorOfMove(this.moves.length - 1 - k) === this.aiColor);
     const me = settings().nickname;
+    const fin = finishedGameActions(this.gameId, () => this.el, this.nav);
     const vm: GameViewModel = {
       title: `${t('playAI')} · ${levelName(this.level)}`,
       moves: this.moves,
@@ -301,8 +306,9 @@ export class AIMode implements Screen {
       },
       actions: r ? [] : actions,
       endActions: [
-        { id: 'review', label: t('review'), onClick: () => this.screen.showMove(0), primary: true },
+        fin.analysis,
         { id: 'again', label: t('rematch'), onClick: () => this.newGame() },
+        fin.share,
         ...(r?.reason === 'resign' ? [] : [{ id: 'undo', label: t('undo'), onClick: () => this.undo() }]),
       ],
       notice: this.hintMove >= 0 ? { text: t('hintShown') } : null,
