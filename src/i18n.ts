@@ -668,7 +668,8 @@ export function onLangChange(fn: () => void): () => void {
 
 export function t(key: Key, vars?: Record<string, string | number>): string {
   let s = (lang === 'zh' ? zh : en)[key];
-  if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
+  // 同一个占位符可能出现多次（9×9）
+  if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
   return s;
 }
 
