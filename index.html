@@ -38,10 +38,8 @@
       @keyframes boot-in { to { opacity: 0.85; } }
       @media (prefers-reduced-motion: reduce) { .boot i { animation: none; opacity: 0.85; } }
     </style>
-    <!-- 字体：上线前改成裁剪后自己托管（只留用到的字），现在先用 Google Fonts，加载不到时退回系统宋体/楷体 -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;900&display=swap" />
+    <!-- 字体：自己托管的裁剪版（只含用到的字，国内也能加载），见 public/fonts/ -->
+    <link rel="stylesheet" href="/fonts/fonts.css" />
   </head>
   <body>
     <div id="app">
