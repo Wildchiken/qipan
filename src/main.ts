@@ -1,4 +1,5 @@
 import './styles.css';
+import { prepareFiber } from './ui/board';
 import { getLang, onLangChange, t } from './i18n.ts';
 import { ROOM_ID_RE, isTimeControl } from './shared/protocol.ts';
 import { MatchScreen, parseMatchTc } from './ui/match.ts';
@@ -124,7 +125,11 @@ function route(back: boolean): void {
   const y = back && typeof history.state?.y === 'number' ? (history.state.y as number) : 0;
   swap(app, old?.el ?? null, current.el, { from, to: shownPath, back }, () => window.scrollTo(0, y));
   // 第一屏淡入以后，换页不再淡入（换页用上面的过渡）
-  if (!document.documentElement.classList.contains('booted')) setTimeout(() => document.documentElement.classList.add('booted'), 400);
+  if (!document.documentElement.classList.contains('booted')) {
+    setTimeout(() => document.documentElement.classList.add('booted'), 400);
+    // 第一屏没有棋盘时，也趁空先把棋盘纸纹做好
+    setTimeout(prepareFiber, 700);
+  }
 }
 
 applyTheme();

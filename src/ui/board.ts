@@ -69,6 +69,59 @@ export function starPoints(size: number): [number, number][] {
 const M = 1.05;
 let uid = 0;
 
+// 纸纹：两层分形噪声。实时 SVG 滤镜每次重画都要在 CPU 上重算（Safari 换页时一帧能卡上百毫秒），
+// 所以整站只算一次，画成位图，所有棋盘贴同一张（纸纹跟着棋盘实际大小走，不分路数）。
+const FIBER_SPAN = 16.1;
+const FIBER_PX = 768;
+const FIBER =
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${FIBER_PX}" height="${FIBER_PX}" viewBox="0 0 ${FIBER_SPAN} ${FIBER_SPAN}">` +
+  `<filter id="f" x="0" y="0" width="100%" height="100%">` +
+  `<feTurbulence type="fractalNoise" baseFrequency="0.32" numOctaves="3" seed="7" result="m"/>` +
+  `<feColorMatrix in="m" values="0 0 0 0 .42 0 0 0 0 .33 0 0 0 0 .2 0 0 0 .08 0" result="mo"/>` +
+  `<feTurbulence type="fractalNoise" baseFrequency="20" numOctaves="2" seed="3" result="g"/>` +
+  `<feColorMatrix in="g" values="0 0 0 0 .35 0 0 0 0 .28 0 0 0 0 .18 0 0 0 .07 0" result="gr"/>` +
+  `<feMerge><feMergeNode in="mo"/><feMergeNode in="gr"/></feMerge></filter>` +
+  `<rect width="${FIBER_SPAN}" height="${FIBER_SPAN}" filter="url(#f)"/></svg>`;
+let fiberURL = '';
+let fiberStarted = false;
+const fiberWaiting = new Set<SVGImageElement>();
+
+/** 先把纸纹做好：启动后空闲时调用，换页时就不用现算 */
+export function prepareFiber(): void {
+  if (fiberStarted || typeof Image === 'undefined' || typeof document === 'undefined') return;
+  fiberStarted = true;
+  const done = (url: string) => {
+    fiberURL = url;
+    for (const im of fiberWaiting) im.setAttribute('href', url);
+    fiberWaiting.clear();
+  };
+  const svgURL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(FIBER)}`;
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = FIBER_PX;
+      const g = c.getContext('2d');
+      if (!g) throw new Error('no canvas');
+      g.drawImage(img, 0, 0);
+      c.toBlob((b) => done(b ? URL.createObjectURL(b) : svgURL), 'image/png');
+    } catch {
+      done(svgURL);
+    }
+  };
+  img.src = svgURL;
+}
+
+function fiberLayer(span: number): SVGImageElement {
+  const im = s('image', { x: -M, y: -M, width: span, height: span, class: 'board-fiber', preserveAspectRatio: 'none' }) as SVGImageElement;
+  if (fiberURL) im.setAttribute('href', fiberURL);
+  else {
+    fiberWaiting.add(im);
+    prepareFiber();
+  }
+  return im;
+}
+
 export class BoardView {
   readonly el: HTMLDivElement;
   private readonly svg: SVGSVGElement;
@@ -104,13 +157,6 @@ export class BoardView {
 
     const defs = s('defs');
     defs.innerHTML = `
-      <filter id="${id}-fiber" x="0" y="0" width="100%" height="100%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.32" numOctaves="3" seed="7" result="m"/>
-        <feColorMatrix in="m" values="0 0 0 0 .42 0 0 0 0 .33 0 0 0 0 .2 0 0 0 .08 0" result="mo"/>
-        <feTurbulence type="fractalNoise" baseFrequency="20" numOctaves="2" seed="3" result="g"/>
-        <feColorMatrix in="g" values="0 0 0 0 .35 0 0 0 0 .28 0 0 0 0 .18 0 0 0 .07 0" result="gr"/>
-        <feMerge><feMergeNode in="mo"/><feMergeNode in="gr"/></feMerge>
-      </filter>
       <filter id="${id}-bleed" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="0.12"/></filter>
       <radialGradient id="${id}-glow" cx="50%" cy="46%" r="75%">
         <stop offset="0%" stop-color="#fffaf0" stop-opacity="0.35"/>
@@ -120,7 +166,7 @@ export class BoardView {
     this.svg.append(defs);
     this.svg.append(
       s('rect', { x: -M, y: -M, width: span, height: span, class: 'board-bg' }),
-      s('rect', { x: -M, y: -M, width: span, height: span, class: 'board-fiber', filter: `url(#${id}-fiber)` }),
+      fiberLayer(span),
       s('rect', { x: -M, y: -M, width: span, height: span, class: 'board-glow', fill: `url(#${id}-glow)` }),
       s('rect', { x: -0.38, y: -0.38, width: size - 1 + 0.76, height: size - 1 + 0.76, class: 'frame' }),
     );

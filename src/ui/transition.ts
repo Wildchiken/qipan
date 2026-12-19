@@ -55,6 +55,8 @@ export interface SwapInfo {
 interface Run {
   anims: Animation[];
   done: (() => void)[];
+  /** 晚些才开始的动画（一颗颗落下的子）最迟到什么时候结束，毫秒 */
+  until: number;
 }
 
 interface Box {
@@ -106,7 +108,9 @@ const isRail = () => matchMedia('(min-width: 768px)').matches;
 export function swap(app: HTMLElement, oldEl: HTMLElement | null, newEl: HTMLElement, info: SwapInfo, scroll: () => void): void {
   settle();
   const booted = document.documentElement.classList.contains('booted');
-  if (!oldEl || !booted || typeof newEl.animate !== 'function' || !oldEl.isConnected) {
+  // 手机上从屏幕边缘滑回上一页：Safari 已经自己滑过一遍了，再叠一层动画会显得卡、跳
+  const swipedBack = info.back && !recentTap() && matchMedia('(pointer: coarse)').matches;
+  if (!oldEl || !booted || swipedBack || typeof newEl.animate !== 'function' || !oldEl.isConnected) {
     app.replaceChildren(newEl);
     scroll();
     return;
@@ -129,7 +133,7 @@ export function swap(app: HTMLElement, oldEl: HTMLElement | null, newEl: HTMLEle
   app.append(newEl);
   scroll();
 
-  const run: Run = { anims: [], done: [] };
+  const run: Run = { anims: [], done: [], until: 0 };
   active = run;
   run.done.push(() => {
     oldEl.remove();
@@ -155,13 +159,23 @@ export function swap(app: HTMLElement, oldEl: HTMLElement | null, newEl: HTMLEle
     }),
   );
   // 兜底：页面被切到后台时动画帧会停，最多等这么久就直接收尾
-  const end = Math.max(...run.anims.map((a) => Number(a.effect?.getComputedTiming().endTime) || 0));
+  const t0 = performance.now();
+  const end = Math.max(run.until, ...run.anims.map((a) => Number(a.effect?.getComputedTiming().endTime) || 0));
   setTimeout(() => {
     if (active === run) settle();
   }, end + 450);
+  // 一开始就有的动画都放完了，再等晚开始的那些
   Promise.all(run.anims.map((a) => a.finished)).then(
     () => {
-      if (active === run) settle();
+      const wait = t0 + run.until - performance.now();
+      if (wait <= 0) {
+        if (active === run) settle();
+        return;
+      }
+      setTimeout(() => {
+        if (active !== run) return;
+        Promise.all(run.anims.map((a) => a.finished)).then(() => active === run && settle(), () => undefined);
+      }, wait);
     },
     () => undefined,
   );
@@ -171,6 +185,28 @@ function A(run: Run, el: Element, kf: Keyframe[], o: { duration: number; delay?:
   const a = el.animate(kf, { duration: o.duration, delay: o.delay ?? 0, easing: o.easing ?? OUT, fill: 'both' });
   run.anims.push(a);
   return a;
+}
+
+/**
+ * 棋子一颗颗落下：每颗到点再开始动画。全都一开始就挂上（哪怕有延迟），
+ * Safari 会在第一帧给每颗子各建一层、各画一遍阴影，换页开头就卡一下。
+ */
+function drop(run: Run, stones: HTMLElement[], kf: Keyframe[], o: { duration: number; delay: number; step: number; easing?: string }): void {
+  const timers: number[] = [];
+  stones.forEach((st, i) => {
+    const v = st.style.opacity;
+    st.style.opacity = '0';
+    const start = () => {
+      st.style.opacity = v;
+      if (active === run) A(run, st, kf, { duration: o.duration, easing: o.easing });
+    };
+    timers.push(window.setTimeout(start, o.delay + Math.min(i, 20) * o.step));
+    run.done.push(() => {
+      st.style.opacity = v;
+    });
+  });
+  run.done.push(() => timers.forEach(clearTimeout));
+  if (stones.length) run.until = Math.max(run.until, o.delay + Math.min(stones.length - 1, 20) * o.step + o.duration + 40);
 }
 
 // 用透明度藏：棋盘纸纹是 SVG 滤镜，visibility:hidden 时 Chrome 仍会画出一层
@@ -358,15 +394,13 @@ function board(run: Run, oldEl: HTMLElement, newEl: HTMLElement, src: HTMLElemen
       }),
     );
   }
-  if (toHero) {
-    [...b.querySelectorAll<HTMLElement>('.st')].forEach((st, i) =>
-      A(run, st, [{ opacity: 0, transform: 'translate(-50%, -50%) translateY(-30%) scale(1.15)' }, { opacity: 1, transform: 'translate(-50%, -50%)' }], {
-        duration: 260,
-        delay: 220 + Math.min(i, 20) * 30,
-        easing: SNAP.easing,
-      }),
-    );
-  }
+  if (toHero)
+    drop(run, [...b.querySelectorAll<HTMLElement>('.st')], [{ opacity: 0, transform: 'translate(-50%, -50%) translateY(-30%) scale(1.15)' }, { opacity: 1, transform: 'translate(-50%, -50%)' }], {
+      duration: 260,
+      delay: 250,
+      step: 30,
+      easing: SNAP.easing,
+    });
 
   // 旧页面：首页往后退、虚掉；列表里别的行像抽屉一样让开；其它页面淡出
   const olds = around(oldEl, src);
@@ -529,13 +563,12 @@ function kind(run: Run, oldEl: HTMLElement, newEl: HTMLElement): void {
   na.querySelectorAll<SVGElement>(GRID).forEach((g) =>
     A(run, g, [{ transform: `scale(${1 / k})`, opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: MOVE.duration, delay: 100, easing: MOVE.easing }),
   );
-  na.querySelectorAll<HTMLElement>('.layer.stones .st').forEach((st, i) =>
-    A(run, st, [{ opacity: 0, transform: 'translate(-50%, -50%) translateY(-30%) scale(1.15)' }, { opacity: 1, transform: 'translate(-50%, -50%)' }], {
-      duration: 260,
-      delay: 420 + Math.min(i, 20) * 45,
-      easing: SNAP.easing,
-    }),
-  );
+  drop(run, [...na.querySelectorAll<HTMLElement>('.layer.stones .st')], [{ opacity: 0, transform: 'translate(-50%, -50%) translateY(-30%) scale(1.15)' }, { opacity: 1, transform: 'translate(-50%, -50%)' }], {
+    duration: 260,
+    delay: 450,
+    step: 45,
+    easing: SNAP.easing,
+  });
 }
 
 // ---------- ⑥ 换标签：纸页按标签的方向平移，点下去的地方洇开一滴淡墨 ----------

@@ -65,6 +65,11 @@ body {
   color: var(--ink);
 }
 
+/* 手机上连点不放大（双指缩放照常）。touch-action 会层层取交集，写在根上就管到全部 */
+html {
+  touch-action: manipulation;
+}
+
 body {
   min-height: 100dvh;
   line-height: 1.55;
