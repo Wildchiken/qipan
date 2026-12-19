@@ -137,7 +137,7 @@ export class PuzzleScreen implements Screen {
     this.busy = false;
     this.taken = [];
     if (!this.board || this.board.el.dataset.size !== String(p.size)) {
-      this.board = new BoardView(p.size, { onPlay: (i) => this.onPlay(i), confirm: () => settings().confirm });
+      this.board = new BoardView(p.size, { onPlay: (i) => this.onPlay(i), confirm: () => false /* 做题、教程下错了可以重来，点一下就落子，不用确认 */ });
       this.boardWrap.replaceChildren(this.board.el);
     }
     this.board.focus(puzzleWindow(p));

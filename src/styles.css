@@ -4529,3 +4529,48 @@ a.btn[aria-disabled='true'] {
   transform-origin: 0 0;
   transform: scale(var(--zk)) translate(var(--zx), var(--zy));
 }
+
+/* 矮屏手机（iPhone SE 一类，高 ≤ 720）：首页四种玩法要在第一屏全露出来。
+   东西一样不少，只把标题、间距、说明卡的小图和每行的上下留白收一点 */
+@media (max-width: 767px) and (max-height: 720px) {
+  .home .home-top {
+    padding-top: max(14px, env(safe-area-inset-top));
+  }
+
+  .home .hero {
+    padding-top: 12px;
+  }
+
+  .home .brush {
+    font-size: 72px;
+  }
+
+  .home .brush.en {
+    font-size: 50px;
+  }
+
+  .home .tagline {
+    margin-top: 8px;
+  }
+
+  .home .resume,
+  .home .go-intro {
+    margin-top: 14px;
+  }
+
+  .home .go-intro-art {
+    width: 52px;
+  }
+
+  .home .modes {
+    margin-top: 12px;
+  }
+
+  .home .mode-go {
+    padding: 9px 0;
+  }
+
+  .home .mode-title {
+    font-size: 20px;
+  }
+}
