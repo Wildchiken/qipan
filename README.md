@@ -1,7 +1,7 @@
-<p align="center"><img src="docs/门面/banner.jpg" alt="五子棋 · 围棋：免登录，打开就下" width="100%"></p>
+<p align="center"><img src="docs/门面/banner.jpg" alt="手谈：五子棋和围棋，免登录，打开就下" width="100%"></p>
 
 <p align="center">
-  <b>免登录的网页五子棋和围棋</b> · 打开就能下，手机上也能准确落子<br>
+  <b>手谈</b>：免登录的网页五子棋和围棋 · 打开就能下，手机上也能准确落子<br>
   <a href="https://qipan.fizzy-nerd.workers.dev"><b>在线试玩</b></a> · <a href="README.en.md">English</a> · 水墨宣纸风格 · 中英双语 · 浅色 / 深色
 </p>
 

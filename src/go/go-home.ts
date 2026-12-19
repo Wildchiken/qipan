@@ -266,6 +266,6 @@ export class GoHome implements Screen {
       h('footer', { class: 'foot' }, h('p', { text: t('goRulesNote') })),
       tabBar('play', this.nav),
     );
-    document.title = `${t('gameGo')} · ${t('goTagline')}`;
+    document.title = `${t('gameGo')} · ${t('siteName')}`;
   }
 }

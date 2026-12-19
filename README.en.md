@@ -1,7 +1,7 @@
-<p align="center"><img src="docs/门面/banner.jpg" alt="Gomoku & Go: no sign-up, open and play" width="100%"></p>
+<p align="center"><img src="docs/门面/banner.jpg" alt="Shoutan: Gomoku & Go, no sign-up, open and play" width="100%"></p>
 
 <p align="center">
-  <b>No-login web Gomoku and Go</b> · open the page and play, with precise stone placement on phones<br>
+  <b>Shoutan</b> (手谈, "hand talk", a classical name for playing Go): no-login web Gomoku and Go · open the page and play, with precise stone placement on phones<br>
   <a href="https://qipan.fizzy-nerd.workers.dev"><b>Play online</b></a> · <a href="README.md">中文</a> · ink-and-paper look · Chinese / English · light / dark
 </p>
 
