@@ -10,7 +10,7 @@ import { playCapture, playResult } from './sound.ts';
 import { getLang, t } from '../i18n.ts';
 import { settings } from '../store/settings.ts';
 import { dailyDone, isSolved, markSolved, solvedIds, streak } from '../store/puzzles.ts';
-import { dailyPuzzle, dayKey, loadPuzzles, type Puzzle } from '../puzzles/data.ts';
+import { chapterOf, dailyPuzzle, dayKey, loadPuzzles, type Puzzle } from '../puzzles/data.ts';
 import { PuzzleSession } from '../puzzles/session.ts';
 import type { Navigate, Screen } from '../modes/types.ts';
 
@@ -21,7 +21,19 @@ export function stepsText(n: number): string {
 }
 
 export function puzzleGoal(p: Puzzle): string {
+  if (p.kind === 'defend') return t('pzGoalDefend');
+  if (p.kind === 'escape') return t('pzGoalEscape', { n: p.count ?? 1 });
   return p.game === 'gomoku' ? t('pzGoalGomoku') : t('pzGoalGo', { n: p.count ?? 1 });
+}
+
+/** 大标题：黑先胜 / 黑先防 / 黑先吃 / 黑先逃 */
+export function puzzleTitle(p: Puzzle): string {
+  return t(p.kind === 'defend' ? 'pzTitleDefend' : p.kind === 'escape' ? 'pzTitleEscape' : p.game === 'gomoku' ? 'pzTitleGomoku' : 'pzTitleGo');
+}
+
+/** 几手：防守、逃子题只下一手 */
+export function movesText(p: Puzzle): string {
+  return p.moves === 1 && p.kind !== 'vcf' && p.kind !== 'capture' ? t('pzOneMove') : stepsText(p.moves);
 }
 
 export function levelText(l: number): string {
@@ -39,6 +51,9 @@ export class PuzzleScreen implements Screen {
   private wrongAt = -1;
   private status = '';
   private revealed = false;
+  /** 这道题错了几次、用没用提示 */
+  private misses = 0;
+  private hinted = false;
   private busy = false;
   private timers: number[] = [];
   private taken: { idx: number; color: 1 | 2 }[] = [];
@@ -80,6 +95,8 @@ export class PuzzleScreen implements Screen {
     this.wrongAt = -1;
     this.status = '';
     this.revealed = false;
+    this.misses = 0;
+    this.hinted = false;
     this.busy = false;
     this.taken = [];
     if (!this.board || this.board.el.dataset.size !== String(p.size)) {
@@ -104,7 +121,8 @@ export class PuzzleScreen implements Screen {
     if (r.kind === 'wrong') {
       // 先让那颗子落下，再退回去
       this.wrongAt = idx;
-      this.status = t('pzWrong');
+      this.misses++;
+      this.status = t(s.puzzle.kind === 'defend' ? 'pzWrongDefend' : s.puzzle.kind === 'escape' ? 'pzWrongEscape' : 'pzWrong');
       this.busy = true;
       this.render();
       const wrap = this.boardWrap;
@@ -149,6 +167,7 @@ export class PuzzleScreen implements Screen {
     const s = this.session;
     if (!s || this.busy || s.done) return;
     this.hintAt = s.hint();
+    this.hinted = true;
     this.status = this.hintAt >= 0 ? t('pzHintText') : '';
     this.render();
   }
@@ -176,17 +195,15 @@ export class PuzzleScreen implements Screen {
     this.later(300, step);
   }
 
-  /** 题库里同一类、同一难度的下一道没解过的题 */
+  /** 题库里的下一题：按阶梯顺序往下；做完每日一题，接到这个棋种阶梯上第一道没解过的 */
   private nextPuzzle(): Puzzle | null {
     const p = this.session!.puzzle;
-    const done = solvedIds();
-    const pool = this.all.filter((x) => x.game === p.game && x.level === p.level);
-    const i = pool.findIndex((x) => x.id === p.id);
-    for (let k = 1; k <= pool.length; k++) {
-      const q = pool[(i + k) % pool.length];
-      if (!done.has(q.id)) return q;
+    const pool = this.all.filter((x) => x.game === p.game);
+    if (this.daily) {
+      const done = solvedIds();
+      return pool.find((x) => !done.has(x.id) && x.id !== p.id) ?? null;
     }
-    return pool[(i + 1) % pool.length] ?? null;
+    return pool[p.order + 1] ?? null;
   }
 
   private renderAt(n: number): void {
@@ -229,29 +246,34 @@ export class PuzzleScreen implements Screen {
     const s = this.session!;
     const p = s.puzzle;
     const done = s.done;
-    const used = Math.min(p.steps, Math.ceil(s.moves.length / 2));
+    const used = Math.min(p.moves, Math.ceil(s.moves.length / 2));
+    const chapter = chapterOf(this.all, p.game, p.chapter);
+    const solved = solvedIds();
     const back = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('back'), on: { click: () => this.nav('/puzzles') } }, icon('back'));
     const today = new Date();
     const kicker = this.daily
       ? t('pzDailyKicker', { m: today.getMonth() + 1, d: today.getDate() })
-      : `${p.game === 'gomoku' ? t('gameGomoku') : t('pzGameGo')} · ${levelText(p.level)} · ${t('pzNo', { n: Number(p.id.slice(1)) })}`;
-    const segs = Array.from({ length: p.steps }, (_, i) => h('i', { class: i < used ? 'on' : i === used && !done ? 'cur' : '' }));
+      : `${p.game === 'gomoku' ? t('gameGomoku') : t('pzGameGo')} · ${t('pzChapter', { n: p.chapter + 1 })} · ${t('pzInChapter', { a: p.order - chapter[0].order + 1, b: chapter.length })}`;
+    const segs = Array.from({ length: p.moves }, (_, i) => h('i', { class: i < used ? 'on' : i === used && !done ? 'cur' : '' }));
 
     let foot: HTMLElement;
     if (done) {
       const next = this.nextPuzzle();
       const lines: (HTMLElement | string)[] = [];
       if (this.daily && dailyDone(dayKey()) && !this.revealed) lines.push(h('p', { class: 'pz-streak', text: t('pzStreak', { n: streak() }) }));
+      const chapterDone = !this.daily && !this.revealed && chapter.every((x) => solved.has(x.id));
+      if (chapterDone) lines.push(h('p', { class: 'pz-streak', text: t('pzChapterDone', { n: p.chapter + 1 }) }));
+      const nextLabel = !this.daily && next && next.chapter !== p.chapter ? t('pzChapter', { n: next.chapter + 1 }) + ' →' : t('pzNext');
       foot = h(
         'div',
         { class: 'pz-done' },
-        h('div', { class: 'pz-done-head' }, h('span', { class: this.revealed ? 'stamp sm grey' : 'stamp sm', text: this.revealed ? '阅' : '解' }), h('b', { text: this.revealed ? t('pzRevealedTitle') : t('pzSolvedTitle') })),
+        h('div', { class: 'pz-done-head' }, h('span', { class: this.revealed ? 'stamp sm grey' : 'stamp sm', text: this.revealed ? '阅' : '解' }), h('b', { text: this.revealed ? t('pzRevealedTitle') : this.hinted ? t('pzSolvedHinted') : this.misses ? t('pzSolvedTries', { n: this.misses }) : t('pzSolvedClean') })),
         ...lines,
         h(
           'div',
           { class: 'btn-row' },
           h('button', { type: 'button', class: 'btn line-btn', text: t('pzRetry'), on: { click: () => this.start(p) } }),
-          next ? h('button', { type: 'button', class: 'btn seal-btn', text: t('pzNext'), on: { click: () => this.nav(`/puzzles/${next.id}`) } }) : null,
+          next ? h('button', { type: 'button', class: 'btn seal-btn', text: nextLabel, on: { click: () => this.nav(`/puzzles/${next.id}`) } }) : null,
         ),
       );
     } else {
@@ -266,8 +288,8 @@ export class PuzzleScreen implements Screen {
     const head = h(
       'div',
       { class: 'pz-head' },
-      h('div', null, h('p', { class: 'pz-kicker', text: kicker }), h('h1', { class: 'pz-title brush', text: p.game === 'gomoku' ? t('pzTitleGomoku') : t('pzTitleGo') })),
-      h('div', { class: 'pz-goal' }, h('b', { text: stepsText(p.steps) }), h('span', { text: puzzleGoal(p) })),
+      h('div', null, h('p', { class: 'pz-kicker', text: kicker }), h('h1', { class: 'pz-title brush', text: puzzleTitle(p) })),
+      h('div', { class: 'pz-goal' }, h('b', { text: movesText(p) }), h('span', { text: puzzleGoal(p) })),
     );
     const progress = h(
       'div',
@@ -277,10 +299,30 @@ export class PuzzleScreen implements Screen {
       h('span', { class: 'pz-status', role: 'status', text: this.status || (done ? '' : t('pzTapHint')) }),
     );
     const solvedBefore = !this.daily && isSolved(p.id) && !done ? h('p', { class: 'pz-note', text: t('pzSolvedBefore') }) : null;
+    // 这一章的十道题：解过的实心，正在做的这道描红
+    const dots = this.daily
+      ? null
+      : h(
+          'div',
+          { class: 'pz-chapter', 'aria-hidden': 'true' },
+          ...chapter.map((x) =>
+            h('a', {
+              href: `/puzzles/${x.id}`,
+              class: (solved.has(x.id) ? 'on' : '') + (x.id === p.id ? ' cur' : ''),
+              tabindex: '-1',
+              on: {
+                click: (e: MouseEvent) => {
+                  e.preventDefault();
+                  if (x.id !== p.id && !this.busy) this.nav(`/puzzles/${x.id}`);
+                },
+              },
+            }),
+          ),
+        );
 
     this.el.replaceChildren(
       h('header', { class: 'bar' }, back, h('div', { class: 'bar-mid' }, h('p', { class: 'title', text: this.daily ? t('pzDaily') : t('pzLibrary') })), h('span', { class: 'icon-btn ghost' })),
-      h('div', { class: 'game-body' }, h('div', { class: 'board-col' }, head, this.boardWrap), h('div', { class: 'side-col' }, progress, foot, solvedBefore)),
+      h('div', { class: 'game-body' }, h('div', { class: 'board-col' }, head, this.boardWrap), h('div', { class: 'side-col' }, progress, foot, solvedBefore, dots)),
       tabBar('puzzles', this.nav),
     );
     document.title = `${this.daily ? t('pzDaily') : t('pzLibrary')} · ${t('siteName')}`;

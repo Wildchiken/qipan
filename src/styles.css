@@ -4331,3 +4331,109 @@ a.btn[aria-disabled='true'] {
     padding: 0;
   }
 }
+
+/* ---------- 题库的章节格子 ---------- */
+
+.pz-tier {
+  padding-top: 14px;
+}
+
+.pz-tier p {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.pz-tier p b {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.pz-chs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 8px;
+}
+
+.pz-ch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 52px;
+  border-radius: 2px;
+  background: var(--paper-2);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  font-family: var(--serif);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+
+.pz-ch b {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* 这一章解了几道 */
+.pz-ch i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--ink);
+  transform: scaleX(var(--k));
+  transform-origin: left;
+}
+
+.pz-ch em {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: 10px;
+  font-style: normal;
+  color: var(--seal);
+}
+
+.pz-ch.done {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: none;
+}
+
+.pz-ch.done em {
+  color: var(--paper);
+}
+
+.pz-ch.cur {
+  box-shadow: inset 0 0 0 1.5px var(--seal);
+}
+
+/* 做题页：这一章的十道题 */
+.pz-chapter {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.pz-chapter a {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--rule-2);
+}
+
+.pz-chapter a.on {
+  background: var(--ink);
+  box-shadow: none;
+}
+
+.pz-chapter a.cur {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--seal);
+}

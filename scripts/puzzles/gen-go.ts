@@ -1,6 +1,6 @@
 // 生成吃子题：电脑自己和自己下吃子围棋（9 路），从对局里挑出这样的局面——
 // 轮到的一方能在 2–5 手之内提掉对方某块棋，第一手只有唯一的正解，对方怎么应都逃不掉。
-// 进攻方统一换成黑棋。用法：node scripts/puzzles/gen-go.ts <盘数> <输出.json>
+// 进攻方统一换成黑棋。用法：node scripts/puzzles/gen-go.ts <盘数> <输出.json> [随机种子]
 import { writeFileSync } from 'node:fs';
 import { mulberry32 } from '../../src/ai/engine.ts';
 import { chooseGoMove, type GoLevel } from '../../src/go/ai.ts';
@@ -10,7 +10,7 @@ import { bestDefense, captureFirstMoves, captureSteps, verifyStrict } from '../.
 const GAMES = Number(process.argv[2] ?? 100);
 const OUT = process.argv[3] ?? 'src/puzzles/go.json';
 const SIZE = 9;
-const rng = mulberry32(91219);
+const rng = mulberry32(Number(process.argv[4] ?? 91219));
 
 interface Puzzle {
   id: string;
@@ -91,7 +91,10 @@ for (let g = 0; g < GAMES; g++) {
     if (m < 0) break;
     playGo(s, m);
   }
-  if (g % 10 === 9) console.error(`${g + 1} 盘，找到 ${found.length} 题`);
+  if (g % 10 === 9) {
+    console.error(`${g + 1} 盘，找到 ${found.length} 题`);
+    writeFileSync(OUT, JSON.stringify(found));
+  }
 }
 const byStep: Record<string, number> = {};
 for (const p of found) byStep[`${p.steps}手/${p.count}子`] = (byStep[`${p.steps}手/${p.count}子`] ?? 0) + 1;

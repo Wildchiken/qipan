@@ -1,23 +1,18 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import gomokuRaw from '../src/puzzles/gomoku.json';
-import goRaw from '../src/puzzles/go.json';
-import { addDays, dailyPuzzle, levelOf, type Puzzle } from '../src/puzzles/data.ts';
-import { PuzzleSession } from '../src/puzzles/session.ts';
+import { addDays, dailyPuzzle, loadPuzzles, type Puzzle } from '../src/puzzles/data.ts';
+import { DEFEND_DEPTH, ESCAPE_DEPTH, PuzzleSession } from '../src/puzzles/session.ts';
 import { LESSONS, at } from '../src/puzzles/lessons.ts';
 import { Engine } from '../src/ai/engine.ts';
 import { newGo } from '../src/go/rules.ts';
 import { captureFirstMoves, captureSteps } from '../src/go/capture-search.ts';
 import { lastWeek, markSolved, streak } from '../src/store/puzzles.ts';
 
-const all: Puzzle[] = [
-  ...gomokuRaw.map((p): Puzzle => ({ ...p, game: 'gomoku', size: 15, level: levelOf('gomoku', p.steps) })),
-  ...(goRaw as Omit<Puzzle, 'game' | 'level'>[]).map((p): Puzzle => ({ ...p, game: 'go', level: levelOf('go', p.steps) })),
-];
+const all: Puzzle[] = await loadPuzzles();
 
 /** 按提示一路下，看能不能在规定手数里解开 */
 function solveByHints(p: Puzzle): boolean {
   const s = new PuzzleSession(p);
-  for (let k = 0; k < p.steps; k++) {
+  for (let k = 0; k < p.moves; k++) {
     const r = s.play(s.hint());
     if (r.kind === 'solved') return true;
     if (r.kind !== 'right') return false;
@@ -34,7 +29,24 @@ describe('题库', () => {
 
   it('每道题的第一手就是题解的第一手，而且只有这一手', () => {
     for (const p of all) {
-      if (p.game === 'gomoku') {
+      if (p.kind === 'defend') {
+        // 不挡的话白棋 steps 手连续冲四赢；挡在答案上就冲不出来了
+        const e = new Engine(15);
+        e.setStones(p.b, p.w);
+        expect(e.vcfSteps(2, 9), p.id).toBe(p.steps);
+        e.play(p.line[0], 1);
+        expect(e.vcfWithin(2, DEFEND_DEPTH), p.id).toBe(false);
+      } else if (p.kind === 'escape') {
+        const s = newGo(p.size);
+        for (const i of p.b) s.board[i] = 1;
+        for (const i of p.w) s.board[i] = 2;
+        s.toMove = 2;
+        expect(captureSteps(s, p.target!, 6), p.id).toBe(p.steps);
+        s.toMove = 1;
+        const one = new PuzzleSession(p);
+        expect(one.play(p.line[0]).kind, p.id).toBe('solved');
+        expect(ESCAPE_DEPTH).toBeGreaterThan(p.steps);
+      } else if (p.game === 'gomoku') {
         const e = new Engine(15);
         e.setStones(p.b, p.w);
         expect(e.vcfSteps(1, 9), p.id).toBe(p.steps);
@@ -54,8 +66,33 @@ describe('题库', () => {
     for (const p of all) expect(solveByHints(p), p.id).toBe(true);
   }, 60_000);
 
+  it('题库从易到难：每章十题，题号顺着往下排，四种题都有', () => {
+    for (const game of ['gomoku', 'go'] as const) {
+      const g = all.filter((p) => p.game === game);
+      g.forEach((p, i) => {
+        expect(p.order).toBe(i);
+        expect(p.chapter).toBe(Math.floor(i / 10));
+      });
+      expect(g[0].level).toBe(1);
+      expect(g.at(-1)!.level).toBe(3);
+    }
+    for (const k of ['vcf', 'defend', 'capture', 'escape']) expect(all.some((p) => p.kind === k), k).toBe(true);
+  });
+
+  it('防守题、逃子题下错了不算', () => {
+    for (const kind of ['defend', 'escape'] as const) {
+      const p = all.find((x) => x.kind === kind)!;
+      const s = new PuzzleSession(p);
+      const far = Array.from({ length: p.size * p.size }, (_, i) => i).find((i) => s.canPlay(i) && i !== p.line[0] && !s.puzzle.b.includes(i))!;
+      expect(s.play(far).kind, kind).toBe('wrong');
+      expect(s.done).toBe(false);
+      expect(s.play(p.line[0]).kind, kind).toBe('solved');
+      expect(s.done).toBe(true);
+    }
+  });
+
   it('走错一手不会被当成对的，局面也不变', () => {
-    const p = all.find((x) => x.game === 'gomoku')!;
+    const p = all.find((x) => x.kind === 'vcf')!;
     const s = new PuzzleSession(p);
     const bad = Array.from({ length: 225 }, (_, i) => i).find((i) => s.canPlay(i) && i !== p.line[0] && !new Engine(15).vcfWithin(1, 1));
     const r = s.play(bad!);
@@ -135,7 +172,11 @@ describe('教程', () => {
           size: l.size,
           b: l.b.map((x) => at(x, l.size)),
           w: l.w.map((x) => at(x, l.size)),
+          kind: game === 'gomoku' ? 'vcf' : 'capture',
           steps: l.steps!,
+          moves: l.steps!,
+          order: 0,
+          chapter: 0,
           line: [],
           target: l.target ? at(l.target, l.size) : undefined,
           level: 1,

@@ -1,4 +1,4 @@
-// "题目"标签页：每日一题、连续天数、题库（按棋种和难度），以及新手教程和规则说明的入口。
+// "题目"标签页：每日一题、连续天数、题库（每个棋种一条从易到难的阶梯，十题一章），以及新手教程和规则说明的入口。
 
 import { h } from './dom.ts';
 import { icon } from './icons.ts';
@@ -6,9 +6,9 @@ import { miniBoard } from './board.ts';
 import { tabBar } from './tabbar.ts';
 import { t } from '../i18n.ts';
 import { dailyDone, lastWeek, solvedIds, streak } from '../store/puzzles.ts';
-import { dailyPuzzle, loadPuzzles, type Puzzle, type PuzzleGame, type PuzzleLevel } from '../puzzles/data.ts';
+import { chapterCount, chapterOf, dailyPuzzle, loadPuzzles, type Puzzle, type PuzzleGame, type PuzzleKind, type PuzzleLevel } from '../puzzles/data.ts';
 import { LESSONS } from '../puzzles/lessons.ts';
-import { levelText, puzzleGoal, stepsText } from './puzzle-screen.ts';
+import { levelText, movesText, puzzleGoal, puzzleTitle } from './puzzle-screen.ts';
 import type { Navigate, Screen } from '../modes/types.ts';
 
 export class PuzzlesScreen implements Screen {
@@ -72,7 +72,7 @@ export class PuzzlesScreen implements Screen {
         'span',
         { class: 'pz-card-text' },
         h('span', { class: 'pz-kicker', text: t('pzDailyKicker', { m: today.getMonth() + 1, d: today.getDate() }) }),
-        h('span', { class: 'pz-card-title', text: daily ? `${daily.game === 'gomoku' ? t('pzTitleGomoku') : t('pzTitleGo')} · ${stepsText(daily.steps)}` : '…' }),
+        h('span', { class: 'pz-card-title', text: daily ? `${puzzleTitle(daily)} · ${movesText(daily)}` : '…' }),
         h('span', { class: 'pz-card-sub', text: daily ? `${daily.game === 'gomoku' ? t('gameGomoku') : t('pzGameGo')} · ${levelText(daily.level)} · ${puzzleGoal(daily)}` : '' }),
       ),
       done ? h('span', { class: 'stamp sm', text: '解' }) : icon('arrow'),
@@ -92,24 +92,51 @@ export class PuzzlesScreen implements Screen {
     );
 
     const solved = solvedIds();
+    const kindName: Record<PuzzleKind, string> = { vcf: t('pzKindVcf'), defend: t('pzKindDefend'), capture: t('pzKindCapture'), escape: t('pzKindEscape') };
     const group = (game: PuzzleGame, title: string, sub: string) => {
-      const rows = ([1, 2, 3] as PuzzleLevel[]).map((lv) => {
-        const pool = (all ?? []).filter((p) => p.game === game && p.level === lv);
-        if (all && !pool.length) return null;
-        const got = pool.filter((p) => solved.has(p.id)).length;
-        const next = pool.find((p) => !solved.has(p.id)) ?? pool[0];
-        const steps = pool.length ? [...new Set(pool.map((p) => p.steps))].sort((a, b) => a - b) : [];
-        const range = steps.length ? (steps.length > 1 ? t('pzStepsRange', { a: steps[0], b: steps[steps.length - 1] }) : t('pzStepsOne', { n: steps[0] })) : '';
-        return this.link(
-          next ? `/puzzles/${next.id}` : '/puzzles',
-          'pz-lv',
-          h('span', { class: 'pz-lv-name', text: levelText(lv) }),
-          h('span', { class: 'pz-lv-sub', text: range }),
-          h('span', { class: 'pz-lv-count', text: all ? t('pzSolvedCount', { a: got, b: pool.length }) : '' }),
-          icon('arrow'),
+      const pool = (all ?? []).filter((p) => p.game === game);
+      const got = pool.filter((p) => solved.has(p.id)).length;
+      const next = pool.find((p) => !solved.has(p.id));
+      // 接着做：阶梯上第一道还没解的
+      const resume = this.link(
+        next ? `/puzzles/${next.id}` : pool.length ? `/puzzles/${pool[0].id}` : '/puzzles',
+        'pz-lv pz-resume',
+        h('span', { class: 'pz-lv-name', text: next || !pool.length ? t('pzContinue') : t('pzAllDone') }),
+        h('span', { class: 'pz-lv-sub', text: next ? t('pzContinueAt', { c: next.chapter + 1, n: next.order + 1 }) : '' }),
+        h('span', { class: 'pz-lv-count', text: all ? t('pzSolvedCount', { a: got, b: pool.length }) : '' }),
+        icon('arrow'),
+      );
+      // 每章一格：格子里的进度条是这章解了几道；按难度档分三排
+      const n = all ? chapterCount(all, game) : 0;
+      const seenKinds = new Set<PuzzleKind>();
+      const tiles = Array.from({ length: n }, (_, c) => {
+        const ch = chapterOf(all!, game, c);
+        const k = ch.filter((p) => solved.has(p.id)).length;
+        const fresh = [...new Set(ch.map((p) => p.kind))].filter((x) => !seenKinds.has(x));
+        for (const x of fresh) seenKinds.add(x);
+        const first = ch.find((p) => !solved.has(p.id)) ?? ch[0];
+        const cur = !!next && next.chapter === c;
+        const tile = this.link(
+          `/puzzles/${first.id}`,
+          'pz-ch' + (k === ch.length ? ' done' : '') + (cur ? ' cur' : ''),
+          h('b', { text: String(c + 1) }),
+          h('i', { style: `--k:${k / ch.length}` }),
+        );
+        tile.title = t('pzChapter', { n: c + 1 }) + ' · ' + t('pzSolvedCount', { a: k, b: ch.length }) + (c > 0 && fresh.length ? ' · ' + t('pzChapterNew', { k: fresh.map((x) => kindName[x]).join('、') }) : '');
+        if (c > 0 && fresh.length) tile.append(h('em', { text: kindName[fresh[0]] }));
+        return { tile, level: ch[0].level as PuzzleLevel };
+      });
+      const tiers = ([1, 2, 3] as PuzzleLevel[]).map((lv) => {
+        const mine = tiles.map((x, c) => ({ ...x, c })).filter((x) => x.level === lv);
+        if (!mine.length) return null;
+        return h(
+          'div',
+          { class: 'pz-tier' },
+          h('p', null, h('b', { text: levelText(lv) }), h('span', { text: t('pzTierRange', { a: mine[0].c + 1, b: mine[mine.length - 1].c + 1 }) })),
+          h('div', { class: 'pz-chs' }, ...mine.map((x) => x.tile)),
         );
       });
-      return h('section', { class: 'pz-group' }, h('h2', null, title, h('small', { text: sub })), ...rows);
+      return h('section', { class: 'pz-group' }, h('h2', null, title, h('small', { text: sub })), resume, ...tiers);
     };
 
     const learn = h(

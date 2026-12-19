@@ -1,8 +1,14 @@
-// 题库：五子棋"连续冲四取胜"题和吃子题，都由 scripts/puzzles/ 里的生成器从电脑自己对弈的棋局里挑出来。
-// 题库按需加载（单独一个文件），只有打开题目页才下载。
+// 题库：五子棋（冲四取胜、防守）和吃子围棋（吃子、逃子）的题，都由 scripts/puzzles/ 里的生成器
+// 从电脑自己对弈的棋局里挑出来，再按量出来的难度从易到难排好（scripts/puzzles/ladder.ts）。
+// 文件里的顺序就是闯关的顺序：每 10 题一章。题库按需加载，只有打开题目页才下载。
 
 export type PuzzleGame = 'gomoku' | 'go';
 export type PuzzleLevel = 1 | 2 | 3;
+/** vcf：连续冲四取胜；defend：挡住对方的连续冲四；capture：吃掉标红的子；escape：救出标红的子 */
+export type PuzzleKind = 'vcf' | 'defend' | 'capture' | 'escape';
+
+/** 一章几题 */
+export const CHAPTER = 10;
 
 export interface Puzzle {
   id: string;
@@ -11,8 +17,14 @@ export interface Puzzle {
   /** 黑子、白子；进攻方总是黑棋，黑先 */
   b: number[];
   w: number[];
-  /** 最少几手（只算黑棋自己的手）：五子棋到连成五，吃子题到提掉 */
+  kind: PuzzleKind;
+  /** 冲四、吃子：最少几手（只算黑棋自己的手）到连成五 / 提掉；防守、逃子：不管的话对方几手得手 */
   steps: number;
+  /** 玩家要下几手：冲四、吃子题就是 steps，防守、逃子题只下一手 */
+  moves: number;
+  /** 在本棋种题库里排第几（从 0 起，越往后越难）、第几章（从 0 起） */
+  order: number;
+  chapter: number;
   /** 一条正解：黑、白、黑…… */
   line: number[];
   /** 吃子题：要吃掉的那块棋里的一颗子、那块棋有几颗子 */
@@ -23,6 +35,7 @@ export interface Puzzle {
 
 interface RawGomoku {
   id: string;
+  kind?: PuzzleKind;
   b: number[];
   w: number[];
   steps: number;
@@ -34,18 +47,35 @@ interface RawGo extends RawGomoku {
   count: number;
 }
 
-/** 难度：五子棋 3 手入门、4–5 手进阶、6 手以上高手；吃子题 2 手入门、3 手进阶、4 手以上高手 */
-export function levelOf(game: PuzzleGame, steps: number): PuzzleLevel {
-  if (game === 'gomoku') return steps <= 3 ? 1 : steps <= 5 ? 2 : 3;
-  return steps <= 2 ? 1 : steps === 3 ? 2 : 3;
+/** 难度档：题库前 30% 入门，中间 40% 进阶，最后 30% 高手（每日一题按星期挑档用） */
+export function levelAt(order: number, total: number): PuzzleLevel {
+  const f = order / Math.max(1, total);
+  return f < 0.3 ? 1 : f < 0.7 ? 2 : 3;
+}
+
+function ladder<T extends RawGomoku>(raw: T[], game: PuzzleGame, extra: (p: T) => Partial<Puzzle>): Puzzle[] {
+  return raw.map((p, i) => {
+    const kind = p.kind ?? (game === 'gomoku' ? 'vcf' : 'capture');
+    return {
+      size: 15,
+      ...p,
+      ...extra(p),
+      game,
+      kind,
+      moves: kind === 'defend' || kind === 'escape' ? 1 : p.steps,
+      order: i,
+      chapter: Math.floor(i / CHAPTER),
+      level: levelAt(i, raw.length),
+    } as Puzzle;
+  });
 }
 
 let cache: Promise<Puzzle[]> | null = null;
 
 export function loadPuzzles(): Promise<Puzzle[]> {
   cache ??= Promise.all([import('./gomoku.json'), import('./go.json')]).then(([g, c]) => [
-    ...(g.default as RawGomoku[]).map((p): Puzzle => ({ ...p, game: 'gomoku', size: 15, level: levelOf('gomoku', p.steps) })),
-    ...(c.default as RawGo[]).map((p): Puzzle => ({ ...p, game: 'go', level: levelOf('go', p.steps) })),
+    ...ladder(g.default as RawGomoku[], 'gomoku', () => ({ size: 15 })),
+    ...ladder(c.default as RawGo[], 'go', (p) => ({ size: p.size })),
   ]);
   return cache;
 }
@@ -87,4 +117,16 @@ export function dailyPuzzle(all: readonly Puzzle[], key = dayKey()): Puzzle | nu
 
 function gcd(a: number, b: number): number {
   return b ? gcd(b, a % b) : a;
+}
+
+/** 某棋种的一章：这一章的题（按顺序） */
+export function chapterOf(all: readonly Puzzle[], game: PuzzleGame, chapter: number): Puzzle[] {
+  return all.filter((p) => p.game === game && p.chapter === chapter);
+}
+
+/** 某棋种一共几章 */
+export function chapterCount(all: readonly Puzzle[], game: PuzzleGame): number {
+  let n = 0;
+  for (const p of all) if (p.game === game) n = Math.max(n, p.chapter + 1);
+  return n;
 }
