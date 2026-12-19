@@ -700,7 +700,9 @@ export class GameScreen {
         }),
       );
     });
-    if (!vm.result && !this.reviewing) items.push(h('span', { class: 'mv next', text: `${vm.moves.length + 1} …` }));
+    // 还没落子时别摆一个孤零零的红色"1 …"，写清楚这里会出现什么
+    if (!vm.moves.length && !vm.result) items.push(h('span', { class: 'mv empty', text: t('stripEmpty') }));
+    else if (!vm.result && !this.reviewing) items.push(h('span', { class: 'mv next', text: `${vm.moves.length + 1} …` }));
     const list = h('div', { class: 'strip-list' }, ...items);
     this.stripEl.replaceChildren(list);
     if (this.reviewing && !vm.result) {

@@ -4609,3 +4609,12 @@ a.btn[aria-disabled='true'] {
     font-size: 20px;
   }
 }
+
+/* 棋谱条还没有落子时的说明 */
+.mv.empty {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-3);
+  font-family: var(--sans);
+  font-size: 12px;
+}

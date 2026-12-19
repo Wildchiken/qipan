@@ -424,7 +424,6 @@ export class HomeScreen implements Screen {
       h('section', { class: 'hero' }, h('h1', { class: zh ? 'brush' : 'brush en', text: t('appName') }), h('p', { class: 'tagline', text: t('taglineShort') })),
       this.resumeCard() ?? lastGameCard('gomoku', this.nav) ?? introCard(),
       this.modes.el,
-      h('footer', { class: 'foot' }, h('p', { text: t('rulesNote') })),
       tabBar('play', this.nav),
     );
     document.title = `${t('siteName')} · ${t('tagline')}`;
