@@ -7,7 +7,8 @@ import { h } from './dom.ts';
 import { icon } from './icons.ts';
 import { tabBar } from './tabbar.ts';
 import { ensureNickname } from './name-sheet.ts';
-import { settings } from '../store/settings.ts';
+import { NAME_MAX, settings, updateSettings } from '../store/settings.ts';
+import { cleanName } from '../shared/protocol.ts';
 import { loadRating, playerId, saveRating } from '../store/player.ts';
 
 const TC_KEY = 'qipan.match.tc';
@@ -44,13 +45,15 @@ export class MatchScreen implements Screen {
   private clockTimer = 0;
   private disposed = false;
   private readonly elapsedEl = h('p', { class: 'match-time', role: 'timer' });
+  private editingName = false;
 
   constructor(
     private readonly nav: Navigate,
     private tc: MatchTc,
   ) {
     this.render();
-    ensureNickname(this.el, () => this.connect());
+    ensureNickname();
+    this.connect();
     this.clockTimer = window.setInterval(() => this.paintElapsed(), 500);
   }
 
@@ -100,6 +103,75 @@ export class MatchScreen implements Screen {
       this.render();
       this.retryTimer = window.setTimeout(() => this.connect(), Math.min(8000, 500 * 2 ** this.retry++));
     };
+  }
+
+  /** 等待页上那一行：对手看到的名字 · 改。点"改"原地变成输入框，不挡任何按钮 */
+  private nameLine(): HTMLElement {
+    const name = settings().nickname ?? '';
+    if (!this.editingName) {
+      return h(
+        'p',
+        { class: 'match-name' },
+        h('span', { text: t('opponentSees', { name }) }),
+        h('button', {
+          type: 'button',
+          class: 'text-btn',
+          'data-action': 'rename',
+          text: t('renameShort'),
+          on: {
+            click: () => {
+              this.editingName = true;
+              this.render();
+              const input = this.el.querySelector<HTMLInputElement>('.match-name input');
+              input?.focus();
+              input?.select();
+            },
+          },
+        }),
+      );
+    }
+    const input = h('input', {
+      class: 'name-input',
+      type: 'text',
+      maxlength: NAME_MAX * 2,
+      value: name,
+      'aria-label': t('nickname'),
+      autocomplete: 'nickname',
+      enterkeyhint: 'done',
+    }) as HTMLInputElement;
+    const save = () => {
+      if (!this.editingName) return;
+      this.editingName = false;
+      const v = cleanName(input.value);
+      if (v && v !== name) {
+        updateSettings({ nickname: v });
+        this.requeue();
+      }
+      this.render();
+    };
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') save();
+      if (e.key === 'Escape') {
+        this.editingName = false;
+        this.render();
+      }
+    });
+    return h(
+      'form',
+      { class: 'match-name editing', on: { submit: (e: Event) => (e.preventDefault(), save()) } },
+      input,
+      h('button', { type: 'submit', class: 'btn seal-btn', text: t('save') }),
+    );
+  }
+
+  /** 名字改了：用新名字重新排队，已等的时间照算 */
+  private requeue(): void {
+    const old = this.ws;
+    this.ws = null;
+    old?.close();
+    clearTimeout(this.retryTimer);
+    this.disposed = false;
+    this.connect();
   }
 
   /** 换时限：重新排队 */
@@ -180,6 +252,7 @@ export class MatchScreen implements Screen {
         h('p', { class: 'match-title', text: this.error || t('seeking') }),
         this.elapsedEl,
         h('p', { class: 'muted', text: ratingLine }),
+        this.nameLine(),
         this.waiting !== null ? h('p', { class: 'muted', text: this.waiting > 0 ? t('seekWaiting', { n: this.waiting }) : t('seekAlone') }) : null,
       ),
       h(

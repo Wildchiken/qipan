@@ -95,7 +95,8 @@ export class OnlineMode implements Screen {
   ) {
     this.useBoard(setup.go?.size ?? SIZE);
     this.render();
-    ensureNickname(this.el, () => this.connect());
+    ensureNickname();
+    this.connect();
   }
 
   /** 换一块指定路数的棋盘（第一次，或者进了别人建的围棋房间） */

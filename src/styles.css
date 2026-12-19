@@ -1978,6 +1978,41 @@ p {
   color: var(--ink-2);
 }
 
+/* ---------- 等待页：对手看到的名字 ---------- */
+
+.match-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.match-name .text-btn {
+  color: var(--seal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.match-name.editing {
+  width: 100%;
+  max-width: 320px;
+  margin: 8px auto 0;
+}
+
+.match-name.editing .name-input {
+  height: 40px;
+  font-size: 16px;
+}
+
+.match-name.editing .btn {
+  flex: none;
+  height: 40px;
+  padding: 0 16px;
+}
+
 /* ---------- 取名卡片 ---------- */
 
 .sheet-scrim {
