@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- 仓库封面横幅和分享预览图的源文件。用浏览器按 ?w=1280&h=640（GitHub 预览）或 ?w=1200&h=630（网站分享）打开后截图。
+<!-- 仓库封面横幅和分享预览图的源文件。用浏览器按 ?w=1280&h=640（GitHub 预览）、?w=1200&h=630（网站分享）或 ?w=630&h=500（itch.io 封面）打开后截图。
      改了文字要重新截图：docs/门面/banner.jpg、social-preview.png、public/og.jpg。 -->
 <html lang="zh-CN">
 <head>
@@ -46,9 +46,12 @@
   const W = +(q.get('w') || 1280), H = +(q.get('h') || 640);
   const card = document.getElementById('card');
   card.style.width = W + 'px'; card.style.height = H + 'px';
-  const scale = H / 640;
+  // 窄比例（itch.io 封面 630×500）：文字缩小、棋盘往右让出位置
+  const narrow = W / H < 1.6;
+  const scale = narrow ? Math.min(H / 640, W * 0.56 / 640) : H / 640;
   card.querySelector('.left').style.transform = `scale(${scale})`;
   card.querySelector('.left').style.transformOrigin = 'left center';
+  if (narrow) card.querySelector('.left').style.left = (W * 0.07) + 'px';
   const N = 15, svg = document.getElementById('board');
   const size = H * 0.98; svg.setAttribute('width', size); svg.setAttribute('height', size);
   let html = '<defs><radialGradient id="bk" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#57514a"/><stop offset=".45" stop-color="#22201c"/><stop offset="1" stop-color="#0d0c0a"/></radialGradient>'
@@ -67,7 +70,7 @@
   for (const [x, y] of black) html += `<circle cx="${x}" cy="${y}" r=".46" fill="url(#bk)"/>`;
   for (const [x, y] of black.slice(0, 5)) html += `<circle cx="${x}" cy="${y}" r=".1" fill="#c2412f"/>`;
   svg.innerHTML = html;
-  svg.style.right = (-H * 0.06) + 'px';
+  svg.style.right = (narrow ? -size * 0.44 : -H * 0.06) + 'px';
 </script>
 </body>
 </html>
