@@ -12,6 +12,7 @@ export const icons = {
   draw: wrap('<path d="M5 9h14M5 15h14"/>'),
   list: wrap('<path d="M4 6h16M4 12h16M4 18h10"/>'),
   numbers: wrap('<circle cx="12" cy="12" r="8.5"/><path d="M10.5 9.5 12 8v8"/>'),
+  pass: wrap('<path d="M9 6v12M15 6v12"/>'),
   newGame: wrap('<path d="M12 5v14M5 12h14"/>'),
   share: wrap('<path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>'),
   arrow: wrap('<path d="M5 12h14M13 6l6 6-6 6"/>'),

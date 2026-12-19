@@ -1,0 +1,95 @@
+// 完整围棋的电脑线程：第一次用时下载 KataGo 模型（约 4MB）和推理引擎，之后在这个线程里一直留着。
+// 想棋时界面不卡；取消（悔棋、换一盘）只是让搜索提前停，不用重新加载模型。
+
+import * as ort from 'onnxruntime-web/wasm';
+import { KOMI } from '../rules.ts';
+import { Net, type RunModel } from './nn.ts';
+import { chooseMove, estimate, type Estimate, type FullLevel } from './engine.ts';
+
+export const MODEL_URL = '/models/kata-b6c96.onnx';
+
+export type KataRequest =
+  | { id: number; type: 'move'; moves: number[]; size: number; level: FullLevel }
+  | { id: number; type: 'estimate'; moves: number[]; size: number }
+  | { id: number; type: 'cancel' };
+
+export type KataResponse =
+  | { id: number; type: 'progress'; loaded: number; total: number }
+  | { id: number; type: 'move'; move: number; resign?: boolean; winProb?: number }
+  | { id: number; type: 'estimate'; est: Estimate }
+  | { id: number; type: 'error'; message: string };
+
+const scope = self as unknown as Worker;
+let net: Promise<Net> | null = null;
+let cancelledBefore = 0;
+
+async function download(id: number): Promise<Uint8Array> {
+  const res = await fetch(MODEL_URL);
+  if (!res.ok || !res.body) throw new Error(`model ${res.status}`);
+  const total = Number(res.headers.get('content-length')) || 4_200_000;
+  const reader = res.body.getReader();
+  const parts: Uint8Array[] = [];
+  let loaded = 0;
+  let last = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    loaded += value.length;
+    if (loaded - last > 150_000) {
+      last = loaded;
+      scope.postMessage({ id, type: 'progress', loaded, total } satisfies KataResponse);
+    }
+  }
+  const out = new Uint8Array(loaded);
+  let k = 0;
+  for (const p of parts) {
+    out.set(p, k);
+    k += p.length;
+  }
+  return out;
+}
+
+function load(id: number): Promise<Net> {
+  net ??= (async () => {
+    ort.env.wasm.numThreads = 1;
+    const bytes = await download(id);
+    const sess = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+    const run: RunModel = async (spatial, global, scale, size) => {
+      const o = await sess.run({
+        spatial: new ort.Tensor('float32', spatial, [1, 22, size, size]),
+        global: new ort.Tensor('float32', global, [1, 19]),
+        scale: new ort.Tensor('float32', scale, [2]),
+      });
+      return {
+        policy: o.policy.data as Float32Array,
+        value: o.value.data as Float32Array,
+        score: o.score.data as Float32Array,
+        ownership: o.ownership.data as Float32Array,
+      };
+    };
+    return new Net(run, KOMI);
+  })();
+  net.catch(() => (net = null));
+  return net;
+}
+
+scope.onmessage = async (ev: MessageEvent<KataRequest>) => {
+  const req = ev.data;
+  if (req.type === 'cancel') {
+    cancelledBefore = req.id;
+    return;
+  }
+  try {
+    const n = await load(req.id);
+    if (req.type === 'move') {
+      const r = await chooseMove(n, req.moves, req.size, req.level, Math.random, () => cancelledBefore >= req.id);
+      scope.postMessage({ id: req.id, type: 'move', move: r.move, resign: r.resign, winProb: r.winProb } satisfies KataResponse);
+    } else {
+      const est = await estimate(n, req.moves, req.size);
+      scope.postMessage({ id: req.id, type: 'estimate', est } satisfies KataResponse);
+    }
+  } catch (e) {
+    scope.postMessage({ id: req.id, type: 'error', message: String(e) } satisfies KataResponse);
+  }
+};

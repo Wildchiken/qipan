@@ -9,20 +9,20 @@ import { BLACK } from '../game/rules.ts';
 import { listRecords, outcome, type GameRecord, type RecordMode } from '../store/records.ts';
 import { whenText } from '../modes/format.ts';
 import { replayGo } from '../go/rules.ts';
-import { goLevelName } from '../go/view.ts';
+import { fullLevelName, goLevelName } from '../go/view.ts';
 import type { Navigate, Screen } from '../modes/types.ts';
 
 type Filter = 'all' | RecordMode | 'go';
 
 export function recordTitle(r: GameRecord): string {
-  if (r.mode === 'ai') return `${t('computerShort')} · ${r.game === 'go' ? goLevelName(r.level ?? 1) : levelName(r.level ?? 2)}`;
+  if (r.mode === 'ai') return `${t('computerShort')} · ${r.game === 'go' ? (r.go?.target === 0 ? fullLevelName(r.level ?? 2) : goLevelName(r.level ?? 1)) : levelName(r.level ?? 2)}`;
   if (r.mode === 'online') return r.opponent ?? t('friend');
   return t('localTitle');
 }
 
 /** 联机棋谱的规则和时限：职业规则 · 3+2；自由规则不计时的老棋谱返回空 */
 export function recordRuleText(r: GameRecord): string {
-  if (r.game === 'go' && r.go) return `${t('goTitle')} · ${t('goSizeName', { n: r.go.size })}`;
+  if (r.game === 'go' && r.go) return `${r.go.target === 0 ? t('goFullTitle') : t('goTitle')} · ${t('goSizeName', { n: r.go.size })}`;
   if (r.mode !== 'online') return '';
   const parts: string[] = [];
   if (r.rule === 'renju') parts.push(t('ruleRenju'));

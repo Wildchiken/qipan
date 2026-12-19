@@ -12,7 +12,7 @@ export type Cell = 0 | 1 | 2;
 export type Rule = 'free' | 'renju';
 
 /** five 连五；draw 下满；resign 认输；timeout 超时；abandon 掉线太久；agreed 同意和棋；aborted 有人没进来，对局取消 */
-export type EndReason = 'five' | 'draw' | 'resign' | 'timeout' | 'abandon' | 'agreed' | 'aborted' | 'capture' | 'noMoves';
+export type EndReason = 'five' | 'draw' | 'resign' | 'timeout' | 'abandon' | 'agreed' | 'aborted' | 'capture' | 'noMoves' | 'score';
 
 export interface GameResult {
   /** 0 表示和棋 */
@@ -20,6 +20,8 @@ export interface GameResult {
   reason: EndReason;
   /** 五连的格子（用于高亮），只有 reason 为 five 时有 */
   line?: number[];
+  /** 完整围棋数子：赢了几子（含贴子） */
+  margin?: number;
 }
 
 export const other = (c: Color): Color => (c === BLACK ? WHITE : BLACK);

@@ -97,7 +97,10 @@ export const RULES: Record<PuzzleGame, { title: Text; intro: Text; sections: Rul
       {
         title: { zh: '完整围棋', en: 'Full Go' },
         body: [
-          { zh: '学会吃子以后，就可以下完整的围棋：不再比吃子，而是比谁围住的地盘大（中国规则数子，黑棋贴 7.5 子）。本站稍后推出。', en: 'Once you can capture, move on to full Go: instead of captures, the larger territory wins (Chinese area scoring, 7.5 komi). Coming soon here.' },
+          { zh: '学会吃子以后，就可以下完整的围棋：不再比吃子，而是比谁围住的地方大。落子、提子、自杀、打劫的规矩和上面一样。', en: 'Once you can capture, move on to full Go: instead of counting captures, the larger area wins. Placing, capturing, suicide and ko work as above.' },
+          { zh: '停一手：觉得没有好棋可下时，可以停一手。双方连着各停一手，对局结束。', en: 'Passing: when there is nothing useful left to play, pass. Two passes in a row end the game.' },
+          { zh: '死子：终局时明显活不了的子算死子，先拿掉再数。本站会自动标出，双方可以点着改。', en: 'Dead stones: stones that clearly cannot live are removed before counting. The site marks them for you; tap a group to change it.' },
+          { zh: '数子：用中国规则，数自己在棋盘上的子加上围住的空点。黑棋先下占便宜，要贴 7.5 目，多的一方赢。', en: 'Counting: Chinese area scoring — your stones on the board plus the empty points you surround. Black moved first, so White gets 7.5 komi; the larger total wins.' },
         ],
       },
     ],

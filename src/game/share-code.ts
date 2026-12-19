@@ -10,10 +10,14 @@
 //
 // 吃子围棋用版本 2：日期后面多两个字节（路数、先吃几子），其余相同。胜负按棋谱重算，
 // 吃够了子就是 capture；没吃够才看结果字节里的认输、超时等。
+//
+// 完整围棋用版本 3（19 路有 361 个点，一个字节装不下）：日期后面是路数，然后
+//   [手数 2 字节][每手 2 字节，65535 是停一手 …][死子数 2 字节][每个死子 2 字节 …][名字同上]
+// 胜负：认输看结果字节；否则有死子表（终局数过子）就按数子重算。
 
 import { NAME_MAX, cleanName } from '../shared/protocol.ts';
 import { replay, type Color, type EndReason, type GameResult, type Rule } from './rules.ts';
-import { captureResult, isGoSize, isGoTarget, replayGo, type GoCfg } from '../go/rules.ts';
+import { KOMI, PASS, captureResult, countArea, isGoCfg, isGoSize, isGoTarget, replayGo, scoreResult, type GoCfg } from '../go/rules.ts';
 
 export interface SharedGame {
   moves: number[];
@@ -28,10 +32,14 @@ export interface SharedGame {
   openEnd?: number;
   /** 吃子围棋：路数和目标 */
   go?: GoCfg;
+  /** 完整围棋：终局时确认的死子 */
+  dead?: number[];
 }
 
 const VERSION = 1;
 const VERSION_GO = 2;
+const VERSION_FULL = 3;
+const PASS_CODE = 65535;
 const RENJU = 8;
 const PLACE2 = 16;
 const OTHER_ENDS: EndReason[] = ['timeout', 'abandon', 'agreed'];
@@ -59,7 +67,105 @@ function nameBytes(name: string | null): Uint8Array {
   return new TextEncoder().encode(clean).slice(0, NAME_MAX * 4);
 }
 
+function resultByte(r: GameResult | null): number {
+  const winner = !r ? 0 : r.winner === 0 ? 3 : r.winner;
+  const other = r ? OTHER_ENDS.indexOf(r.reason) + 1 : 0;
+  return winner | (r?.reason === 'resign' ? 4 : 0) | (other << 5);
+}
+
+function dayBytes(date: number): [number, number] {
+  // 按本地日期记天数（不带时刻），解码时还原成那天中午，避免时区让日期差一天
+  const d = new Date(date);
+  const day = Math.max(0, Math.min(65535, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - EPOCH) / DAY)));
+  return [day >> 8, day & 255];
+}
+
+function encodeFull(g: SharedGame & { go: GoCfg }): string {
+  const b = nameBytes(g.black);
+  const w = nameBytes(g.white);
+  const dead = g.dead ?? [];
+  const out: number[] = [VERSION_FULL, resultByte(g.result), ...dayBytes(g.date), g.go.size];
+  const u16 = (n: number) => out.push(n >> 8, n & 255);
+  u16(g.moves.length);
+  for (const m of g.moves) u16(m === PASS ? PASS_CODE : m);
+  u16(dead.length);
+  for (const d of dead) u16(d);
+  out.push(b.length, ...b, w.length, ...w);
+  return toB64url(Uint8Array.from(out));
+}
+
+function decodeFull(bytes: Uint8Array): SharedGame | null {
+  let k = 4;
+  const size = bytes[k++];
+  const go = { size, target: 0 };
+  if (!isGoCfg(go)) return null;
+  const u16 = (): number | null => {
+    if (k + 2 > bytes.length) return null;
+    const v = (bytes[k] << 8) | bytes[k + 1];
+    k += 2;
+    return v;
+  };
+  const n = u16();
+  if (n === null) return null;
+  const moves: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const m = u16();
+    if (m === null || (m !== PASS_CODE && m >= size * size)) return null;
+    moves.push(m === PASS_CODE ? PASS : m);
+  }
+  const nd = u16();
+  if (nd === null) return null;
+  const dead: number[] = [];
+  for (let i = 0; i < nd; i++) {
+    const d = u16();
+    if (d === null || d >= size * size) return null;
+    dead.push(d);
+  }
+  const names = readNames(bytes, k);
+  if (!names) return null;
+  let board: Uint8Array;
+  try {
+    board = replayGo(moves, size).board;
+  } catch {
+    return null;
+  }
+  if (dead.some((d) => !board[d])) return null;
+  const flag = bytes[1];
+  const w = flag & 3;
+  const other = OTHER_ENDS[(flag >> 5) - 1];
+  let result: GameResult | null = null;
+  if (flag & 4 && (w === 1 || w === 2)) result = { winner: w as Color, reason: 'resign' };
+  else if (other && (w === 1 || w === 2) && other !== 'agreed') result = { winner: w as Color, reason: other };
+  else if (w) result = scoreResult(countArea(board, size, dead, KOMI));
+  const out: SharedGame = { moves, result, black: names.black, white: names.white, date: dateOf(bytes), go };
+  if (result?.reason === 'score') out.dead = dead;
+  return out;
+}
+
+function readNames(bytes: Uint8Array, start: number): { black: string | null; white: string | null } | null {
+  let k = start;
+  const dec = new TextDecoder('utf-8', { fatal: false });
+  const readName = (): string | null | undefined => {
+    if (k >= bytes.length) return undefined;
+    const len = bytes[k++];
+    if (k + len > bytes.length) return undefined;
+    const s = dec.decode(bytes.slice(k, k + len));
+    k += len;
+    return cleanName(s);
+  };
+  const black = readName();
+  const white = readName();
+  if (black === undefined || white === undefined) return null;
+  return { black, white };
+}
+
+function dateOf(bytes: Uint8Array): number {
+  const u = new Date(EPOCH + ((bytes[2] << 8) | bytes[3]) * DAY);
+  return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), 12).getTime();
+}
+
 export function encodeGame(g: SharedGame): string {
+  if (g.go && g.go.target === 0) return encodeFull(g as SharedGame & { go: GoCfg });
   const b = nameBytes(g.black);
   const w = nameBytes(g.white);
   const go = g.go ? 2 : 0;
@@ -93,13 +199,14 @@ export function encodeGame(g: SharedGame): string {
 /** 解不开或棋谱不合法返回 null */
 export function decodeGame(code: string): SharedGame | null {
   const bytes = fromB64url(code);
+  if (bytes && bytes.length >= 11 && bytes[0] === VERSION_FULL) return decodeFull(bytes);
   if (!bytes || bytes.length < 7 || (bytes[0] !== VERSION && bytes[0] !== VERSION_GO)) return null;
   let go: GoCfg | undefined;
   let k = 4;
   if (bytes[0] === VERSION_GO) {
     const size = bytes[4];
     const target = bytes[5];
-    if (!isGoSize(size) || !isGoTarget(target)) return null;
+    if (!isGoSize(size) || !isGoTarget(target) || !isGoCfg({ size, target })) return null;
     go = { size, target };
     k = 6;
   }
@@ -107,18 +214,9 @@ export function decodeGame(code: string): SharedGame | null {
   if (bytes.length < k + n + 2) return null;
   const moves = [...bytes.slice(k, k + n)];
   k += n;
-  const dec = new TextDecoder('utf-8', { fatal: false });
-  const readName = (): string | null | undefined => {
-    if (k >= bytes.length) return undefined;
-    const len = bytes[k++];
-    if (k + len > bytes.length) return undefined;
-    const s = dec.decode(bytes.slice(k, k + len));
-    k += len;
-    return cleanName(s);
-  };
-  const black = readName();
-  const white = readName();
-  if (black === undefined || white === undefined) return null;
+  const names = readNames(bytes, k);
+  if (!names) return null;
+  const { black, white } = names;
 
   const flag = bytes[1];
   const rule: Rule = !go && flag & RENJU ? 'renju' : 'free';
@@ -140,9 +238,7 @@ export function decodeGame(code: string): SharedGame | null {
     else if (w === 3) result = { winner: 0, reason: other === 'agreed' ? 'agreed' : 'draw' };
     else result = null;
   }
-  const u = new Date(EPOCH + ((bytes[2] << 8) | bytes[3]) * DAY);
-  const date = new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), 12).getTime();
-  const out: SharedGame = { moves, result, black, white, date };
+  const out: SharedGame = { moves, result, black, white, date: dateOf(bytes) };
   if (go) out.go = go;
   if (rule === 'renju') {
     out.rule = rule;

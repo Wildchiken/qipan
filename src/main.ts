@@ -5,7 +5,7 @@ import { MatchScreen, parseMatchTc } from './ui/match.ts';
 import { HomeScreen, lastGame } from './ui/home.ts';
 import { GoHome } from './go/go-home.ts';
 import { GoMode } from './go/go-mode.ts';
-import { isGoSize, isGoTarget } from './go/rules.ts';
+import { isGoCfg, isGoSize, isGoTarget } from './go/rules.ts';
 import { AIMode, type ColorChoice } from './modes/ai-mode.ts';
 import { LocalMode } from './modes/local-mode.ts';
 import { OnlineMode } from './modes/online-mode.ts';
@@ -73,6 +73,8 @@ function route(back: boolean): void {
   else if (path === '/go') current = new GoHome(navigate);
   else if (path === '/go/ai') current = new GoMode(navigate, 'ai');
   else if (path === '/go/local') current = new GoMode(navigate, 'local');
+  else if (path === '/go/full/ai') current = new GoMode(navigate, 'ai', true);
+  else if (path === '/go/full/local') current = new GoMode(navigate, 'local', true);
   else if (path === '/ai') current = new AIMode(navigate);
   else if (path === '/local') current = new LocalMode(navigate);
   else if (path === '/records') current = new RecordsScreen(navigate);
@@ -103,7 +105,7 @@ function route(back: boolean): void {
     if (location.search) history.replaceState(history.state, '', `/r/${room[1]}`);
     const size = Number(q.get('size'));
     const target = Number(q.get('target'));
-    const go = q.get('game') === 'go' && isGoSize(size) && isGoTarget(target) ? { size, target } : undefined;
+    const go = q.get('game') === 'go' && isGoSize(size) && isGoTarget(target) && isGoCfg({ size, target }) ? { size, target } : undefined;
     current = new OnlineMode(navigate, room[1], { want, tc, rule, match: q.get('m') === '1', go });
   } else {
     document.title = `${t('notFound')} · ${t('siteName')}`;

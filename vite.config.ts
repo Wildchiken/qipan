@@ -24,7 +24,7 @@ function offline(): Plugin {
       };
       walk(outDir);
       const pre = files
-        .filter((f) => !f.endsWith('.map') && f !== 'sw.js' && f !== 'og.jpg' && !/^fonts\/.*\.woff2$/.test(f) && f !== 'fonts/OFL.txt')
+        .filter((f) => !f.endsWith('.map') && f !== 'sw.js' && f !== 'og.jpg' && !/^fonts\/.*\.woff2$/.test(f) && f !== 'fonts/OFL.txt' && !f.endsWith('.wasm') && !f.startsWith('models/'))
         .sort();
       const hash = createHash('sha256');
       for (const f of pre) hash.update(f).update(readFileSync(join(outDir, f)));

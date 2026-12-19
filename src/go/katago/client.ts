@@ -1,0 +1,79 @@
+// 和完整围棋的电脑线程通信。线程一直留着（模型只加载一次），取消只是通知它停下。
+
+import type { Estimate, FullLevel } from './engine.ts';
+import type { KataRequest, KataResponse } from './worker.ts';
+
+export type Progress = (loaded: number, total: number) => void;
+
+type MoveReply = Extract<KataResponse, { type: 'move' }>;
+
+let shared: Worker | null = null;
+
+export class KataClient {
+  private seq = 0;
+  private pending = new Map<number, { resolve: (r: KataResponse) => void; progress?: Progress }>();
+  private onMsg = (e: MessageEvent<KataResponse>) => {
+    const p = this.pending.get(e.data.id);
+    if (!p) return;
+    if (e.data.type === 'progress') {
+      p.progress?.(e.data.loaded, e.data.total);
+      return;
+    }
+    this.pending.delete(e.data.id);
+    p.resolve(e.data);
+  };
+
+  private worker(): Worker {
+    shared ??= new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    shared.addEventListener('message', this.onMsg);
+    return shared;
+  }
+
+  private send(req: KataRequest, progress?: Progress): Promise<KataResponse> {
+    const w = this.worker();
+    return new Promise((resolve) => {
+      this.pending.set(req.id, { resolve, progress });
+      w.postMessage(req);
+    });
+  }
+
+  /** 想一手；被取消返回 null，出错抛出 */
+  async move(moves: readonly number[], size: number, level: FullLevel, progress?: Progress): Promise<MoveReply | null> {
+    const id = this.nextId();
+    this.alive.add(id);
+    const r = await this.send({ id, type: 'move', moves: [...moves], size, level }, progress);
+    if (!this.alive.has(id)) return null;
+    if (r.type === 'error') throw new Error(r.message);
+    this.alive.delete(id);
+    return r as MoveReply;
+  }
+
+  async estimate(moves: readonly number[], size: number, progress?: Progress): Promise<Estimate> {
+    const id = this.nextId();
+    const r = await this.send({ id, type: 'estimate', moves: [...moves], size }, progress);
+    if (r.type !== 'estimate') throw new Error(r.type === 'error' ? r.message : 'estimate');
+    return r.est;
+  }
+
+  /** 还算数的请求（取消后回来的结果作废） */
+  private alive = new Set<number>();
+
+  /** 几个页面共用一个线程：编号按时间递增，线程据此判断"这之前的都取消了" */
+  private nextId(): number {
+    return Date.now() * 1000 + (++this.seq % 1000);
+  }
+
+  cancel(): void {
+    // 正在想的那一手：让线程停下，回来的结果作废
+    const ids = [...this.pending.keys()];
+    if (!ids.length) return;
+    const max = Math.max(...ids);
+    shared?.postMessage({ id: max, type: 'cancel' } satisfies KataRequest);
+    for (const id of ids) this.alive.delete(id);
+  }
+
+  dispose(): void {
+    this.cancel();
+    shared?.removeEventListener('message', this.onMsg);
+  }
+}

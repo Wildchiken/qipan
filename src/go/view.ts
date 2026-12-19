@@ -3,14 +3,27 @@
 import { BLACK, type Color } from '../game/rules.ts';
 import { t, type Key } from '../i18n.ts';
 import type { Position } from '../ui/game-screen.ts';
-import { ataris, cloneGo, groupAt, legalPoints, newGo, playGo, whyIllegal, type GoState } from './rules.ts';
+import { KOMI, ataris, cloneGo, countArea, groupAt, legalPoints, newGo, playGo, whyIllegal, type GoState } from './rules.ts';
 
 export function goLevelName(level: number): string {
   return t(`goLevel${level}` as Key);
 }
 
 export function goSubtitle(size: number, target: number): string {
-  return t('goSub', { size, n: target });
+  return target ? t('goSub', { size, n: target }) : fullSubtitle(size);
+}
+
+export function fullLevelName(level: number): string {
+  return t(`fullLevel${level}` as Key);
+}
+
+export function fullSubtitle(size: number): string {
+  return t('fullSub', { size });
+}
+
+/** 数子赢了几目：3.5 → "3.5 目" */
+export function marginText(n: number): string {
+  return t('goMargin', { n: Number.isInteger(n) ? n : n.toFixed(1) });
 }
 
 /** 依次摆出每一手之后的局面，按手数取（回看棋谱时来回拖很快） */
@@ -44,7 +57,7 @@ export class GoTimeline {
 
   position(n: number, showLibs: boolean): Position {
     const s = this.at(n);
-    const taken = s.lastTaken.map((idx) => ({ idx, color: (3 - (s.board[s.last] || BLACK)) as Color }));
+    const taken = s.lastTaken.map((idx) => ({ idx, color: (3 - ((s.last >= 0 && s.board[s.last]) || BLACK)) as Color }));
     const empty: number[] = [];
     const legal = new Set(legalPoints(s));
     for (let i = 0; i < s.board.length; i++) if (!s.board[i] && !legal.has(i)) empty.push(i);
@@ -54,10 +67,15 @@ export class GoTimeline {
 }
 
 /** 棋谱回放用：按手数给出局面（不标气） */
-export function goReplayPosition(moves: readonly number[], size: number): (n: number) => Position {
+export function goReplayPosition(moves: readonly number[], size: number, dead?: readonly number[]): (n: number) => Position {
   const tl = new GoTimeline(size);
   tl.setMoves(moves);
-  return (n) => tl.position(n, false);
+  // 完整围棋数过子：最后一手的局面上画出地盘和死子
+  const owner = dead ? countArea(tl.last.board, size, dead, KOMI).owner : null;
+  return (n) => {
+    const p = tl.position(n, false);
+    return owner && n === moves.length ? { ...p, dead, territory: owner } : p;
+  };
 }
 
 /** 预选点的一句话：能提几子、能不能直接赢、会不会送吃、打劫不能下 */
@@ -70,7 +88,7 @@ export function ghostHint(s: GoState, idx: number, target: number): string | nul
   const n = playGo(u, idx).length;
   if (n) {
     const c = me === BLACK ? t('whiteStones') : t('blackStones');
-    return t('goCanTake', { c, n }) + (u.captures[me] >= target ? t('goCanWin') : '');
+    return t('goCanTake', { c, n }) + (target > 0 && u.captures[me] >= target ? t('goCanWin') : '');
   }
   if (groupAt(u.board, u.size, idx).libs.length === 1) return t('goSelfAtari');
   return null;

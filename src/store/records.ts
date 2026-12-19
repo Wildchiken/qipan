@@ -1,7 +1,7 @@
 // 对局记录：每盘下完存一条在本机，棋谱页列出来，可以打开复盘。
 
 import { replay, type Color, type GameResult, type Rule } from '../game/rules.ts';
-import { isGoSize, isGoTarget, replayGo, type GoCfg } from '../go/rules.ts';
+import { isGoCfg, replayGo, type GoCfg } from '../go/rules.ts';
 
 export type RecordMode = 'ai' | 'online' | 'local';
 
@@ -26,8 +26,10 @@ export interface GameRecord {
   rated?: boolean;
   /** 棋种：没有就是五子棋 */
   game?: 'go';
-  /** 吃子围棋：路数和目标 */
+  /** 围棋：路数和目标（目标 0 是完整围棋） */
   go?: GoCfg;
+  /** 完整围棋：终局时点掉的死子 */
+  dead?: number[];
   startedAt: number;
   endedAt: number;
 }
@@ -39,7 +41,7 @@ function valid(r: GameRecord): boolean {
   try {
     if (!r || typeof r.id !== 'string' || !Array.isArray(r.moves) || !r.result) return false;
     if (r.game === 'go') {
-      if (!r.go || !isGoSize(r.go.size) || !isGoTarget(r.go.target)) return false;
+      if (!isGoCfg(r.go)) return false;
       replayGo(r.moves, r.go.size);
     } else replay(r.moves, undefined, r.rule === 'renju' ? 'renju' : 'free');
     return ['ai', 'online', 'local'].includes(r.mode);

@@ -44,6 +44,9 @@ export interface Position {
   libs?: number[];
   /** 不能下的点（自杀、打劫） */
   illegal?: number[];
+  /** 完整围棋数子：每个点算谁的、死子 */
+  territory?: Uint8Array | null;
+  dead?: readonly number[] | null;
 }
 
 /** 一组大按钮让玩家选（Swap2 选颜色） */
@@ -114,6 +117,8 @@ export interface GameViewModel {
   stamp?: { key: number; text: string } | null;
   /** 预选点的一句提示（"这里能提掉白棋 3 子"） */
   ghostHint?: (idx: number) => string | null;
+  /** 完整围棋点死子：点棋盘上的子切换死活 */
+  onPick?: ((idx: number) => void) | null;
   /** 快捷短语 */
   phrases?: { items: { k: string; label: string }[]; onSay: (k: string) => void; disabled?: boolean } | null;
 }
@@ -159,6 +164,7 @@ export class GameScreen {
       onGhostChange: () => this.renderConfirm(),
       confirm: () => settings().confirm,
       onReject: (idx, why) => this.reject(idx, why),
+      onPick: (idx) => this.vm?.onPick?.(idx),
     });
     this.boardWrap.append(this.board.el);
     const back = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('back'), on: { click: () => opts.onBack() } }, icon('back'));
@@ -443,6 +449,9 @@ export class GameScreen {
       libs: live ? pos?.libs ?? null : null,
       taken: pos?.taken ?? null,
       fresh: pos ? (this.reviewing ? -1 : last) : undefined,
+      territory: pos?.territory ?? null,
+      dead: pos?.dead ?? null,
+      pick: !!vm.onPick && !this.reviewing,
     });
     const st = vm.stamp;
     if (st && st.key !== this.takeKey && !this.reviewing) {
@@ -686,7 +695,7 @@ export class GameScreen {
           type: 'button',
           class: i + 1 === at ? 'mv cur' : 'mv',
           'aria-current': i + 1 === at ? 'step' : false,
-          text: `${i + 1} ${coordName(m, this.size)}`,
+          text: `${i + 1} ${m < 0 ? t('goPass') : coordName(m, this.size)}`,
           on: { click: () => this.showMove(i + 1) },
         }),
       );

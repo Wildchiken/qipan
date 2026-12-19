@@ -154,3 +154,8 @@ npm run deploy
 ## 许可证
 
 [AGPL-3.0](LICENSE)。可以自由使用、修改、自己部署；如果把修改后的版本做成网站给别人用，也要公开修改后的源代码。
+
+用到的第三方东西：
+
+- 完整围棋的电脑用 [KataGo](https://github.com/lightvector/KataGo) 的 g170 b6c96 网络（作者 David J. Wu，网络权重 CC0）。`public/models/kata-b6c96.onnx` 是用 `scripts/katago/convert.py` 从官方 `.bin.gz` 转出来的；输入特征和网络结构照 KataGo 的源码（MIT）重写成 TypeScript，在 `src/go/katago/`。
+- 在浏览器里跑网络用 [onnxruntime-web](https://github.com/microsoft/onnxruntime)（MIT）。

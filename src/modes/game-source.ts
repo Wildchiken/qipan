@@ -25,6 +25,8 @@ export interface GameSource {
   openEnd: number;
   /** 吃子围棋：路数和目标（没有就是五子棋） */
   go?: GoCfg;
+  /** 完整围棋：终局确认的死子 */
+  dead?: number[];
   /** 分析页返回到哪 */
   back: string;
   /** 分析页地址 */
@@ -48,6 +50,7 @@ export function sourceFromRecord(r: GameRecord): GameSource {
     rule: r.rule ?? 'free',
     openEnd: r.rule === 'renju' ? (r.openEnd ?? Math.min(3, r.moves.length)) : 0,
     go: r.game === 'go' ? r.go : undefined,
+    dead: r.dead,
     back: `/records/${encodeURIComponent(r.id)}`,
     analysisPath: `/records/${encodeURIComponent(r.id)}/analysis`,
   };
@@ -63,6 +66,7 @@ export function sourceFromShared(code: string, g: SharedGame): GameSource {
     rule: g.rule ?? 'free',
     openEnd: g.openEnd ?? 0,
     go: g.go,
+    dead: g.dead,
     back: `/g/${code}`,
     analysisPath: `/g/${code}/analysis`,
   };
@@ -77,7 +81,7 @@ export function sideName(src: GameSource, c: Color): string {
 }
 
 export function shareCode(src: GameSource): string {
-  return encodeGame({ moves: src.moves, result: src.result, black: src.black, white: src.white, date: src.date, rule: src.rule, openEnd: src.openEnd, go: src.go });
+  return encodeGame({ moves: src.moves, result: src.result, black: src.black, white: src.white, date: src.date, rule: src.rule, openEnd: src.openEnd, go: src.go, dead: src.dead });
 }
 
 /** 对局结束后的"复盘分析""分享"两个按钮（人机、同屏、联机共用） */

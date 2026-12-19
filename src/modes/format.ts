@@ -11,6 +11,10 @@ export function endHowText(r: GameResult | null, target?: number): string {
       return t('goByCapture', { n: target ?? 0 });
     case 'noMoves':
       return t('goNoMoves');
+    case 'score': {
+      const m = Math.abs(r.margin ?? 0);
+      return t('goByScore', { n: Number.isInteger(m) ? m : m.toFixed(1) });
+    }
     case 'five':
       return t('byFive');
     case 'resign':

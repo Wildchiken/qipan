@@ -2,11 +2,15 @@
 // - 页面：先上网拿最新的，3 秒拿不到或断网就用缓存里的。
 // - 带指纹的脚本、样式，纸纹、图标：先用缓存。
 // - 字体：用到哪个存哪个（全部预存要 1MB 多，没必要）；换版本时清空重存。
+// - 围棋电脑（KataGo 模型和推理引擎，约 8MB）：第一次下完整围棋时才下载，存进单独的缓存，
+//   换版本也不清（文件名带版本或指纹，换了内容名字就变），只删掉用不到的旧文件。
 // - /api/（联机、匹配）不经过这里，断网时页面自己会提示连不上。
 const VERSION = '__VERSION__';
 const PRECACHE = __PRECACHE__;
 const CACHE = `qipan-${VERSION}`;
 const RUNTIME = 'qipan-runtime';
+const ENGINE = 'qipan-engine';
+const isEngine = (path) => path.startsWith('/models/') || path.endsWith('.wasm');
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -21,7 +25,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       // 只留这一版和上一版：还开着的旧页面可能还要按需加载上一版的脚本（比如电脑对弈的线程）
-      const names = (await caches.keys()).filter((n) => n.startsWith('qipan-') && n !== RUNTIME);
+      const names = (await caches.keys()).filter((n) => n.startsWith('qipan-') && n !== RUNTIME && n !== ENGINE);
       const old = names.filter((n) => n !== CACHE);
       for (const n of old.slice(0, -1)) await caches.delete(n);
       // 字体等按需缓存的文件可能换过内容，换版本时清掉重新存
@@ -67,6 +71,29 @@ async function asset(req) {
   return res;
 }
 
+async function engine(event, path) {
+  const req = event.request;
+  const cache = await caches.open(ENGINE);
+  const hit = await cache.match(req, { ignoreSearch: true });
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok) {
+    // 边下边交给页面（显示进度），下完再存；同类的旧文件（换过指纹的引擎）删掉，只留这一份
+    const copy = res.clone();
+    const model = path.startsWith('/models/');
+    event.waitUntil(
+      (async () => {
+        await cache.put(req, copy);
+        for (const k of await cache.keys()) {
+          const p = new URL(k.url).pathname;
+          if (p !== path && (model ? p.startsWith('/models/') : p.endsWith('.wasm'))) await cache.delete(k);
+        }
+      })(),
+    );
+  }
+  return res;
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -74,6 +101,10 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   if (req.mode === 'navigate') {
     event.respondWith(page(req));
+    return;
+  }
+  if (isEngine(url.pathname)) {
+    event.respondWith(engine(event, url.pathname));
     return;
   }
   event.respondWith(asset(req));

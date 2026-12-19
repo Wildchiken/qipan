@@ -28,6 +28,12 @@ export interface BoardState {
   taken?: readonly { idx: number; color: Color }[] | null;
   /** 明确指定刚落下的一颗（围棋提子后子数会变少，猜不准）；-1 表示没有 */
   fresh?: number;
+  /** 围棋数子：每个点算谁的（0 不算），空点和死子上画小方块 */
+  territory?: Uint8Array | null;
+  /** 围棋数子：死子（画成半透明） */
+  dead?: readonly number[] | null;
+  /** 点死子模式：点任何一个点都交给 onPick，不落子 */
+  pick?: boolean;
 }
 
 export interface BoardNote {
@@ -44,6 +50,8 @@ export interface BoardOptions {
   onReject?: (idx: number, why: 'banned' | 'illegal') => void;
   /** 只展示（首页插画等）：不响应点击、不出声 */
   still?: boolean;
+  /** 点死子模式下点了一个点 */
+  onPick?: (idx: number) => void;
 }
 
 /** 星位：五子棋 15 路三三和天元；围棋按路数 */
@@ -274,6 +282,19 @@ export class BoardView {
       if (stones[t.idx]) continue;
       this.marksEl.append(this.stone(t.color, t.idx, 'taken'));
     }
+    const dead = new Set(this.state.dead ?? []);
+    if (dead.size) for (const el of this.stonesEl.children) if (dead.has(Number((el as HTMLElement).dataset.i))) el.classList.add('dead');
+    const terr = this.state.territory;
+    if (terr) {
+      for (let i = 0; i < terr.length; i++) {
+        if (!terr[i] || (stones[i] && !dead.has(i))) continue;
+        const m = document.createElement('span');
+        m.className = `terr ${terr[i] === BLACK ? 'b' : 'w'}`;
+        m.setAttribute('style', this.pos(i));
+        this.marksEl.append(m);
+      }
+    }
+    this.el.classList.toggle('picking', !!this.state.pick);
     const atari = new Set(this.state.atari ?? []);
     for (const el of this.stonesEl.children) {
       const i = Number((el as HTMLElement).dataset.i);
@@ -343,6 +364,12 @@ export class BoardView {
   private bindPointer(): void {
     const el = this.el;
     el.addEventListener('pointerdown', (e) => {
+      if (this.state.pick && e.button === 0) {
+        const idx = this.idxFromEvent(e);
+        if (idx >= 0) this.opts.onPick?.(idx);
+        e.preventDefault();
+        return;
+      }
       if (this.state.turn === null || e.button > 0) return;
       const idx = this.idxFromEvent(e);
       if (idx < 0) return;

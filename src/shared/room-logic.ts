@@ -3,7 +3,7 @@
 // 所有时间都由调用方传入 now（毫秒）。
 
 import { BLACK, WHITE, colorOfMove, legalFor, replay, type Color, type GameResult } from '../game/rules.ts';
-import { captureResult, isGoSize, isGoTarget, isLegal, replayGo } from '../go/rules.ts';
+import { captureResult, isGoCfg, isGoTarget, isLegal, replayGo } from '../go/rules.ts';
 import {
   isTimeControl,
   tcMs,
@@ -212,7 +212,7 @@ export function configure(s: RoomState, cfg: Partial<RoomCfg>): void {
   if (cfg.tc === null || isTimeControl(cfg.tc)) s.cfg.tc = cfg.tc;
   if (cfg.rule === 'free' || cfg.rule === 'renju') s.cfg.rule = cfg.rule;
   // 吃子围棋：没有禁手和 Swap2
-  if (cfg.go && isGoSize(cfg.go.size) && isGoTarget(cfg.go.target)) {
+  if (cfg.go && isGoCfg(cfg.go) && isGoTarget(cfg.go.target)) {
     s.cfg.go = { size: cfg.go.size, target: cfg.go.target };
     s.cfg.rule = 'free';
   }

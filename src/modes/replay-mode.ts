@@ -12,6 +12,7 @@ import type { Navigate, Screen } from './types.ts';
 import { finishedGameActions } from './game-source.ts';
 import { goReplayPosition, goSubtitle } from '../go/view.ts';
 import { startNewGoGame, loadGoSettings } from '../go/go-mode.ts';
+import { isFullLevel } from '../go/katago/engine.ts';
 
 export class ReplayMode implements Screen {
   readonly el: HTMLElement;
@@ -75,8 +76,11 @@ export class ReplayMode implements Screen {
         label: t('playAgainLevel'),
         primary: true,
         onClick: () => {
-          startNewGoGame('ai', { ...loadGoSettings(), ...go, level: r.level === 2 || r.level === 3 ? r.level : 1 });
-          this.nav('/go/ai');
+          const full = go.target === 0;
+          const st = loadGoSettings();
+          if (full) startNewGoGame('ai', { ...st, fullSize: go.size, fullLevel: isFullLevel(r.level) ? r.level : 2 }, true);
+          else startNewGoGame('ai', { ...st, ...go, level: r.level === 2 || r.level === 3 ? r.level : 1 }, false);
+          this.nav(full ? '/go/full/ai' : '/go/ai');
         },
       });
     } else if (r.mode === 'ai') {
@@ -101,7 +105,7 @@ export class ReplayMode implements Screen {
     this.screen.render({
       title: `${t('tabRecords')} · ${recordTitle(r)}`,
       subtitle: go ? goSubtitle(go.size, go.target) : recordRuleText(r) || undefined,
-      positionAt: go ? goReplayPosition(r.moves, go.size) : undefined,
+      positionAt: go ? goReplayPosition(r.moves, go.size, r.dead) : undefined,
       docTitle: go ? `${t('tabRecords')} · ${recordTitle(r)} · ${t('gameGo')}` : undefined,
       moves: r.moves,
       result: res,

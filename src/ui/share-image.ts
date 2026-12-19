@@ -78,7 +78,8 @@ function mulberry(seed: number): () => number {
   };
 }
 
-function board(ctx: CanvasRenderingContext2D, x0: number, y0: number, size: number, moves: readonly number[], rule: Rule, go?: GoCfg): void {
+function board(ctx: CanvasRenderingContext2D, x0: number, y0: number, size: number, moves: readonly number[], rule: Rule, go?: GoCfg, deadList?: readonly number[]): void {
+  const dead = new Set(deadList ?? []);
   const SIZE = go?.size ?? FIVE_SIZE;
   const M = 1.05;
   const span = SIZE - 1 + M * 2;
@@ -150,6 +151,8 @@ function board(ctx: CanvasRenderingContext2D, x0: number, y0: number, size: numb
   placed.forEach(([m, black]) => {
     const [cx, cy] = at(m);
     ctx.save();
+    // 数子时判成死子的：画淡一些
+    if (dead.has(m)) ctx.globalAlpha = 0.4;
     ctx.shadowColor = 'rgba(40, 28, 12, 0.38)';
     ctx.shadowBlur = r * 0.35;
     ctx.shadowOffsetY = r * 0.14;
@@ -259,7 +262,7 @@ export async function drawShareImage(src: GameSource, url: string): Promise<HTML
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
   ctx.font = `${zh ? 148 : 96}px ${zh ? BRUSH : SERIF}`;
-  ctx.fillText(src.go ? t('goTitle') : t('imgTitle'), 96, 214);
+  ctx.fillText(src.go ? (src.go.target === 0 ? t('goFullTitle') : t('goTitle')) : t('imgTitle'), 96, 214);
 
   // 黑方 执黑 对 白方 执白
   const b = sideName(src, BLACK);
@@ -292,7 +295,7 @@ export async function drawShareImage(src: GameSource, url: string): Promise<HTML
   const bs = 768;
   const bx = (W - bs) / 2;
   const by = 330;
-  board(ctx, bx, by, bs, src.moves, src.rule, src.go);
+  board(ctx, bx, by, bs, src.moves, src.rule, src.go, src.dead);
   const sealText = resultSealText(src);
   if (sealText) seal(ctx, bx + bs - 60 - 168, by + bs + 32 - 168, 168, sealText);
 

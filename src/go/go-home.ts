@@ -10,11 +10,12 @@ import { BLACK, WHITE } from '../game/rules.ts';
 import { newRoomId } from '../modes/online-mode.ts';
 import type { Navigate, Screen } from '../modes/types.ts';
 import { GO_LEVELS } from './ai.ts';
-import { GO_SIZES, GO_TARGETS, replayGo } from './rules.ts';
+import { FULL_SIZES, GO_SIZES, GO_TARGETS, replayGo } from './rules.ts';
+import { FULL_LEVELS } from './katago/engine.ts';
 import { loadGoSettings, saveGoSettings, startNewGoGame, unfinishedGo, type GoSettings } from './go-mode.ts';
-import { goLevelName } from './view.ts';
+import { fullLevelName, goLevelName } from './view.ts';
 
-type Panel = 'ai' | 'friend' | 'local' | null;
+type Panel = 'ai' | 'friend' | 'local' | 'full' | null;
 
 /** 按棋谱坐标（a1 在左下）摆子 */
 function place(size: number, black: string, white: string): Uint8Array {
@@ -28,8 +29,10 @@ function place(size: number, black: string, white: string): Uint8Array {
 
 export class GoHome implements Screen {
   readonly el = h('main', { class: 'page home go-home' });
-  private open: Panel = 'ai';
   private st: GoSettings = loadGoSettings();
+  private open: Panel = this.st.rule === 'full' ? 'full' : 'ai';
+  /** 完整围棋的对手：电脑还是同屏 */
+  private fullVs: 'ai' | 'local' = 'ai';
   private readonly art: BoardView;
   private readonly intro: BoardView;
 
@@ -97,7 +100,7 @@ export class GoHome implements Screen {
           (v) => this.set({ level: v }),
         ),
         this.startBtn('start-go-ai', t('start'), () => {
-          startNewGoGame('ai', this.st);
+          startNewGoGame('ai', this.st, false);
           this.nav('/go/ai');
         }),
       );
@@ -108,8 +111,53 @@ export class GoHome implements Screen {
         { class: 'setup' },
         this.sizeTarget(),
         this.startBtn('start-go-local', t('start'), () => {
-          startNewGoGame('local', this.st);
+          startNewGoGame('local', this.st, false);
           this.nav('/go/local');
+        }),
+      );
+    }
+    if (p === 'full') {
+      const ai = this.fullVs === 'ai';
+      return h(
+        'div',
+        { class: 'setup' },
+        h(
+          'div',
+          { class: 'field-row' },
+          segmented(
+            t('goOpponent'),
+            'full-vs',
+            [
+              { value: 'ai' as const, text: t('computerShort') },
+              { value: 'local' as const, text: t('playLocal') },
+            ],
+            this.fullVs,
+            (v) => {
+              this.fullVs = v;
+              this.render();
+            },
+          ),
+          segmented(
+            t('goBoardSize'),
+            'full-sizes',
+            FULL_SIZES.map((n) => ({ value: n, text: t('goSizeName', { n }) })),
+            this.st.fullSize,
+            (v) => this.set({ fullSize: v }),
+          ),
+        ),
+        ai
+          ? segmented(
+              t('level'),
+              'full-levels',
+              FULL_LEVELS.map((n) => ({ value: n, text: fullLevelName(n) })),
+              this.st.fullLevel,
+              (v) => this.set({ fullLevel: v }),
+            )
+          : null,
+        h('p', { class: 'setup-note', text: t('goFullRulesNote') + (ai ? ' ' + t('goFullDownload') : '') }),
+        this.startBtn(ai ? 'start-go-full-ai' : 'start-go-full-local', t('start'), () => {
+          startNewGoGame(this.fullVs, this.st, true);
+          this.nav(ai ? '/go/full/ai' : '/go/full/local');
         }),
       );
     }
@@ -150,11 +198,21 @@ export class GoHome implements Screen {
   }
 
   private resumeCard(): HTMLElement | null {
-    const ai = unfinishedGo('ai');
-    const local = ai ? null : unfinishedGo('local');
-    const u = ai ?? local;
-    if (!u) return null;
-    const text = `${t('goTitle')} · ${ai ? goLevelName(u.level) : t('playLocal')} · ${t('moveNo', { n: u.moves.length + 1 })}`;
+    // 依次找：吃子人机、吃子同屏、完整围棋人机、完整围棋同屏
+    const found = (
+      [
+        ['ai', false, '/go/ai'],
+        ['local', false, '/go/local'],
+        ['ai', true, '/go/full/ai'],
+        ['local', true, '/go/full/local'],
+      ] as const
+    )
+      .map(([kind, full, path]) => ({ kind, full, path, u: unfinishedGo(kind, full) }))
+      .find((x) => x.u);
+    if (!found?.u) return null;
+    const { u, kind, full, path } = found;
+    const who = kind === 'ai' ? (full ? fullLevelName(u.level) : goLevelName(u.level)) : t('playLocal');
+    const text = `${full ? t('goFullTitle') : t('goTitle')} · ${who} · ${t('moveNo', { n: u.moves.length + 1 })}`;
     const sub = h('span', { class: 'resume-sub', text });
     if (u.yourTurn) sub.append(h('span', { class: 'red', text: ` · ${t('yourTurn')}` }));
     let stones: Uint8Array | undefined;
@@ -165,7 +223,7 @@ export class GoHome implements Screen {
     }
     return h(
       'button',
-      { type: 'button', class: 'resume', 'data-action': 'resume', on: { click: () => this.nav(ai ? '/go/ai' : '/go/local') } },
+      { type: 'button', class: 'resume', 'data-action': 'resume', on: { click: () => this.nav(path) } },
       h('span', { class: 'resume-art' }, miniBoard(u.moves, u.size, stones)),
       h('span', { class: 'resume-text' }, h('span', { class: 'resume-title', text: t('resume') }), sub),
       icon('arrow'),
@@ -202,13 +260,8 @@ export class GoHome implements Screen {
         this.open === 'friend' ? this.panel('friend') : null,
         this.row('local', no[2], t('playLocal'), t('goLocalSub')),
         this.open === 'local' ? this.panel('local') : null,
-        h(
-          'div',
-          { class: 'mode-row soon', 'aria-disabled': 'true' },
-          h('span', { class: 'mode-no', 'aria-hidden': 'true', text: no[3] }),
-          h('span', { class: 'mode-text' }, h('span', { class: 'mode-title', text: t('goFull') }), h('span', { class: 'mode-sub', text: t('goFullSub') })),
-          h('span', { class: 'soon-tag', text: t('goSoon') }),
-        ),
+        this.row('full', no[3], t('goFull'), t('goFullSub')),
+        this.open === 'full' ? this.panel('full') : null,
       ),
       h('footer', { class: 'foot' }, h('p', { text: t('goRulesNote') })),
       tabBar('play', this.nav),
