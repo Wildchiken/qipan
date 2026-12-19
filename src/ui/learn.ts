@@ -1,0 +1,238 @@
+// 新手教程页（/learn/gomoku/1）和规则说明页（/rules/gomoku）。
+
+import { h } from './dom.ts';
+import { icon } from './icons.ts';
+import { BoardView, miniBoard, type BoardNote } from './board.ts';
+import { tabBar } from './tabbar.ts';
+import { playCapture, playResult } from './sound.ts';
+import { getLang, t } from '../i18n.ts';
+import { settings } from '../store/settings.ts';
+import { LESSONS, at, type Lesson, type Text } from '../puzzles/lessons.ts';
+import { RULES } from '../puzzles/rules-text.ts';
+import { PuzzleSession } from '../puzzles/session.ts';
+import type { PuzzleGame } from '../puzzles/data.ts';
+import type { Navigate, Screen } from '../modes/types.ts';
+
+const tx = (x: Text) => (getLang() === 'zh' ? x.zh : x.en);
+
+function lessonPuzzle(l: Lesson, game: PuzzleGame) {
+  const size = l.size;
+  const target = l.target ? at(l.target, size) : undefined;
+  return {
+    id: 'lesson',
+    game,
+    size,
+    b: l.b.map((x) => at(x, size)),
+    w: l.w.map((x) => at(x, size)),
+    steps: l.steps ?? 1,
+    line: [],
+    target,
+    count: 1,
+    level: 1 as const,
+  };
+}
+
+function lessonStones(l: Lesson): Uint8Array {
+  const st = new Uint8Array(l.size * l.size);
+  for (const x of l.b) st[at(x, l.size)] = 1;
+  for (const x of l.w) st[at(x, l.size)] = 2;
+  return st;
+}
+
+export class LessonScreen implements Screen {
+  readonly el = h('main', { class: 'page learn' });
+  private readonly lessons: Lesson[];
+  private readonly lesson: Lesson;
+  private readonly board: BoardView;
+  private readonly boardWrap = h('div', { class: 'board-wrap' });
+  private session: PuzzleSession | null = null;
+  private stones: Uint8Array;
+  private last = -1;
+  private ok = false;
+  private msg = '';
+  private wrongAt = -1;
+  private busy = false;
+  private taken: { idx: number; color: 1 | 2 }[] = [];
+  private timers: number[] = [];
+
+  constructor(
+    private readonly nav: Navigate,
+    private readonly game: PuzzleGame,
+    n: number,
+  ) {
+    this.lessons = LESSONS[game];
+    this.lesson = this.lessons[Math.min(Math.max(n, 1), this.lessons.length) - 1];
+    this.board = new BoardView(this.lesson.size, { onPlay: (i) => this.onPlay(i), confirm: () => settings().confirm });
+    this.boardWrap.append(this.board.el);
+    this.stones = lessonStones(this.lesson);
+    this.reset();
+  }
+
+  rerender(): void {
+    this.render();
+  }
+
+  dispose(): void {
+    for (const x of this.timers) clearTimeout(x);
+  }
+
+  private reset(): void {
+    this.session = this.lesson.mode === 'puzzle' ? new PuzzleSession(lessonPuzzle(this.lesson, this.game)) : null;
+    this.stones = lessonStones(this.lesson);
+    this.last = -1;
+    this.ok = false;
+    this.msg = '';
+    this.taken = [];
+    this.render();
+  }
+
+  private wrong(idx: number): void {
+    this.wrongAt = idx;
+    this.busy = true;
+    this.msg = t('learnWrong');
+    this.render();
+    this.boardWrap.classList.remove('nope');
+    void this.boardWrap.offsetWidth;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.boardWrap.classList.add('nope');
+    this.timers.push(
+      window.setTimeout(() => {
+        this.wrongAt = -1;
+        this.busy = false;
+        this.render();
+      }, 650),
+    );
+  }
+
+  private onPlay(idx: number): void {
+    if (this.ok || this.busy) return;
+    const l = this.lesson;
+    if (l.mode === 'point') {
+      if (this.stones[idx]) return;
+      if (!(l.accept ?? []).some((x) => at(x, l.size) === idx)) return this.wrong(idx);
+      this.stones[idx] = 1;
+      this.last = idx;
+      this.ok = true;
+      this.msg = '';
+      this.render();
+      this.timers.push(window.setTimeout(() => playResult('win'), 300));
+      return;
+    }
+    const s = this.session!;
+    const r = s.play(idx);
+    if (r.kind === 'illegal') return;
+    if (r.kind === 'wrong') return this.wrong(idx);
+    this.stones = s.stones();
+    this.last = s.last;
+    this.taken = r.taken;
+    if (r.taken.length) playCapture(r.taken.length);
+    if (r.kind === 'solved') {
+      this.ok = true;
+      this.msg = '';
+      this.timers.push(window.setTimeout(() => playResult('win'), 300));
+    } else this.msg = t('learnGood');
+    this.render();
+  }
+
+  private render(): void {
+    const l = this.lesson;
+    const count = this.lessons.length;
+    const k = this.lessons.indexOf(l);
+    const notes: BoardNote[] = this.ok || this.session?.moves.length ? [] : (l.ring ?? []).map((x) => ({ idx: at(x, l.size), kind: 'ring', label: '' }));
+    const stones = this.stones.slice();
+    if (this.wrongAt >= 0) stones[this.wrongAt] = 1;
+    this.board.update({
+      stones,
+      last: this.wrongAt >= 0 ? this.wrongAt : this.last,
+      fresh: this.wrongAt >= 0 ? this.wrongAt : this.last,
+      turn: this.ok || this.busy ? null : 1,
+      notes,
+      atari: this.session && this.game === 'go' ? this.session.targetStones() : null,
+      taken: this.taken,
+    });
+    const close = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('learnExit'), on: { click: () => this.nav('/puzzles') } }, icon('close'));
+    const bar = h(
+      'div',
+      { class: 'learn-progress', role: 'img', 'aria-label': t('learnOf', { n: k + 1, m: count }) },
+      ...this.lessons.map((_, i) => h('i', { class: i < k ? 'past' : i === k ? (this.ok ? 'past' : 'cur') : '' })),
+    );
+    const prev = k > 0 ? h('button', { type: 'button', class: 'btn line-btn', text: t('learnPrev'), on: { click: () => this.nav(`/learn/${this.game}/${k}`) } }) : null;
+    const nextLabel = k + 1 < count ? t('learnNext') : t('learnToPuzzles');
+    const next = h('button', {
+      type: 'button',
+      class: this.ok ? 'btn seal-btn' : 'btn line-btn',
+      text: nextLabel,
+      on: { click: () => this.nav(k + 1 < count ? `/learn/${this.game}/${k + 2}` : '/puzzles') },
+    });
+    const card = this.ok
+      ? h('section', { class: 'learn-task done' }, h('p', { class: 'learn-task-title', text: t('learnDone') }), h('p', { text: tx(l.done) }))
+      : h(
+          'section',
+          { class: 'learn-task' },
+          h('p', { class: 'learn-task-title', text: t('learnTry') }),
+          h('p', { text: tx(l.task) }),
+          this.msg ? h('p', { class: 'learn-msg', role: 'status', text: this.msg }) : null,
+        );
+    this.el.replaceChildren(
+      h('header', { class: 'learn-head' }, close, bar, h('span', { class: 'learn-count', text: `${k + 1} / ${count}` })),
+      h(
+        'div',
+        { class: 'learn-body' },
+        h('section', { class: 'learn-text' }, h('p', { class: 'learn-kicker', text: tx(l.kicker) }), h('h1', { text: tx(l.title) }), h('p', { text: tx(l.body) })),
+        this.boardWrap,
+        h('div', { class: 'learn-side' }, card, h('div', { class: 'btn-row learn-nav' }, prev, this.ok ? null : h('button', { type: 'button', class: 'btn text-btn', text: t('learnReset'), on: { click: () => this.reset() } }), next)),
+      ),
+      tabBar('puzzles', this.nav),
+    );
+    document.title = `${tx(l.title)} · ${t('siteName')}`;
+  }
+}
+
+export class RulesScreen implements Screen {
+  readonly el = h('main', { class: 'page rules' });
+
+  constructor(
+    private readonly nav: Navigate,
+    private readonly game: PuzzleGame,
+  ) {
+    this.render();
+  }
+
+  rerender(): void {
+    this.render();
+  }
+
+  dispose(): void {
+    // 无
+  }
+
+  private render(): void {
+    const r = RULES[this.game];
+    const back = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('back'), on: { click: () => this.nav('/puzzles') } }, icon('back'));
+    const fig = (i: number) => {
+      const l = LESSONS[this.game][i];
+      if (!l) return null;
+      return h('figure', { class: 'rules-fig' }, miniBoard([], l.size, lessonStones(l)), h('figcaption', { text: tx(l.title) }));
+    };
+    const other: PuzzleGame = this.game === 'gomoku' ? 'go' : 'gomoku';
+    this.el.replaceChildren(
+      h('header', { class: 'bar' }, back, h('div', { class: 'bar-mid' }, h('p', { class: 'title', text: tx(r.title) })), h('span', { class: 'icon-btn ghost' })),
+      h(
+        'article',
+        { class: 'rules-body' },
+        h('h1', { text: tx(r.title) }),
+        h('p', { class: 'rules-intro', text: tx(r.intro) }),
+        ...r.sections.map((sec) =>
+          h('section', null, h('h2', { text: tx(sec.title) }), ...sec.body.map((b) => h('p', { text: tx(b) })), sec.figure !== undefined ? fig(sec.figure) : null),
+        ),
+        h(
+          'div',
+          { class: 'btn-row rules-actions' },
+          h('button', { type: 'button', class: 'btn seal-btn', text: t('rulesToLessons'), on: { click: () => this.nav(`/learn/${this.game}/1`) } }),
+          h('button', { type: 'button', class: 'btn line-btn', text: other === 'go' ? t('rulesGo') : t('rulesGomoku'), on: { click: () => this.nav(`/rules/${other}`) } }),
+        ),
+      ),
+      tabBar('puzzles', this.nav),
+    );
+    document.title = `${tx(r.title)} · ${t('siteName')}`;
+  }
+}

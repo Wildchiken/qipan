@@ -21,6 +21,7 @@ export const icons = {
   last: wrap('<path d="M18 5v14"/><path d="M6 5l7 7-7 7"/>'),
   close: wrap('<path d="M6 6l12 12M18 6 6 18"/>'),
   play: wrap('<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/><circle cx="15" cy="9" r="2.4" fill="currentColor"/>'),
+  puzzles: wrap('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'),
   records: wrap('<path d="M5 3h11l3 3v15H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>'),
   me: wrap('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'),
   libs: wrap('<circle cx="12" cy="12" r="4.2" fill="currentColor"/><circle cx="12" cy="3.6" r="1.3"/><circle cx="12" cy="20.4" r="1.3"/><circle cx="3.6" cy="12" r="1.3"/><circle cx="20.4" cy="12" r="1.3"/>'),

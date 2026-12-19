@@ -265,7 +265,7 @@ function scene(run: Run, app: HTMLElement, oldEl: HTMLElement, newEl: HTMLElemen
   // ⑤ 五子棋 ⇄ 围棋
   if (oldEl.matches('.page.home') && newEl.matches('.page.home') && info.from !== info.to) return kind(run, oldEl, newEl);
   // ⑥ 三个主页面之间：墨晕
-  const tabPage = (el: HTMLElement) => el.matches('.page.home, .page.records, .page.me');
+  const tabPage = (el: HTMLElement) => el.matches('.page.home, .page.puzzles, .page.records, .page.me');
   if (tabPage(oldEl) && tabPage(newEl)) return ink(run, oldEl, newEl, info);
   // ①②③④ 棋盘跟着走
   const src = boardIn(oldEl, info.from, true);
@@ -279,8 +279,8 @@ function boardIn(el: HTMLElement, from: string, isOld: boolean): HTMLElement | n
   const cands: (Element | null)[] = [];
   if (isOld) {
     const t = recentTap();
-    const row = t?.el.closest('.rec, .resume');
-    if (row && el.contains(row)) cands.push(row.querySelector('.rec-art, .resume-art'));
+    const row = t?.el.closest('.rec, .resume, .pz-card');
+    if (row && el.contains(row)) cands.push(row.querySelector('.rec-art, .resume-art, .pz-art'));
   } else {
     // 从回放回到棋谱列表：找到那一行
     const id = from.match(/^\/records\/([^/]+)/)?.[1];
@@ -541,7 +541,7 @@ function kind(run: Run, oldEl: HTMLElement, newEl: HTMLElement): void {
 // ---------- ⑥ 换标签：纸页按标签的方向平移，点下去的地方洇开一滴淡墨 ----------
 // 只动位移和透明度；那滴墨是预先画好的径向渐变，整块缩放、淡出，不重画。
 
-const tabIndex = (path: string) => (path.startsWith('/records') ? 1 : path.startsWith('/me') ? 2 : 0);
+const tabIndex = (path: string) => (path.startsWith('/puzzles') ? 1 : path.startsWith('/records') ? 2 : path.startsWith('/me') ? 3 : 0);
 
 function ink(run: Run, oldEl: HTMLElement, newEl: HTMLElement, info: SwapInfo): void {
   bars(run, oldEl, newEl);

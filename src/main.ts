@@ -14,6 +14,9 @@ import { h } from './ui/dom.ts';
 import { emptyState } from './ui/empty.ts';
 import { RecordsScreen } from './ui/records.ts';
 import { MeScreen } from './ui/me.ts';
+import { PuzzlesScreen } from './ui/puzzles.ts';
+import { PuzzleScreen } from './ui/puzzle-screen.ts';
+import { LessonScreen, RulesScreen } from './ui/learn.ts';
 import { ReplayMode } from './modes/replay-mode.ts';
 import { applyTheme } from './store/settings.ts';
 import { SharedMode } from './modes/shared-mode.ts';
@@ -63,6 +66,9 @@ function route(back: boolean): void {
   const room = path.match(/^\/r\/([^/]+)$/);
   const recAnalysis = path.match(/^\/records\/([^/]+)\/analysis$/);
   const shared = path.match(/^\/g\/([A-Za-z0-9_-]+)(\/analysis)?$/);
+  const puzzle = path.match(/^\/puzzles\/([a-z0-9]+)$/);
+  const learn = path.match(/^\/learn\/(gomoku|go)\/(\d+)$/);
+  const rules = path.match(/^\/rules\/(gomoku|go)$/);
   if (path === '/') current = new HomeScreen(navigate);
   else if (path === '/go') current = new GoHome(navigate);
   else if (path === '/go/ai') current = new GoMode(navigate, 'ai');
@@ -80,6 +86,10 @@ function route(back: boolean): void {
     current = g && !g.go ? new AnalysisScreen(navigate, sourceFromShared(shared[1], g)) : new SharedMode(navigate, shared[1]);
   }
   else if (path === '/me') current = new MeScreen(navigate);
+  else if (path === '/puzzles') current = new PuzzlesScreen(navigate);
+  else if (puzzle) current = new PuzzleScreen(navigate, puzzle[1]);
+  else if (learn) current = new LessonScreen(navigate, learn[1] as 'gomoku' | 'go', Number(learn[2]));
+  else if (rules) current = new RulesScreen(navigate, rules[1] as 'gomoku' | 'go');
   else if (path === '/match') current = new MatchScreen(navigate, parseMatchTc(new URLSearchParams(location.search).get('tc')?.replace(' ', '+') ?? null));
   else if (room && ROOM_ID_RE.test(room[1])) {
     const q = new URLSearchParams(location.search);

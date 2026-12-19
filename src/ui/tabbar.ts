@@ -1,4 +1,4 @@
-// 主导航：对弈 / 棋谱 / 我的（题目在第四阶段加上）。
+// 主导航：对弈 / 题目 / 棋谱 / 我的。
 // 手机上是底部标签栏；电脑宽度（≥1024）变成设计稿里左侧的竖排导航，顶上加印章。
 
 import { h } from './dom.ts';
@@ -6,10 +6,10 @@ import { icon } from './icons.ts';
 import { t } from '../i18n.ts';
 import type { Navigate } from '../modes/types.ts';
 
-export type Tab = 'play' | 'records' | 'me';
+export type Tab = 'play' | 'puzzles' | 'records' | 'me';
 
 export function tabBar(active: Tab | null, nav: Navigate): HTMLElement {
-  const item = (tab: Tab, path: string, ic: 'play' | 'records' | 'me', label: string) =>
+  const item = (tab: Tab, path: string, ic: 'play' | 'puzzles' | 'records' | 'me', label: string) =>
     h(
       'a',
       {
@@ -47,6 +47,7 @@ export function tabBar(active: Tab | null, nav: Navigate): HTMLElement {
       t('brandSeal'),
     ),
     item('play', '/', 'play', t('tabPlay')),
+    item('puzzles', '/puzzles', 'puzzles', t('tabPuzzles')),
     item('records', '/records', 'records', t('tabRecords')),
     item('me', '/me', 'me', t('tabMe')),
   );

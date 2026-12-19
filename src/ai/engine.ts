@@ -177,6 +177,22 @@ export class Engine {
     moves.forEach((m, n) => this.place(this.pad(m), n % 2 === 0 ? 1 : 2));
   }
 
+  /** 直接摆子（题目用）：黑白各一组，不按手顺 */
+  setStones(black: readonly number[], white: readonly number[]): void {
+    this.reset();
+    for (const m of black) this.place(this.pad(m), 1);
+    for (const m of white) this.place(this.pad(m), 2);
+  }
+
+  /** 在当前局面上落一子 / 撤回一子（题目页按步推进用） */
+  play(i: number, c: Color): void {
+    this.place(this.pad(i), c);
+  }
+
+  undo(): void {
+    this.unplace();
+  }
+
   get moveCount(): number {
     return this.history.length;
   }
@@ -653,6 +669,107 @@ export class Engine {
   findVcf(c: Color, depth = 16, limit = 20000): number {
     const p = this.vcfFrom(c, depth, limit);
     return p < 0 ? -1 : this.unpad(p);
+  }
+
+  // ---------- 连续冲四题：精确求最少几手 ----------
+
+  /**
+   * 轮到 c，能不能在 k 手之内（只算 c 自己的手，最后一手成五）靠连续冲四赢下来。
+   * 每一手都必须是冲四（或活四、双四）；对方只能挡；对方挡出四来要先挡回去，挡回去的那手也必须是冲四。
+   */
+  vcfWithin(c: Color, k: number, limit = 300_000): boolean {
+    this.vcfNodes = 0;
+    this.vcfLimit = limit;
+    this.stepFail.clear();
+    return this.within(c, k);
+  }
+
+  /** 最少几手能连续冲四赢；maxK 手内赢不了返回 -1 */
+  vcfSteps(c: Color, maxK = 9, limit = 300_000): number {
+    for (let k = 1; k <= maxK; k++) if (this.vcfWithin(c, k, limit)) return k;
+    return -1;
+  }
+
+  /** k 手之内能赢的所有第一手（不带边框的下标） */
+  vcfFirstMoves(c: Color, k: number, limit = 300_000): number[] {
+    const out: number[] = [];
+    for (const p of this.vcfCandidates(c)) {
+      this.vcfNodes = 0;
+      this.vcfLimit = limit;
+      this.stepFail.clear();
+      if (this.stepTry(c, p, k)) out.push(this.unpad(p));
+    }
+    return out;
+  }
+
+  /** 落完 c 的一手 i 以后，对方被逼着下哪：对方要挡的五点（活四、双四时挑一个）；没有就是 -1 */
+  forcedReply(c: Color): number {
+    const p = this.firstFive(c - 1);
+    return p < 0 ? -1 : this.unpad(p);
+  }
+
+  private stepFail = new Map<number, number>();
+
+  private vcfCandidates(c: number): number[] {
+    const ci = c - 1;
+    const oi = 2 - c;
+    const own = this.firstFive(ci);
+    if (own >= 0) return [own];
+    if (this.cnt[oi][B_FIVE] > 0) {
+      if (this.cnt[oi][B_FIVE] >= 2) return [];
+      const q = this.firstFive(oi);
+      return this.pflags[ci][q] & F_FOUR ? [q] : [];
+    }
+    const out: number[] = [];
+    for (const p of this.interior) if (this.board[p] === EMPTY && this.pflags[ci][p] & F_FOUR) out.push(p);
+    out.sort((a, b) => this.pscore[ci][b] - this.pscore[ci][a]);
+    return out;
+  }
+
+  private within(c: number, k: number): boolean {
+    if (k <= 0 || ++this.vcfNodes > this.vcfLimit) return false;
+    const ci = c - 1;
+    if (this.firstFive(ci) >= 0) return true;
+    if (k === 1) return false;
+    const key = this.key(c);
+    const failed = this.stepFail.get(key);
+    if (failed !== undefined && failed >= k) return false;
+    for (const p of this.vcfCandidates(c)) {
+      if (this.stepTry(c, p, k)) return true;
+      if (this.vcfNodes > this.vcfLimit) return false;
+    }
+    this.stepFail.set(key, k);
+    return false;
+  }
+
+  /** c 下 p（带边框），对方挡，然后 c 还要在 k-1 手内赢 */
+  private stepTry(c: number, p: number, k: number): boolean {
+    const ci = c - 1;
+    const oi = 2 - c;
+    if (this.board[p] !== EMPTY) return false;
+    this.place(p, c);
+    let ok = false;
+    if (this.fiveMade(p, c)) ok = true;
+    else if (this.cnt[oi][B_FIVE] > 0) ok = false;
+    else if (this.cnt[ci][B_FIVE] >= 2) ok = k >= 2;
+    else if (this.cnt[ci][B_FIVE] === 1) {
+      this.place(this.firstFive(ci), 3 - c);
+      ok = this.within(c, k - 1);
+      this.unplace();
+    }
+    this.unplace();
+    return ok;
+  }
+
+  /** 刚下的 p 是不是已经连成五（或更长） */
+  private fiveMade(p: number, c: number): boolean {
+    for (const d of this.dirs) {
+      let n = 1;
+      for (let q = p + d; this.board[q] === c; q += d) n++;
+      for (let q = p - d; this.board[q] === c; q -= d) n++;
+      if (n >= 5) return true;
+    }
+    return false;
   }
 
   // ---------- 复盘分析 ----------
