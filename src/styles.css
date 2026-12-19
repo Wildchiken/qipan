@@ -795,14 +795,19 @@ p {
 }
 
 .game-tab {
+  /* 两格一样宽、字距一样：切换时只换颜色和粗细，字不挪位置 */
   display: flex;
+  flex: 1 1 0;
   align-items: center;
+  justify-content: center;
+  min-width: 5.6em;
   padding: 0 16px;
   border: 0;
   background: none;
   color: var(--ink-2);
   font-family: var(--serif);
   font-size: 15px;
+  letter-spacing: 2px;
   cursor: pointer;
 }
 
@@ -810,8 +815,6 @@ p {
   background: var(--ink);
   color: var(--paper);
   font-weight: 600;
-  letter-spacing: 2px;
-  padding: 0 18px;
 }
 
 .brand-seal {
@@ -3305,6 +3308,14 @@ a.btn[aria-disabled='true'] {
   }
 }
 
+/* 一段换页的复制件、墨点、朱砂都放在这一层：被下一次换页打断时整层一起淡出 */
+.tx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
 .tx-mark {
   position: fixed;
   z-index: 45;
@@ -3354,10 +3365,12 @@ a.btn[aria-disabled='true'] {
 
 .game-switch.tx-moving .game-tab.tx-lit {
   color: var(--paper);
+  font-weight: 600;
 }
 
 .game-switch.tx-moving .game-tab.tx-dim {
   color: var(--ink-2);
+  font-weight: 400;
 }
 
 /* 换标签时点下去的地方洇开的一滴淡墨：预先画好的径向渐变，只做缩放和淡出 */

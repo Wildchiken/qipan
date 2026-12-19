@@ -25,7 +25,7 @@ import { AnalysisScreen } from './ui/analysis.ts';
 import { GoAnalysisScreen } from './go/go-analysis.ts';
 import { decodeGame } from './game/share-code.ts';
 import { getRecord } from './store/records.ts';
-import { settle, swap, trackTaps } from './ui/transition.ts';
+import { busy, swap, trackTaps } from './ui/transition.ts';
 import { sourceFromRecord, sourceFromShared } from './modes/game-source.ts';
 
 const app = document.getElementById('app')!;
@@ -41,7 +41,8 @@ const trail: string[] = [];
 trail[index] = location.pathname + location.search;
 
 function navigate(path: string): void {
-  if (path === location.pathname + location.search) return route(false);
+  // 再点一下当前这页：换页动画还没放完就不重建页面（重建会让动画一下子跳到结尾）
+  if (path === location.pathname + location.search) return busy() ? undefined : route(false);
   history.replaceState({ ...history.state, i: index, y: window.scrollY }, '');
   if (index > 0 && trail[index - 1] === path) {
     history.back();
@@ -55,7 +56,7 @@ function navigate(path: string): void {
 }
 
 function route(back: boolean): void {
-  settle();
+  // 上一段换页动画还没放完也不收尾：交给 swap 从当时的样子接着过渡
   const old = current;
   old?.dispose();
   current = null;
