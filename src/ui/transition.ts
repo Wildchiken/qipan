@@ -75,14 +75,6 @@ function canInk(): boolean {
     // 已经注册过（热更新）也算能用
     inkReady = CSS.supports('mask-image', 'radial-gradient(#000, transparent)') || CSS.supports('-webkit-mask-image', 'radial-gradient(#000, transparent)');
   }
-  if (inkReady && !document.getElementById('tx-inkf')) {
-    const defs = document.createElement('div');
-    defs.setAttribute('aria-hidden', 'true');
-    defs.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
-    defs.innerHTML =
-      '<svg width="0" height="0"><filter id="tx-inkf" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="26"/><feGaussianBlur stdDeviation="2.5"/></filter></svg>';
-    document.body.append(defs);
-  }
   return inkReady;
 }
 
@@ -548,19 +540,6 @@ function ink(run: Run, app: HTMLElement, oldEl: HTMLElement, newEl: HTMLElement)
   const ease = 'cubic-bezier(.5,0,.2,1)';
   A(run, app, [{ '--ink-r': '0px' }, { '--ink-r': `${R}px` }], { duration: 420, easing: ease });
   for (const p of news) A(run, p, [{ transform: 'translateY(10px)' }, { transform: 'none' }], { duration: 420, delay: 60 });
-
-  // 一圈被扰动的淡墨边跟着洇开
-  const edge = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  edge.setAttribute('class', 'tx-ink-edge');
-  edge.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
-  edge.setAttribute('aria-hidden', 'true');
-  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-  for (const [k, v] of Object.entries({ cx: x, cy: y, r: R - 14, fill: 'none', stroke: 'currentColor', 'stroke-width': 16, filter: 'url(#tx-inkf)' })) ring.setAttribute(k, String(v));
-  ring.style.cssText = 'transform-box:fill-box;transform-origin:center';
-  edge.append(ring);
-  document.body.append(edge);
-  run.done.push(() => edge.remove());
-  A(run, ring, [{ transform: 'scale(.02)', opacity: 0.22 }, { transform: 'scale(1)', opacity: 0 }], { duration: 420, easing: ease });
 }
 
 // ---------- 其它：前进时旧页往左淡出、新页从右边来；后退反过来 ----------

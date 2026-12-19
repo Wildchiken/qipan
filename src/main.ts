@@ -124,3 +124,10 @@ window.addEventListener('popstate', () => {
 });
 trackTaps();
 route(false);
+
+// 离线缓存：线上版本注册 Service Worker（开发时不注册，免得缓存住热更新）
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  });
+}

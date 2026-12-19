@@ -1,4 +1,41 @@
-import { defineConfig } from 'vite';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
+
+// 构建完成后生成离线缓存的 Service Worker（模板在 scripts/sw.js）：
+// 预先缓存页面、脚本、样式、纸纹和图标；字体按需缓存；版本号取这些文件内容的哈希。
+function offline(): Plugin {
+  let outDir = 'dist';
+  return {
+    name: 'qipan-offline',
+    apply: 'build',
+    configResolved(c) {
+      outDir = c.build.outDir;
+    },
+    closeBundle() {
+      const files: string[] = [];
+      const walk = (dir: string) => {
+        for (const n of readdirSync(dir)) {
+          const p = join(dir, n);
+          if (statSync(p).isDirectory()) walk(p);
+          else files.push(relative(outDir, p).split('\\').join('/'));
+        }
+      };
+      walk(outDir);
+      const pre = files
+        .filter((f) => !f.endsWith('.map') && f !== 'sw.js' && f !== 'og.jpg' && !/^fonts\/.*\.woff2$/.test(f) && f !== 'fonts/OFL.txt')
+        .sort();
+      const hash = createHash('sha256');
+      for (const f of pre) hash.update(f).update(readFileSync(join(outDir, f)));
+      const list = ['/', ...pre.filter((f) => f !== 'index.html').map((f) => `/${f}`)];
+      const sw = readFileSync('scripts/sw.js', 'utf8')
+        .replace('__VERSION__', hash.digest('hex').slice(0, 12))
+        .replace('__PRECACHE__', JSON.stringify(list));
+      writeFileSync(join(outDir, 'sw.js'), sw);
+    },
+  };
+}
 
 // 开发时 `npm run dev` 只跑前端；联机功能要用 `npm run cf:dev`（构建后由 wrangler 在本机同时跑前端和对局服务器）。
 // 如果同时开着 wrangler dev（8787 端口），这里把 /api 转过去，前端热更新也能联机。
@@ -10,4 +47,5 @@ export default defineConfig({
   },
   worker: { format: 'es' },
   build: { target: 'es2022', sourcemap: true },
+  plugins: [offline()],
 });
