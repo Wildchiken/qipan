@@ -5,8 +5,46 @@
 // - 系统要求减少动效时只淡入；浏览器不支持就直接换。
 
 const OUT = 'cubic-bezier(.2,.8,.2,1)';
-const INOUT = 'cubic-bezier(.65,0,.35,1)';
-const SETTLE = 'cubic-bezier(.25,1.15,.4,1)';
+
+// 弹簧：按物理模拟算出 linear() 曲线（Chrome 113+、Safari 17.2+），不支持就退回贝塞尔。
+// stiffness 越大越快，damping 越大越不回弹；时长取弹簧停稳的时间。
+interface Spring {
+  easing: string;
+  duration: number;
+}
+let linearOK: boolean | null = null;
+function spring(stiffness: number, damping: number, fallback = OUT): Spring {
+  let x = 0;
+  let v = 0;
+  const dt = 1 / 240;
+  const pts: number[] = [0];
+  let t = 0;
+  let still = 0;
+  while (t < 2) {
+    const a = stiffness * (1 - x) - damping * v;
+    v += a * dt;
+    x += v * dt;
+    t += dt;
+    pts.push(x);
+    if (Math.abs(1 - x) < 0.0015 && Math.abs(v) < 0.02) {
+      if (++still > 12) break;
+    } else still = 0;
+  }
+  const duration = Math.round(t * 1000);
+  if (linearOK === null) linearOK = typeof CSS !== 'undefined' && CSS.supports('animation-timing-function', 'linear(0, 1)');
+  if (!linearOK) return { easing: fallback, duration };
+  const n = 48;
+  const out: string[] = [];
+  for (let i = 0; i <= n; i++) {
+    const k = Math.round((i / n) * (pts.length - 1));
+    out.push(i === n ? '1' : `${+pts[k].toFixed(4)} ${+((i / n) * 100).toFixed(1)}%`);
+  }
+  return { easing: `linear(${out.join(', ')})`, duration };
+}
+// 大棋盘搬动：几乎不回弹；小标、黑块：带一点回弹；内容进场：柔和
+const MOVE = spring(230, 29, 'cubic-bezier(.65,0,.35,1)');
+const SNAP = spring(520, 34, 'cubic-bezier(.25,1.15,.4,1)');
+const SOFT = spring(200, 27);
 
 export interface SwapInfo {
   from: string;
@@ -61,23 +99,6 @@ export function settle(): void {
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isRail = () => matchMedia('(min-width: 768px)').matches;
 
-let inkReady: boolean | null = null;
-function canInk(): boolean {
-  if (inkReady !== null) return inkReady;
-  inkReady = false;
-  try {
-    const maskOK = CSS.supports('mask-image', 'radial-gradient(#000, transparent)') || CSS.supports('-webkit-mask-image', 'radial-gradient(#000, transparent)');
-    if (maskOK && 'registerProperty' in CSS) {
-      CSS.registerProperty({ name: '--ink-r', syntax: '<length>', inherits: true, initialValue: '0px' });
-      inkReady = true;
-    }
-  } catch {
-    // 已经注册过（热更新）也算能用
-    inkReady = CSS.supports('mask-image', 'radial-gradient(#000, transparent)') || CSS.supports('-webkit-mask-image', 'radial-gradient(#000, transparent)');
-  }
-  return inkReady;
-}
-
 /**
  * 换页：旧页面钉在原处当残影，新页面照常挂上并滚到位，然后按场景做过渡。
  * scroll 负责把新页面滚到该在的位置（前进到顶，后退回到原来的位置）。
@@ -126,11 +147,18 @@ export function swap(app: HTMLElement, oldEl: HTMLElement | null, newEl: HTMLEle
     settle();
     return;
   }
+  // 新页面先排版、画好（这一帧停在起始状态），下一帧再一起开始，第一帧就不会卡
+  for (const a of run.anims) a.pause();
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (active === run) for (const a of run.anims) a.play();
+    }),
+  );
   // 兜底：页面被切到后台时动画帧会停，最多等这么久就直接收尾
   const end = Math.max(...run.anims.map((a) => Number(a.effect?.getComputedTiming().endTime) || 0));
   setTimeout(() => {
     if (active === run) settle();
-  }, end + 400);
+  }, end + 450);
   Promise.all(run.anims.map((a) => a.finished)).then(
     () => {
       if (active === run) settle();
@@ -238,7 +266,7 @@ function scene(run: Run, app: HTMLElement, oldEl: HTMLElement, newEl: HTMLElemen
   if (oldEl.matches('.page.home') && newEl.matches('.page.home') && info.from !== info.to) return kind(run, oldEl, newEl);
   // ⑥ 三个主页面之间：墨晕
   const tabPage = (el: HTMLElement) => el.matches('.page.home, .page.records, .page.me');
-  if (tabPage(oldEl) && tabPage(newEl)) return ink(run, app, oldEl, newEl);
+  if (tabPage(oldEl) && tabPage(newEl)) return ink(run, oldEl, newEl, info);
   // ①②③④ 棋盘跟着走
   const src = boardIn(oldEl, info.from, true);
   const dst = boardIn(newEl, info.from, false);
@@ -286,11 +314,11 @@ function bars(run: Run, oldEl: HTMLElement, newEl: HTMLElement, delay = 120): vo
         document.body.append(m);
         hide(run, to);
         run.done.push(() => m.remove());
-        A(run, m, [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }], { duration: 380, easing: SETTLE });
+        A(run, m, [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }], { duration: SNAP.duration, easing: SNAP.easing });
       }
     }
-  } else if (ob) A(run, ob, [{ transform: 'none' }, { transform: off }], { duration: 280, easing: INOUT });
-  else if (nb) A(run, nb, [{ transform: off }, { transform: 'none' }], { duration: 300, delay, easing: OUT });
+  } else if (ob) A(run, ob, [{ transform: off }], { duration: 240, easing: 'cubic-bezier(.4,0,1,1)' });
+  else if (nb) A(run, nb, [{ transform: off }, { transform: 'none' }], { duration: MOVE.duration, delay, easing: MOVE.easing });
 }
 
 // ---------- ①②③④ 棋盘移动 ----------
@@ -298,10 +326,10 @@ function bars(run: Run, oldEl: HTMLElement, newEl: HTMLElement, delay = 120): vo
 function board(run: Run, oldEl: HTMLElement, newEl: HTMLElement, src: HTMLElement, dst: HTMLElement): void {
   const fromHero = !!src.closest('.hero-art');
   const toHero = !!dst.closest('.hero-art');
-  const fromRow = !!src.closest('.rec, .resume');
-  const toRow = !!dst.closest('.rec, .resume');
-  const entering = !dst.closest('.hero-art, .rec, .resume') && (fromHero || fromRow);
-  const dur = entering ? (fromHero ? 520 : 480) : toHero ? 420 : toRow ? 400 : 440;
+  // 抽屉式让路只用在棋谱列表里；首页的"继续对局"卡片按普通内容处理
+  const fromRow = !!src.closest('.rec-list .rec');
+  const toRow = !!dst.closest('.rec-list .rec');
+  const dur = MOVE.duration;
 
   const S = box(src);
   const D = box(dst);
@@ -313,11 +341,13 @@ function board(run: Run, oldEl: HTMLElement, newEl: HTMLElement, src: HTMLElemen
   const tf = (B: Box, p: number, lift = 0, k = 1) =>
     `translate(${lerp(S.cx, D.cx, p) - B.cx}px, ${lerp(S.cy, D.cy, p) - B.cy + lift}px) scale(${(lerp(S.w, D.w, p) / B.w) * k}) rotate(${lerp(S.rot, D.rot, p)}deg)`;
   // 提起来一点、落下去：只在大棋盘落座时
-  const frames = (B: Box): Keyframe[] =>
-    entering ? [{ transform: tf(B, 0) }, { transform: tf(B, 1, -6, 1.012), offset: 0.72 }, { transform: tf(B, 1) }] : [{ transform: tf(B, 0) }, { transform: tf(B, 1) }];
-  A(run, a, frames(S), { duration: dur, easing: INOUT });
-  A(run, b, frames(D), { duration: dur, easing: INOUT });
-  A(run, b, [{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1, offset: 0.75 }, { opacity: 1 }], { duration: dur, easing: 'linear' });
+  const frames = (B: Box): Keyframe[] => [{ transform: tf(B, 0) }, { transform: tf(B, 1) }];
+  a.style.willChange = 'transform';
+  b.style.willChange = 'transform, opacity';
+  A(run, a, frames(S), { duration: dur, easing: MOVE.easing });
+  A(run, b, frames(D), { duration: dur, easing: MOVE.easing });
+  // 两份棋盘在飞到一半之前就换好（弹簧前 250ms 走完九成路）
+  A(run, b, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 40, easing: 'linear' });
 
   // 首页插画上的装饰子被拂走；回到首页时棋盘上的子先散，再落下装饰子
   if (fromHero || toHero) {
@@ -332,8 +362,8 @@ function board(run: Run, oldEl: HTMLElement, newEl: HTMLElement, src: HTMLElemen
     [...b.querySelectorAll<HTMLElement>('.st')].forEach((st, i) =>
       A(run, st, [{ opacity: 0, transform: 'translate(-50%, -50%) translateY(-30%) scale(1.15)' }, { opacity: 1, transform: 'translate(-50%, -50%)' }], {
         duration: 260,
-        delay: dur * 0.55 + Math.min(i, 20) * 30,
-        easing: SETTLE,
+        delay: 220 + Math.min(i, 20) * 30,
+        easing: SNAP.easing,
       }),
     );
   }
@@ -343,19 +373,22 @@ function board(run: Run, oldEl: HTMLElement, newEl: HTMLElement, src: HTMLElemen
   const sc = center(src);
   if (fromHero) {
     for (const p of olds)
-      A(run, p, [{ opacity: 1, transform: 'none', filter: 'blur(0)' }, { opacity: 0, transform: 'scale(.965) translateY(6px)', filter: 'blur(2px)' }], { duration: 260, easing: INOUT });
+      A(run, p, [{ opacity: 0, transform: 'scale(.97)' }], { duration: 140, easing: 'cubic-bezier(.4,0,1,1)' });
   } else if (fromRow) {
     for (const p of olds) {
       const c = center(p);
       const dist = Math.abs(c.y - sc.y);
       const near = p.closest('.rec, .resume') === src.closest('.rec, .resume');
-      if (near) A(run, p, [{ opacity: 1 }, { opacity: 0 }], { duration: 120 });
+      if (near) A(run, p, [{ opacity: 0 }], { duration: 100 });
       else {
         const dy = Math.sign(c.y - sc.y || 1) * (36 + Math.min(dist, 400) * 0.12);
-        A(run, p, [{ transform: 'none', opacity: 1 }, { transform: `translateY(${dy}px)`, opacity: 0 }], { duration: 320, delay: Math.min(dist, 400) * 0.06, easing: INOUT });
+        A(run, p, [{ transform: `translateY(${dy}px)` }], { duration: MOVE.duration, easing: MOVE.easing });
+        A(run, p, [{ opacity: 0 }], { duration: 140, easing: 'linear' });
       }
     }
-  } else for (const p of olds) A(run, p, [{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'linear' });
+  } else for (const p of olds) A(run, p, [{ opacity: 0, transform: 'scale(.985)' }], { duration: 120, easing: 'cubic-bezier(.4,0,1,1)' });
+  // 棋盘所在的那一行、那张卡片本身（边框、底色）也退场：棋盘已经由复制件接手
+  for (let e = src.parentElement; e && e !== oldEl; e = e.parentElement) if (!e.classList.contains('rec-list')) A(run, e, [{ opacity: 0 }], { duration: 120, easing: 'linear' });
   // 列表顶上那道粗线也跟着收/放
   const line = (el: HTMLElement, show: boolean, delay = 0) => {
     const list = el.closest<HTMLElement>('.rec-list');
@@ -370,16 +403,17 @@ function board(run: Run, oldEl: HTMLElement, newEl: HTMLElement, src: HTMLElemen
   const dc = center(dst);
   if (toHero) {
     for (const p of news)
-      A(run, p, [{ opacity: 0, transform: 'scale(.965) translateY(6px)', filter: 'blur(2px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 300, delay: 120 });
+      A(run, p, [{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: SOFT.duration, delay: 130, easing: SOFT.easing });
   } else if (toRow) {
     for (const p of news) {
       const c = center(p);
       const dist = Math.abs(c.y - dc.y);
       const near = p.closest('.rec, .resume') === dst.closest('.rec, .resume');
-      if (near) A(run, p, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 260 });
+      if (near) A(run, p, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 240 });
       else {
         const dy = Math.sign(c.y - dc.y || 1) * (36 + Math.min(dist, 400) * 0.12);
-        A(run, p, [{ transform: `translateY(${dy}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, delay: 60 + Math.min(dist, 400) * 0.06 });
+        A(run, p, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: MOVE.duration, delay: 60 + Math.min(dist, 400) * 0.05, easing: MOVE.easing });
+        A(run, p, [{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: 120 + Math.min(dist, 400) * 0.05, easing: 'linear' });
       }
     }
     line(dst, true, 160);
@@ -393,8 +427,9 @@ function board(run: Run, oldEl: HTMLElement, newEl: HTMLElement, src: HTMLElemen
       const dx = side ? -18 : 0;
       const dist = side ? 200 : Math.abs(c.y - dc.y);
       A(run, p, [{ opacity: 0, transform: `translate(${dx}px, ${dy}px)` }, { opacity: 1, transform: 'none' }], {
-        duration: 360,
-        delay: (entering ? 120 : 60) + Math.min(dist, 500) * 0.4,
+        duration: SOFT.duration,
+        delay: 120 + Math.min(dist, 500) * 0.2,
+        easing: SOFT.easing,
       });
     }
   }
@@ -410,7 +445,7 @@ function kind(run: Run, oldEl: HTMLElement, newEl: HTMLElement): void {
   for (const p of parts(oldEl)) if (!p.matches(keep)) A(run, p, [{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'linear' });
   parts(newEl)
     .filter((p) => !p.matches(keep))
-    .forEach((p, i) => A(run, p, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 340, delay: 220 + i * 40 }));
+    .forEach((p, i) => A(run, p, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: SOFT.duration, delay: 200 + i * 35, easing: SOFT.easing }));
 
   // 顶栏不动，只让黑块滑过去
   const ot = oldEl.querySelector<HTMLElement>('.home-top');
@@ -442,14 +477,14 @@ function kind(run: Run, oldEl: HTMLElement, newEl: HTMLElement): void {
       pill.remove();
       sw.classList.remove('tx-moving');
     });
-    A(run, pill, [{ transform: `translateX(${a.left - b.left}px) scaleX(${a.width / b.width})` }, { transform: 'none' }], { duration: 380, easing: SETTLE });
+    A(run, pill, [{ transform: `translateX(${a.left - b.left}px) scaleX(${a.width / b.width})` }, { transform: 'none' }], { duration: SNAP.duration, easing: SNAP.easing });
   }
 
   // 毛笔标题
   const ob = oldEl.querySelector('.brush');
   const nb = newEl.querySelector('.brush');
-  if (ob) A(run, ob, [{ clipPath: 'inset(0 0 0 0)', filter: 'blur(0)' }, { clipPath: 'inset(0 0 0 100%)', filter: 'blur(1.5px)' }], { duration: 260, easing: 'ease-in' });
-  if (nb) A(run, nb, [{ clipPath: 'inset(0 100% 0 0)', filter: 'blur(2px)' }, { clipPath: 'inset(0 0 0 0)', filter: 'blur(0)' }], { duration: 420, delay: 220 });
+  if (ob) A(run, ob, [{ clipPath: 'inset(0 0 0 0)', opacity: 1 }, { clipPath: 'inset(0 0 0 100%)', opacity: 0.4 }], { duration: 240, easing: 'ease-in' });
+  if (nb) A(run, nb, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 420, delay: 200, easing: 'cubic-bezier(.3,.1,.3,1)' });
   const og = oldEl.querySelector('.tagline');
   const ng = newEl.querySelector('.tagline');
   if (og) A(run, og, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-4px)' }], { duration: 200 });
@@ -489,64 +524,55 @@ function kind(run: Run, oldEl: HTMLElement, newEl: HTMLElement): void {
     A(run, st, [{ opacity: 1, transform: 'translate(-50%, -50%)' }, { opacity: 0, transform: 'translate(-50%, -50%) scale(.4)' }], { duration: 200, delay: Math.min(i, 20) * 12, easing: 'ease-in' }),
   );
   a.querySelectorAll<SVGElement>(GRID).forEach((g) =>
-    A(run, g, [{ transform: 'scale(1)', opacity: 1 }, { transform: `scale(${k})`, opacity: 0 }], { duration: 460, delay: 120, easing: INOUT }),
+    A(run, g, [{ transform: 'scale(1)', opacity: 1 }, { transform: `scale(${k})`, opacity: 0 }], { duration: MOVE.duration, delay: 100, easing: MOVE.easing }),
   );
   na.querySelectorAll<SVGElement>(GRID).forEach((g) =>
-    A(run, g, [{ transform: `scale(${1 / k})`, opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 460, delay: 120, easing: INOUT }),
+    A(run, g, [{ transform: `scale(${1 / k})`, opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: MOVE.duration, delay: 100, easing: MOVE.easing }),
   );
   na.querySelectorAll<HTMLElement>('.layer.stones .st').forEach((st, i) =>
     A(run, st, [{ opacity: 0, transform: 'translate(-50%, -50%) translateY(-30%) scale(1.15)' }, { opacity: 1, transform: 'translate(-50%, -50%)' }], {
       duration: 260,
       delay: 420 + Math.min(i, 20) * 45,
-      easing: SETTLE,
+      easing: SNAP.easing,
     }),
   );
 }
 
-// ---------- ⑥ 墨晕：新页面从点下去的地方洇开 ----------
+// ---------- ⑥ 换标签：纸页按标签的方向平移，点下去的地方洇开一滴淡墨 ----------
+// 只动位移和透明度；那滴墨是预先画好的径向渐变，整块缩放、淡出，不重画。
 
-function ink(run: Run, app: HTMLElement, oldEl: HTMLElement, newEl: HTMLElement): void {
+const tabIndex = (path: string) => (path.startsWith('/records') ? 1 : path.startsWith('/me') ? 2 : 0);
+
+function ink(run: Run, oldEl: HTMLElement, newEl: HTMLElement, info: SwapInfo): void {
   bars(run, oldEl, newEl);
-  if (!canInk()) {
-    fade(run, oldEl, newEl, false, true);
-    return;
-  }
-  const nb = bar(newEl);
+  const d = Math.sign(tabIndex(info.to) - tabIndex(info.from)) || 1;
+  // 手机是横排标签：左右平移；电脑是竖排导航：上下平移
+  const shift = (px: number) => (isRail() ? `translateY(${px}px)` : `translateX(${px}px)`);
+  // 先送走旧页，再迎新页：两页的字不叠在一起
+  for (const p of parts(oldEl)) A(run, p, [{ opacity: 0, transform: shift(-20 * d) }], { duration: 110, easing: 'cubic-bezier(.4,0,1,1)' });
+  parts(newEl).forEach((p, i) => {
+    A(run, p, [{ transform: shift(40 * d) }, { transform: 'none' }], { duration: SOFT.duration, delay: 90 + Math.min(i, 6) * 16, easing: SOFT.easing });
+    A(run, p, [{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 90 + Math.min(i, 6) * 16, easing: 'linear' });
+  });
   const t = recentTap();
-  let x = innerWidth / 2;
-  let y = innerHeight / 2;
-  if (t) ({ x, y } = t);
-  else {
-    const on = nb?.querySelector('.tab.on');
-    if (on) ({ x, y } = center(on));
-  }
-  const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 40;
-  const mask = (els: HTMLElement[], cls: string) => {
-    for (const p of els) {
-      const r = p.getBoundingClientRect();
-      p.style.setProperty('--ix', `${x - r.left}px`);
-      p.style.setProperty('--iy', `${y - r.top}px`);
-      p.classList.add(cls);
-      run.done.push(() => {
-        p.classList.remove(cls);
-        p.style.removeProperty('--ix');
-        p.style.removeProperty('--iy');
-      });
-    }
-  };
-  const news = parts(newEl);
-  mask(news, 'tx-ink-in');
-  mask(parts(oldEl), 'tx-ink-out');
-  const ease = 'cubic-bezier(.5,0,.2,1)';
-  A(run, app, [{ '--ink-r': '0px' }, { '--ink-r': `${R}px` }], { duration: 420, easing: ease });
-  for (const p of news) A(run, p, [{ transform: 'translateY(10px)' }, { transform: 'none' }], { duration: 420, delay: 60 });
+  if (!t) return;
+  const R = Math.min(Math.max(innerWidth, innerHeight) * 0.9, 900);
+  const drop = document.createElement('i');
+  drop.className = 'tx-drop';
+  Object.assign(drop.style, { left: `${t.x - R}px`, top: `${t.y - R}px`, width: `${R * 2}px`, height: `${R * 2}px` });
+  document.body.append(drop);
+  run.done.push(() => drop.remove());
+  A(run, drop, [{ transform: 'scale(.04)', opacity: 0.9 }, { transform: 'scale(1)', opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.15,.7,.3,1)' });
 }
 
 // ---------- 其它：前进时旧页往左淡出、新页从右边来；后退反过来 ----------
 
 function fade(run: Run, oldEl: HTMLElement, newEl: HTMLElement, back: boolean, barsDone = false): void {
   const d = back ? -1 : 1;
-  for (const p of parts(oldEl)) A(run, p, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-12 * d}px)` }], { duration: 180, easing: 'ease-in' });
-  for (const p of parts(newEl)) A(run, p, [{ opacity: 0, transform: `translateX(${16 * d}px)` }, { opacity: 1, transform: 'none' }], { duration: 280, delay: 60 });
+  for (const p of parts(oldEl)) A(run, p, [{ opacity: 0, transform: `translateX(${-16 * d}px)` }], { duration: 120, easing: 'cubic-bezier(.4,0,1,1)' });
+  for (const p of parts(newEl)) {
+    A(run, p, [{ transform: `translateX(${32 * d}px)` }, { transform: 'none' }], { duration: SOFT.duration, delay: 90, easing: SOFT.easing });
+    A(run, p, [{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 90, easing: 'linear' });
+  }
   if (!barsDone) bars(run, oldEl, newEl);
 }

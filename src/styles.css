@@ -3337,15 +3337,14 @@ a.btn[aria-disabled='true'] {
   color: var(--ink-2);
 }
 
-/* 墨晕：新页面从点下去的地方洇开，旧页面同步被吃掉 */
-.tx-ink-in {
-  -webkit-mask-image: radial-gradient(circle at var(--ix) var(--iy), #000 calc(var(--ink-r) - 28px), transparent var(--ink-r));
-  mask-image: radial-gradient(circle at var(--ix) var(--iy), #000 calc(var(--ink-r) - 28px), transparent var(--ink-r));
-}
-
-.tx-ink-out {
-  -webkit-mask-image: radial-gradient(circle at var(--ix) var(--iy), transparent calc(var(--ink-r) - 28px), #000 var(--ink-r));
-  mask-image: radial-gradient(circle at var(--ix) var(--iy), transparent calc(var(--ink-r) - 28px), #000 var(--ink-r));
+/* 换标签时点下去的地方洇开的一滴淡墨：预先画好的径向渐变，只做缩放和淡出 */
+.tx-drop {
+  position: fixed;
+  z-index: 30;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ink) 9%, transparent), color-mix(in srgb, var(--ink) 4%, transparent) 55%, transparent);
+  will-change: transform, opacity;
 }
 
 /* ⑦ 落定：朱砂线下晕一道墨，别的子退暗，印章压下时棋盘一震，按钮依次升起 */
