@@ -1,6 +1,7 @@
 // "我的"：昵称和本机设置。不注册，全部存在这台设备上。
 
 import { h } from './dom.ts';
+import { selectSeg } from './home.ts';
 import { tabBar } from './tabbar.ts';
 import { getLang, setLang, t, type Lang } from '../i18n.ts';
 import { cleanName } from '../shared/protocol.ts';
@@ -49,9 +50,9 @@ export class MeScreen implements Screen {
     this.disposed = true;
   }
 
+  /** 改设置：只存下来，开关和选项在原地自己变，不重画整页 */
   private set(patch: Partial<Settings>): void {
     updateSettings(patch);
-    this.render();
   }
 
   private sw(label: string, sub: string | null, key: 'confirm' | 'sound' | 'vibrate' | 'coords'): HTMLElement {
@@ -69,7 +70,15 @@ export class MeScreen implements Screen {
           'aria-checked': on ? 'true' : 'false',
           'aria-label': label,
           'data-setting': key,
-          on: { click: () => this.set({ [key]: !on }) },
+          on: {
+            click: (e: MouseEvent) => {
+              const btn = e.currentTarget as HTMLElement;
+              const next = !settings()[key];
+              btn.classList.toggle('on', next);
+              btn.setAttribute('aria-checked', next ? 'true' : 'false');
+              this.set({ [key]: next });
+            },
+          },
         },
       ),
     );
@@ -89,7 +98,12 @@ export class MeScreen implements Screen {
             class: o.value === current ? 'seg on' : 'seg',
             'aria-pressed': o.value === current ? 'true' : 'false',
             text: o.text,
-            on: { click: () => pick(o.value) },
+            on: {
+              click: (e: MouseEvent) => {
+                const btn = e.currentTarget as HTMLElement;
+                if (selectSeg(btn.parentElement!, btn)) pick(o.value);
+              },
+            },
           }),
         ),
       ),
@@ -169,7 +183,16 @@ export class MeScreen implements Screen {
           class: v === cur ? 'board-pick on' : 'board-pick',
           'aria-pressed': v === cur ? 'true' : 'false',
           'data-board': v,
-          on: { click: () => this.set({ board: v }) },
+          on: {
+            click: (e: MouseEvent) => {
+              const btn = e.currentTarget as HTMLElement;
+              for (const b of btn.parentElement!.children) {
+                b.classList.toggle('on', b === btn);
+                b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+              }
+              this.set({ board: v });
+            },
+          },
         },
         h('span', { class: `swatch ${v}` }, h('span', { class: 'sw-b' }), h('span', { class: 'sw-w' })),
         h('span', { class: 'pick-label', text: label }),

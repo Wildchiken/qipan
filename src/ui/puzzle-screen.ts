@@ -40,6 +40,43 @@ export function levelText(l: number): string {
   return l === 1 ? t('pzLevel1') : l === 2 ? t('pzLevel2') : t('pzLevel3');
 }
 
+/**
+ * 做题时棋盘看哪一块：把所有子和正解里会下到的点框起来，四周留一格半，取方形，
+ * 至少 9 格宽（再小就看不出是棋盘上的一块了）。靠近边的那一侧直接放到棋盘边，
+ * 让边框露出来。小棋盘（吃子题 9 路）整张都看。
+ */
+export function puzzleWindow(p: Puzzle): { x: number; y: number; w: number } | null {
+  const n = p.size;
+  if (n < 13) return null;
+  const M = 1.05;
+  const pts = [...p.b, ...p.w, ...p.line].filter((i) => i >= 0);
+  if (!pts.length) return null;
+  const xs = pts.map((i) => i % n);
+  const ys = pts.map((i) => Math.floor(i / n));
+  const PAD = 1.5;
+  const MIN = 9;
+  const axis = (lo: number, hi: number, w: number): number => {
+    let a = (lo + hi) / 2 - w / 2;
+    // 离边不到一格半：贴到边框外沿
+    if (lo - PAD < 0.6) a = -M;
+    else if (hi + PAD > n - 1.6) a = n - 1 + M - w;
+    return Math.max(-M, Math.min(n - 1 + M - w, a));
+  };
+  const lox = Math.min(...xs);
+  const hix = Math.max(...xs);
+  const loy = Math.min(...ys);
+  const hiy = Math.max(...ys);
+  // 贴边的一侧要把留白也算进宽度
+  const need = (lo: number, hi: number) => {
+    const a = lo - PAD < 0.6 ? -M : lo - PAD;
+    const b = hi + PAD > n - 1.6 ? n - 1 + M : hi + PAD;
+    return b - a;
+  };
+  const w = Math.min(n - 1 + 2 * M, Math.max(MIN, need(lox, hix), need(loy, hiy)));
+  if (w >= n - 1 + 2 * M - 0.5) return null;
+  return { x: axis(lox, hix, w), y: axis(loy, hiy, w), w };
+}
+
 export class PuzzleScreen implements Screen {
   readonly el = h('main', { class: 'game puzzle' });
   private board: BoardView | null = null;
@@ -103,6 +140,7 @@ export class PuzzleScreen implements Screen {
       this.board = new BoardView(p.size, { onPlay: (i) => this.onPlay(i), confirm: () => settings().confirm });
       this.boardWrap.replaceChildren(this.board.el);
     }
+    this.board.focus(puzzleWindow(p));
     this.render();
   }
 

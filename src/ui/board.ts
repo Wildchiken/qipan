@@ -214,6 +214,26 @@ export class BoardView {
     this.draw();
   }
 
+  /**
+   * 只看棋盘的一块（做题时子都挤在一角，整张 15 路在手机上格子太小）：
+   * 给一个方形窗口（棋盘坐标，0 到 size-1，可以带到边框外的留白），整张棋盘放大到窗口填满；
+   * null 恢复整张。棋盘外框不动，放大的是里面的线、子和标记。
+   */
+  focus(win: { x: number; y: number; w: number } | null): void {
+    const S = this.size - 1 + M * 2;
+    if (!win || win.w >= S - 0.01) {
+      this.el.classList.remove('zoomed');
+      this.el.style.removeProperty('--zk');
+      this.el.style.removeProperty('--zx');
+      this.el.style.removeProperty('--zy');
+      return;
+    }
+    this.el.classList.add('zoomed');
+    this.el.style.setProperty('--zk', (S / win.w).toFixed(4));
+    this.el.style.setProperty('--zx', `${((-(win.x + M) / S) * 100).toFixed(3)}%`);
+    this.el.style.setProperty('--zy', `${((-(win.y + M) / S) * 100).toFixed(3)}%`);
+  }
+
   /** 提示等场景：从外部放一个预览子 */
   setGhost(idx: number): void {
     if (idx === this.ghost) return;
@@ -387,10 +407,12 @@ export class BoardView {
   }
 
   private idxFromEvent(e: PointerEvent): number {
-    const m = this.svg.getScreenCTM();
-    if (!m) return -1;
-    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    // 按棋盘在屏幕上实际的位置和大小换算（放大、换页动画里的缩放都算进去）
+    const r = this.svg.getBoundingClientRect();
+    if (!r.width || !r.height) return -1;
     const n = this.size;
+    const S = n - 1 + M * 2;
+    const pt = { x: -M + ((e.clientX - r.left) / r.width) * S, y: -M + ((e.clientY - r.top) / r.height) * S };
     if (pt.x < -0.6 || pt.y < -0.6 || pt.x > n - 0.4 || pt.y > n - 0.4) return -1;
     const x = Math.min(n - 1, Math.max(0, Math.round(pt.x)));
     const y = Math.min(n - 1, Math.max(0, Math.round(pt.y)));

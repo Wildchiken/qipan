@@ -5,6 +5,7 @@ import { icon } from '../ui/icons.ts';
 import { BoardView, miniBoard } from '../ui/board.ts';
 import { tabBar } from '../ui/tabbar.ts';
 import { gameSwitch, lastGameCard, segmented, store } from '../ui/home.ts';
+import { ModeList } from '../ui/modes.ts';
 import { getLang, setLang, t } from '../i18n.ts';
 import { BLACK, WHITE } from '../game/rules.ts';
 import { newRoomId } from '../modes/online-mode.ts';
@@ -55,10 +56,12 @@ export class GoHome implements Screen {
     // 无
   }
 
+  private modes: ModeList | null = null;
+
+  /** 记下新设置；不重画页面（分段选择自己会换选中） */
   private set(patch: Partial<GoSettings>): void {
     this.st = { ...this.st, ...patch };
     saveGoSettings(this.st);
-    this.render();
   }
 
   private sizeTarget(): HTMLElement {
@@ -134,7 +137,8 @@ export class GoHome implements Screen {
             this.fullVs,
             (v) => {
               this.fullVs = v;
-              this.render();
+              // 换成同屏就不用选难度：只重做这一块
+              this.modes?.refresh('full');
             },
           ),
           segmented(
@@ -175,28 +179,6 @@ export class GoHome implements Screen {
     return null;
   }
 
-  private row(id: Exclude<Panel, null>, no: string, title: string, sub: string): HTMLElement {
-    const expanded = this.open === id;
-    return h(
-      'button',
-      {
-        type: 'button',
-        class: expanded ? 'mode-row open' : 'mode-row',
-        'data-mode': `go-${id}`,
-        'aria-expanded': expanded ? 'true' : 'false',
-        on: {
-          click: () => {
-            this.open = expanded ? null : id;
-            this.render();
-          },
-        },
-      },
-      h('span', { class: 'mode-no', 'aria-hidden': 'true', text: no }),
-      h('span', { class: 'mode-text' }, h('span', { class: 'mode-title', text: title }), h('span', { class: 'mode-sub', text: sub })),
-      h('span', { class: 'chev', 'aria-hidden': 'true', text: expanded ? '−' : '→' }),
-    );
-  }
-
   private resumeCard(): HTMLElement | null {
     // 依次找：吃子人机、吃子同屏、完整围棋人机、完整围棋同屏
     const found = (
@@ -233,6 +215,17 @@ export class GoHome implements Screen {
   private render(): void {
     const zh = getLang() === 'zh';
     const no = zh ? ['一', '二', '三', '四'] : ['I', 'II', 'III', 'IV'];
+    const item = (id: Exclude<Panel, null>, n: number, title: string, sub: string) => ({ id, no: no[n], title, sub, mode: `go-${id}`, panel: () => this.panel(id)! });
+    this.modes = new ModeList(
+      [
+        item('ai', 0, t('playAI'), t('goPlayAISub')),
+        item('friend', 1, t('playFriend'), t('goFriendSub')),
+        item('local', 2, t('playLocal'), t('goLocalSub')),
+        item('full', 3, t('goFull'), t('goFullSub')),
+      ],
+      this.open,
+      (o) => (this.open = o as Panel),
+    );
     this.el.replaceChildren(
       h('div', { class: 'hero-art', 'aria-hidden': 'true' }, this.art.el),
       h(
@@ -251,18 +244,7 @@ export class GoHome implements Screen {
           h('span', { class: 'go-intro-art', 'aria-hidden': 'true' }, this.intro.el),
           h('span', { class: 'go-intro-text' }, h('b', { text: t('goIntroTitle') }), h('span', { text: t('goIntro') })),
         ),
-      h(
-        'section',
-        { class: 'modes' },
-        this.row('ai', no[0], t('playAI'), t('goPlayAISub')),
-        this.open === 'ai' ? this.panel('ai') : null,
-        this.row('friend', no[1], t('playFriend'), t('goFriendSub')),
-        this.open === 'friend' ? this.panel('friend') : null,
-        this.row('local', no[2], t('playLocal'), t('goLocalSub')),
-        this.open === 'local' ? this.panel('local') : null,
-        this.row('full', no[3], t('goFull'), t('goFullSub')),
-        this.open === 'full' ? this.panel('full') : null,
-      ),
+      this.modes.el,
       h('footer', { class: 'foot' }, h('p', { text: t('goRulesNote') })),
       tabBar('play', this.nav),
     );

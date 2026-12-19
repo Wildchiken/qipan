@@ -979,7 +979,6 @@ p {
   gap: 16px;
   padding: 16px 0 20px 46px;
   border-bottom: 1px solid var(--rule);
-  animation: unfold 0.22s ease-out both;
 }
 
 /* 围棋首页 */
@@ -4436,4 +4435,58 @@ a.btn[aria-disabled='true'] {
 
 .pz-chapter a.cur {
   box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--seal);
+}
+
+/* ---------- 首页玩法列表：原地展开 ---------- */
+
+.fold {
+  overflow: hidden;
+}
+
+.fold[hidden] {
+  display: none;
+}
+
+.mode-row .chev {
+  display: inline-block;
+}
+
+.mode-row.open .chev {
+  transform: rotate(90deg);
+}
+
+/* 分段选择：选中的黑块滑过去 */
+.segmented {
+  position: relative;
+}
+
+.seg {
+  position: relative;
+  z-index: 1;
+  transition: color 0.2s ease;
+}
+
+.seg-ink {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  background: var(--ink);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.segmented.sliding .seg.on {
+  background: transparent;
+}
+
+/* 做题：只看棋盘有子的那一块（BoardView.focus） */
+.board.zoomed {
+  overflow: hidden;
+}
+
+.board.zoomed > svg,
+.board.zoomed > .layer {
+  transform-origin: 0 0;
+  transform: scale(var(--zk)) translate(var(--zx), var(--zy));
 }
