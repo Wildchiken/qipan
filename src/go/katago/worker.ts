@@ -4,19 +4,23 @@
 import * as ort from 'onnxruntime-web/wasm';
 import { KOMI } from '../rules.ts';
 import { Net, type RunModel } from './nn.ts';
-import { chooseMove, estimate, type Estimate, type FullLevel } from './engine.ts';
+import { analyzeStep, chooseMove, estimate, statesOf, type Estimate, type FullLevel, type GoStep } from './engine.ts';
 
 export const MODEL_URL = '/models/kata-b6c96.onnx';
 
 export type KataRequest =
   | { id: number; type: 'move'; moves: number[]; size: number; level: FullLevel }
   | { id: number; type: 'estimate'; moves: number[]; size: number }
+  /** 复盘：从第 from 手之后的局面一直估到终局，每估完一个送回一个 */
+  | { id: number; type: 'analyze'; moves: number[]; size: number; from: number }
   | { id: number; type: 'cancel' };
 
 export type KataResponse =
   | { id: number; type: 'progress'; loaded: number; total: number }
   | { id: number; type: 'move'; move: number; resign?: boolean; winProb?: number }
   | { id: number; type: 'estimate'; est: Estimate }
+  | { id: number; type: 'step'; step: GoStep }
+  | { id: number; type: 'analyzed' }
   | { id: number; type: 'error'; message: string };
 
 const scope = self as unknown as Worker;
@@ -85,6 +89,14 @@ scope.onmessage = async (ev: MessageEvent<KataRequest>) => {
     if (req.type === 'move') {
       const r = await chooseMove(n, req.moves, req.size, req.level, Math.random, () => cancelledBefore >= req.id);
       scope.postMessage({ id: req.id, type: 'move', move: r.move, resign: r.resign, winProb: r.winProb } satisfies KataResponse);
+    } else if (req.type === 'analyze') {
+      const states = statesOf(req.moves, req.size);
+      for (let k = req.from; k < states.length; k++) {
+        if (cancelledBefore >= req.id) return;
+        const step = await analyzeStep(n, states, req.moves, k);
+        scope.postMessage({ id: req.id, type: 'step', step } satisfies KataResponse);
+      }
+      scope.postMessage({ id: req.id, type: 'analyzed' } satisfies KataResponse);
     } else {
       const est = await estimate(n, req.moves, req.size);
       scope.postMessage({ id: req.id, type: 'estimate', est } satisfies KataResponse);

@@ -34,7 +34,11 @@
 - Play the computer (three levels), a friend by link, or two players on one screen.
 - Liberty hints: groups with one liberty left get a red ring and their last liberty a dashed circle; before you move it tells you how many stones the move would capture.
 
-Full Go (13×13 and 19×19, area scoring) is in the works.
+**Full Go** (Chinese area scoring, komi 7.5)
+- 9×9, 13×13 and 19×19; play the computer (the KataGo network running in your browser, four levels) or two players on one screen.
+- Two passes end the game; the computer marks dead stones first and you can tap to fix them. Territory is drawn on the board.
+- Game review: the computer estimates win rate and score for every position, marks good moves, doubtful moves and mistakes with a suggested move, and lets you try alternatives.
+- About 8 MB downloads the first time; after that it works offline.
 
 ## Tech
 

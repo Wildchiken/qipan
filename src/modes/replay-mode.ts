@@ -69,12 +69,13 @@ export class ReplayMode implements Screen {
     const go = r.game === 'go' ? r.go : undefined;
     const how = endHowText(res, go?.target);
     const fin = finishedGameActions(r.id, () => this.el, this.nav);
-    const end: ActionDef[] = go ? [] : [fin.analysis];
+    // 吃子围棋没有复盘分析
+    const end: ActionDef[] = go && go.target !== 0 ? [] : [fin.analysis];
     if (r.mode === 'ai' && go) {
       end.push({
         id: 'again',
         label: t('playAgainLevel'),
-        primary: true,
+        primary: go.target !== 0,
         onClick: () => {
           const full = go.target === 0;
           const st = loadGoSettings();

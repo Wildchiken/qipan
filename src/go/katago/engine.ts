@@ -98,3 +98,42 @@ export async function estimate(net: Net, moves: readonly number[], size: number)
   return { black, dead, blackLead: lead };
 }
 
+
+// ---------- 复盘分析 ----------
+
+/** 第 k 手之后（k=0 是空盘）的局面：黑胜率、黑领先目数、轮到的一方电脑首选哪一手 */
+export interface GoStep {
+  k: number;
+  black: number;
+  blackLead: number;
+  /** 首选点；停一手是 PASS */
+  best: number;
+  /** 首选点的概率（太明显的好棋不算"好棋"） */
+  bestP: number;
+}
+
+/** 估一个局面：两种对称各看一次取平均，胜率更稳 */
+export async function analyzeStep(net: Net, states: readonly GoState[], moves: readonly number[], k: number): Promise<GoStep> {
+  const s = states[k];
+  const area = s.size * s.size;
+  const sign = s.toMove === BLACK ? 1 : -1;
+  const N = 2;
+  let win = 0;
+  let lead = 0;
+  const pol = new Float32Array(area + 1);
+  for (let j = 0; j < N; j++) {
+    const ev = await net.evaluate(states.slice(Math.max(0, k - 2), k + 1), moves.slice(Math.max(0, k - 5), k));
+    win += ev.winProb / N;
+    lead += ev.lead / N;
+    for (let i = 0; i <= area; i++) pol[i] += ev.policy[i] / N;
+  }
+  let best = 0;
+  for (let i = 1; i <= area; i++) if (pol[i] > pol[best]) best = i;
+  return {
+    k,
+    black: sign > 0 ? win : 1 - win,
+    blackLead: sign * lead,
+    best: best === area ? PASS : best,
+    bestP: pol[best],
+  };
+}

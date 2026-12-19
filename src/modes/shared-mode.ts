@@ -55,8 +55,8 @@ export class SharedMode implements Screen {
     const go = src.go;
     const how = endHowText(r, go?.target);
     const end: ActionDef[] = [
-      ...(go ? [] : [{ id: 'analysis', label: t('analyze'), primary: true, onClick: () => this.nav(src.analysisPath) }]),
-      { id: 'play', label: t('playToo'), primary: !!go, onClick: () => this.nav(go ? '/go' : '/') },
+      ...(go && go.target !== 0 ? [] : [{ id: 'analysis', label: t('analyze'), primary: true, onClick: () => this.nav(src.analysisPath) }]),
+      { id: 'play', label: t('playToo'), primary: !!go && go.target !== 0, onClick: () => this.nav(go ? '/go' : '/') },
       { id: 'share', label: t('share'), onClick: () => openShareSheet(this.el, src) },
     ];
     this.screen.render({

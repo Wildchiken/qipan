@@ -21,6 +21,7 @@ import { ReplayMode } from './modes/replay-mode.ts';
 import { applyTheme } from './store/settings.ts';
 import { SharedMode } from './modes/shared-mode.ts';
 import { AnalysisScreen } from './ui/analysis.ts';
+import { GoAnalysisScreen } from './go/go-analysis.ts';
 import { decodeGame } from './game/share-code.ts';
 import { getRecord } from './store/records.ts';
 import { settle, swap, trackTaps } from './ui/transition.ts';
@@ -80,12 +81,14 @@ function route(back: boolean): void {
   else if (path === '/records') current = new RecordsScreen(navigate);
   else if (recAnalysis) {
     const rec = getRecord(decodeURIComponent(recAnalysis[1]));
-    // 吃子围棋没有复盘分析，打开棋谱回放
-    current = rec && rec.game !== 'go' ? new AnalysisScreen(navigate, sourceFromRecord(rec)) : new ReplayMode(navigate, decodeURIComponent(recAnalysis[1]));
+    // 完整围棋用 KataGo 复盘；吃子围棋没有复盘分析，打开棋谱回放
+    if (rec && rec.game === 'go' && rec.go?.target === 0) current = new GoAnalysisScreen(navigate, sourceFromRecord(rec));
+    else current = rec && rec.game !== 'go' ? new AnalysisScreen(navigate, sourceFromRecord(rec)) : new ReplayMode(navigate, decodeURIComponent(recAnalysis[1]));
   } else if (path.startsWith('/records/')) current = new ReplayMode(navigate, decodeURIComponent(path.slice(9)));
   else if (shared) {
     const g = shared[2] ? decodeGame(shared[1]) : null;
-    current = g && !g.go ? new AnalysisScreen(navigate, sourceFromShared(shared[1], g)) : new SharedMode(navigate, shared[1]);
+    if (g && g.go?.target === 0) current = new GoAnalysisScreen(navigate, sourceFromShared(shared[1], g));
+    else current = g && !g.go ? new AnalysisScreen(navigate, sourceFromShared(shared[1], g)) : new SharedMode(navigate, shared[1]);
   }
   else if (path === '/me') current = new MeScreen(navigate);
   else if (path === '/puzzles') current = new PuzzlesScreen(navigate);

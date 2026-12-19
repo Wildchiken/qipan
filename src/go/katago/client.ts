@@ -1,6 +1,6 @@
 // 和完整围棋的电脑线程通信。线程一直留着（模型只加载一次），取消只是通知它停下。
 
-import type { Estimate, FullLevel } from './engine.ts';
+import type { Estimate, FullLevel, GoStep } from './engine.ts';
 import type { KataRequest, KataResponse } from './worker.ts';
 
 export type Progress = (loaded: number, total: number) => void;
@@ -11,12 +11,16 @@ let shared: Worker | null = null;
 
 export class KataClient {
   private seq = 0;
-  private pending = new Map<number, { resolve: (r: KataResponse) => void; progress?: Progress }>();
+  private pending = new Map<number, { resolve: (r: KataResponse) => void; progress?: Progress; step?: (s: GoStep) => void }>();
   private onMsg = (e: MessageEvent<KataResponse>) => {
     const p = this.pending.get(e.data.id);
     if (!p) return;
     if (e.data.type === 'progress') {
       p.progress?.(e.data.loaded, e.data.total);
+      return;
+    }
+    if (e.data.type === 'step') {
+      p.step?.(e.data.step);
       return;
     }
     this.pending.delete(e.data.id);
@@ -29,10 +33,10 @@ export class KataClient {
     return shared;
   }
 
-  private send(req: KataRequest, progress?: Progress): Promise<KataResponse> {
+  private send(req: KataRequest, progress?: Progress, step?: (s: GoStep) => void): Promise<KataResponse> {
     const w = this.worker();
     return new Promise((resolve) => {
-      this.pending.set(req.id, { resolve, progress });
+      this.pending.set(req.id, { resolve, progress, step });
       w.postMessage(req);
     });
   }
@@ -53,6 +57,17 @@ export class KataClient {
     const r = await this.send({ id, type: 'estimate', moves: [...moves], size }, progress);
     if (r.type !== 'estimate') throw new Error(r.type === 'error' ? r.message : 'estimate');
     return r.est;
+  }
+
+  /** 复盘：从第 from 手之后的局面估到终局，每估完一个调一次 onStep；被取消时不再回调 */
+  async analyze(moves: readonly number[], size: number, from: number, onStep: (s: GoStep) => void, progress?: Progress): Promise<void> {
+    const id = this.nextId();
+    this.alive.add(id);
+    const r = await this.send({ id, type: 'analyze', moves: [...moves], size, from }, progress, (s) => {
+      if (this.alive.has(id)) onStep(s);
+    });
+    this.alive.delete(id);
+    if (r.type === 'error') throw new Error(r.message);
   }
 
   /** 还算数的请求（取消后回来的结果作废） */

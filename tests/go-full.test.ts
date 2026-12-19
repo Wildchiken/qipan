@@ -196,3 +196,51 @@ describe('电脑（假网络）', () => {
     expect(c.visits).toBeLessThan(5);
   });
 });
+
+describe('完整围棋复盘', async () => {
+  const { noteFor, tallyGo, moverOf } = await import('../src/go/analysis.ts');
+  const { analyzeStep, statesOf } = await import('../src/go/katago/engine.ts');
+  const step = (k: number, black: number, best: number, bestP = 0.2) => ({ k, black, blackLead: 0, best, bestP });
+
+  it('胜率掉得多是恶手，掉一些是疑问手，下在不显然的首选上是好棋', () => {
+    const moves = [P(2, 2), P(6, 6), P(4, 4), P(5, 5), P(3, 3), P(6, 3), P(3, 5), P(5, 3)];
+    // 黑下第 1 手：黑胜率 0.6 → 0.3，首选不是这里
+    expect(noteFor(moves, 0, step(0, 0.6, P(4, 4)), step(1, 0.3, -1)).tag).toBe('bad');
+    // 白下第 2 手：白胜率 0.7 → 0.6
+    expect(noteFor(moves, 1, step(1, 0.3, P(5, 5)), step(2, 0.4, -1)).tag).toBe('dubious');
+    // 黑下在首选上（开局几手不算）
+    expect(noteFor(moves, 2, step(2, 0.4, P(4, 4)), step(3, 0.45, -1), N).tag).toBe('');
+    expect(noteFor(moves, 7, step(7, 0.6, P(5, 3)), step(8, 0.62, -1), N).tag).toBe('good');
+    // 首选太明显（概率高）不算好棋
+    expect(noteFor(moves, 7, step(7, 0.6, P(5, 3), 0.8), step(8, 0.62, -1), N).tag).toBe('');
+    // 已经输定的一方再掉一点不算
+    expect(noteFor(moves, 0, step(0, 0.04, P(4, 4)), step(1, 0.01, -1)).tag).toBe('');
+    expect(moverOf(1)).toBe(WHITE);
+  });
+
+  it('按颜色统计', () => {
+    const moves = [P(2, 2), P(6, 6)];
+    const a = { v: 1 as const, size: N, start: 0.5, startLead: 0, notes: [noteFor(moves, 0, step(0, 0.6, P(4, 4)), step(1, 0.3, -1)), noteFor(moves, 1, step(1, 0.3, P(5, 5)), step(2, 0.4, -1))] };
+    expect(tallyGo(a, BLACK)).toEqual({ good: 0, dubious: 0, bad: 1 });
+    expect(tallyGo(a, WHITE)).toEqual({ good: 0, dubious: 1, bad: 0 });
+  });
+
+  it('逐局面估计：胜率换算成黑的角度，首选取概率最大的点', async () => {
+    const area = N * N;
+    // 假网络：总说轮到的一方胜率 0.8，最想下天元
+    const run = async (): Promise<RawOut> => {
+      const policy = new Float32Array(area + 1).fill(-5);
+      policy[P(4, 4)] = 5;
+      return { policy, value: new Float32Array([Math.log(4), 0, -20]), score: new Float32Array([0, 0, 0.1, 0]), ownership: new Float32Array(area) };
+    };
+    const net = new Net(run, KOMI, () => 0);
+    const moves = [P(2, 2)];
+    const states = statesOf(moves, N);
+    const s0 = await analyzeStep(net, states, moves, 0);
+    const s1 = await analyzeStep(net, states, moves, 1);
+    expect(s0.black).toBeCloseTo(0.8, 2);
+    expect(s1.black).toBeCloseTo(0.2, 2);
+    expect(s0.best).toBe(P(4, 4));
+    expect(s1.blackLead).toBeCloseTo(-2, 5);
+  });
+});
