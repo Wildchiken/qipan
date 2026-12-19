@@ -11,6 +11,7 @@ import { LocalMode } from './modes/local-mode.ts';
 import { OnlineMode } from './modes/online-mode.ts';
 import type { Screen } from './modes/types.ts';
 import { h } from './ui/dom.ts';
+import { emptyState } from './ui/empty.ts';
 import { RecordsScreen } from './ui/records.ts';
 import { MeScreen } from './ui/me.ts';
 import { ReplayMode } from './modes/replay-mode.ts';
@@ -95,13 +96,9 @@ function route(back: boolean): void {
     const go = q.get('game') === 'go' && isGoSize(size) && isGoTarget(target) ? { size, target } : undefined;
     current = new OnlineMode(navigate, room[1], { want, tc, rule, match: q.get('m') === '1', go });
   } else {
+    document.title = `${t('notFound')} · ${t('siteName')}`;
     current = {
-      el: h(
-        'main',
-        { class: 'page notfound' },
-        h('p', { class: 'empty-brush', text: t('notFound') }),
-        h('button', { class: 'btn line-btn', type: 'button', text: t('home'), on: { click: () => navigate('/') } }),
-      ),
+      el: h('main', { class: 'page notfound' }, emptyState({ brush: t('errBrushLost'), text: t('notFound'), actions: [{ label: t('home'), primary: true, onClick: () => navigate('/') }] })),
       rerender: () => undefined,
       dispose: () => undefined,
     };

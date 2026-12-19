@@ -34,6 +34,8 @@ export class AnalysisScreen implements Screen {
   private at = 0;
   /** 试下：在 at 的局面上另外摆的子 */
   private trial: number[] | null = null;
+  /** 用户自己翻过手数以后就不再自动跳 */
+  private moved = false;
   private readonly offSettings: () => void;
 
   private readonly curveEl = h('section', { class: 'an-curve' });
@@ -79,6 +81,9 @@ export class AnalysisScreen implements Screen {
       e.preventDefault();
     });
     this.offSettings = onSettingsChange(() => this.board.applyLook());
+    // 打开时不停在空盘：有败着就直接跳到第一个败着，没有就看终局
+    this.at = this.total;
+    this.jumpToFirstBad();
     if (!this.done) this.start();
     this.render();
   }
@@ -90,6 +95,7 @@ export class AnalysisScreen implements Screen {
       if (m.type === 'note') {
         this.analysis.start = m.start;
         this.analysis.notes[m.note.n] = m.note;
+        this.jumpToFirstBad();
       } else {
         this.done = true;
         saveAnalysis(this.src.moves, this.analysis, this.src.rule);
@@ -117,7 +123,18 @@ export class AnalysisScreen implements Screen {
     return this.src.moves.length;
   }
 
+  private jumped = false;
+
+  private jumpToFirstBad(): void {
+    if (this.moved || this.jumped) return;
+    const nt = this.analysis.notes.find((x) => x && (x.tag === 'bad' || x.tag === 'miss'));
+    if (!nt) return;
+    this.jumped = true;
+    this.at = nt.n + 1;
+  }
+
   private go(n: number): void {
+    this.moved = true;
     this.at = Math.max(0, Math.min(this.total, n));
     this.trial = null;
     this.render();

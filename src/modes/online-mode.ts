@@ -408,7 +408,11 @@ export class OnlineMode implements Screen {
     let notice: Notice | null = null;
     let choices: GameViewModel['choices'] = null;
     if (this.conn === 'connecting' && !v) notice = { text: t('connecting') };
-    else if (this.conn === 'retrying') notice = { text: this.retry > 4 ? t('roomError') : t('reconnecting') };
+    else if (this.conn === 'retrying')
+      notice =
+        this.retry > 4
+          ? { text: t('roomError'), error: t('errBrushNet'), actions: [{ id: 'retry', label: t('retry'), primary: true, onClick: () => location.reload() }, { id: 'home', label: t('home'), onClick: () => this.nav(this.goCfg ? '/go' : '/') }] }
+          : { text: t('reconnecting') };
     else if (v && !seat) notice = { text: t('spectating') };
     else if (v && seat && opp && playing) {
       const awayMs = v.away[opp];
@@ -543,7 +547,7 @@ export class OnlineMode implements Screen {
       endActions,
       notice,
       choices,
-      share: waiting || (!v && this.setup.want) ? this.shareUrl : null,
+      share: (waiting || (!v && this.setup.want)) && !(this.conn === 'retrying' && this.retry > 4) ? this.shareUrl : null,
       banned: v ? this.banned(v) : null,
       legend: rule === 'renju' || score ? { ban: rule === 'renju' && !r, score } : null,
       phrases:

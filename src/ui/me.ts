@@ -100,8 +100,13 @@ export class MeScreen implements Screen {
     const st = settings();
     const name = st.nickname;
     const recs = listRecords();
-    const mine = recs.filter((r) => r.me !== undefined);
-    const stats = t('meStats', { n: recs.length, w: mine.filter((r) => outcome(r) === 'win').length });
+    // 分棋种：五子棋 12 局 · 胜 5 ｜ 围棋 3 局 · 胜 1（某个棋种没下过就不写）
+    const by = (go: boolean) => {
+      const list = recs.filter((r) => (r.game === 'go') === go);
+      const w = list.filter((r) => r.me !== undefined && outcome(r) === 'win').length;
+      return list.length ? t('meStatsBy', { g: go ? t('gameGo') : t('gameGomoku'), n: list.length, w }) : '';
+    };
+    const stats = [by(false), by(true)].filter(Boolean).join(' ｜ ') || t('meStats', { n: 0, w: 0 });
     if (this.editing) {
       const input = h('input', { class: 'name-input', type: 'text', maxlength: NAME_MAX * 2, value: name ?? '', 'aria-label': t('nickname'), enterkeyhint: 'done' });
       const save = () => {
@@ -174,6 +179,7 @@ export class MeScreen implements Screen {
       { class: 'me-sec' },
       h('p', { class: 'sec-title', text: t('boardStyle') }),
       h('div', { class: 'board-picks' }, card('paper', t('boardPaper')), card('wood', t('boardWood')), card('night', t('boardNight'))),
+      h('p', { class: 'set-sub board-note', text: t('boardBoth') }),
     );
   }
 

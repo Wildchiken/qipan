@@ -1,5 +1,7 @@
 /* 水墨宣纸（定稿 2026-12-18）：米色纸面、墨色文字和棋线、朱砂是唯一的强调色。
-   深色模式是"灯下的纸"：桌面变暗，棋盘仍是一张纸。 */
+   深色模式是"灯下的纸"：桌面变暗，棋盘仍是一张纸。
+   字号阶梯（px）：12 13 14 15 16 17 18 20 22 24 30 34 44，大标题另算；数字一律用等宽数字。
+   正文和小字在纸面上的对比度都不低于 4.5:1（--ink-3 是最浅的一档文字色）。 */
 
 :root {
   --paper: #f1eadb;
@@ -7,7 +9,7 @@
   --paper-bar: #efe7d6;
   --ink: #1c1a17;
   --ink-2: #5e574c;
-  --ink-3: #8e8574;
+  --ink-3: #6e6657;
   --rule: rgba(28, 26, 23, 0.14);
   --rule-2: rgba(28, 26, 23, 0.3);
   --seal: #b5382a;
@@ -36,9 +38,9 @@
   --paper-bar: #191814;
   --ink: #ebe3d2;
   --ink-2: #a89e8c;
-  --ink-3: #7a7163;
+  --ink-3: #8f8574;
   --rule: rgba(235, 227, 210, 0.1);
-  --rule-2: rgba(235, 227, 210, 0.28);
+  --rule-2: rgba(235, 227, 210, 0.36);
   --seal: #c9493a;
   --seal-dot: #c9493a;
   --qing: #6f8f9b;
@@ -342,7 +344,7 @@ p {
 .stamp.sm {
   width: 36px;
   height: 36px;
-  font-size: 19px;
+  font-size: 18px;
   border-radius: 3px;
   box-shadow: none;
   transform: rotate(-5deg);
@@ -912,7 +914,7 @@ p {
 .mode-title {
   display: block;
   font-family: var(--serif);
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 600;
   letter-spacing: 1px;
 }
@@ -1149,7 +1151,7 @@ p {
   color: var(--seal);
   background: color-mix(in srgb, var(--paper, #f1eadb) 70%, transparent);
   font-family: 'Ma Shan Zheng', var(--serif);
-  font-size: 26px;
+  font-size: 24px;
   line-height: 1;
   pointer-events: none;
   animation: take-stamp 1.6s ease-out both;
@@ -1701,13 +1703,8 @@ p {
 
 .empty {
   margin-top: 16px;
-  padding: 48px 0;
+  padding: 40px 0;
   border-top: 2px solid var(--ink);
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
 }
 
 .empty-brush {
@@ -1949,12 +1946,7 @@ p {
 }
 
 .notfound {
-  padding-top: 30vh;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 20px;
+  padding-top: 22vh;
 }
 
 /* ---------- 动效 ---------- */
@@ -2128,7 +2120,7 @@ p {
 .an-curve-bottom {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-2);
 }
 
@@ -2283,7 +2275,7 @@ p {
 
 .an-note {
   margin-top: 10px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 
@@ -3630,4 +3622,202 @@ a.btn[aria-disabled='true'] {
   .board-toast {
     animation: none;
   }
+}
+
+/* 约朋友：二维码，复制成功的小动效，朋友进来的提示 */
+.share-qr {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.share-qr .qr {
+  flex: none;
+  width: 104px;
+  height: 104px;
+  border-radius: 2px;
+  shape-rendering: crispEdges;
+}
+
+/* 二维码总是浅底深色块，深色模式下也要扫得出来 */
+.qr-bg {
+  fill: #f1eadb;
+}
+
+.qr-fg {
+  fill: #1c1a17;
+}
+
+.seal-btn.copied {
+  animation: copied 0.36s cubic-bezier(0.25, 1.15, 0.4, 1);
+}
+
+@keyframes copied {
+  from {
+    transform: scale(0.92);
+  }
+}
+
+.card.joined {
+  animation: rise 0.35s ease-out both;
+  box-shadow:
+    inset 0 0 0 1px var(--rule),
+    inset 3px 0 0 var(--seal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seal-btn.copied,
+  .card.joined {
+    animation: none;
+  }
+}
+
+.board-note {
+  margin-top: 8px;
+}
+
+/* 统一的空状态 / 出错状态（src/ui/empty.ts） */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.empty-state .muted {
+  max-width: 20em;
+}
+
+.empty-state.compact .empty-brush {
+  font-size: 34px;
+}
+
+.empty-state.compact {
+  padding: 8px 0 4px;
+}
+
+.ink-scene {
+  width: 132px;
+  height: auto;
+  margin-bottom: 4px;
+}
+
+.empty-state.compact .ink-scene {
+  width: 104px;
+}
+
+.ink-wash {
+  fill: var(--ink);
+  opacity: 0.06;
+}
+
+.ink-grid {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 0.8;
+  opacity: 0.32;
+}
+
+.ink-stone {
+  fill: var(--ink);
+}
+
+.ink-shine {
+  fill: var(--paper);
+  opacity: 0.35;
+}
+
+.empty-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.empty-actions .btn {
+  min-width: 112px;
+}
+
+/* 手机对局页：多出来的竖向空间一部分放到棋盘上方（最多 6vh），信息仍贴着棋盘，按钮在底部 */
+@media (max-width: 767px) {
+  .game-body::before {
+    content: '';
+    flex: 1 1 0;
+    max-height: 6vh;
+  }
+
+  .game-body > .side-col {
+    flex: 2 1 auto;
+  }
+}
+
+/* 电脑对局页右栏：第一项和棋盘上沿对齐，底部和棋盘下沿对齐；棋谱占中间、可滚动，按钮落在底部 */
+@media (min-width: 1024px) {
+  .game:not(.analysis) .side-col {
+    padding-top: 65px;
+    height: calc(100dvh - 135px);
+  }
+
+  .game:not(.analysis) .strip {
+    flex: 1 1 auto;
+  }
+
+  .game:not(.analysis) .confirm-slot:empty + .panel-stack:empty + .strip {
+    margin-top: 0;
+  }
+}
+
+/* 横屏（手机横过来、小平板横屏）：和电脑一样左右两栏，棋盘按屏幕高度定大小 */
+@media (min-width: 600px) and (max-width: 899.98px) and (orientation: landscape) {
+  .game {
+    max-width: none;
+    padding: 0 16px;
+  }
+
+  .game-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+    gap: 24px;
+    align-items: start;
+    padding-bottom: 12px;
+  }
+
+  .game-body::before {
+    content: none;
+  }
+
+  .board-col {
+    max-width: max(200px, calc(100dvh - 180px));
+    width: 100%;
+    justify-self: center;
+  }
+
+  .board-wrap {
+    padding: 0;
+  }
+
+  .player,
+  .player.bottom {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .side-col {
+    position: sticky;
+    top: 8px;
+    padding: 0;
+    min-height: calc(100dvh - 90px);
+  }
+}
+
+/* 数字统一用等宽数字，跳动时不晃 */
+.rec-meta,
+.tally,
+.rating-value,
+.score,
+.review-pos,
+.me-head .muted {
+  font-variant-numeric: tabular-nums;
 }

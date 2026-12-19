@@ -126,3 +126,12 @@ export function playStone(): void {
   osc.start(now);
   osc.stop(now + 0.12);
 }
+
+/** 朋友进房：两声轻快的"叮咚" */
+export function playJoin(): void {
+  const a = ready();
+  if (!a) return;
+  const now = a.ac.currentTime;
+  tone(a.ac, a.out, 784, now, 0.12, 0.5);
+  tone(a.ac, a.out, 1046, now + 0.13, 0.12, 0.7);
+}

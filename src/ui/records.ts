@@ -3,6 +3,7 @@
 import { h } from './dom.ts';
 import { miniBoard } from './board.ts';
 import { tabBar } from './tabbar.ts';
+import { emptyState } from './empty.ts';
 import { levelName, t } from '../i18n.ts';
 import { BLACK } from '../game/rules.ts';
 import { listRecords, outcome, type GameRecord, type RecordMode } from '../store/records.ts';
@@ -111,13 +112,7 @@ export class RecordsScreen implements Screen {
       h('div', { class: 'chips' }, chip('all', t('filterAll')), chip('ai', t('computerShort')), chip('online', t('onlineShort')), chip('local', t('localShort')), chip('go', t('gameGo'))),
       rows.length
         ? h('div', { class: 'rec-list' }, ...rows)
-        : h(
-            'div',
-            { class: 'empty' },
-            h('p', { class: 'empty-brush', text: t('emptyBrush') }),
-            h('p', { class: 'muted', text: t('recordsEmpty') }),
-            h('button', { type: 'button', class: 'btn line-btn', text: t('goPlay'), on: { click: () => this.nav('/') } }),
-          ),
+        : h('div', { class: 'empty' }, emptyState({ brush: t('emptyBrush'), text: t('recordsEmpty'), actions: [{ label: t('goPlay'), onClick: () => this.nav('/') }] })),
       tabBar('records', this.nav),
     );
     document.title = `${t('tabRecords')} · ${t('siteName')}`;

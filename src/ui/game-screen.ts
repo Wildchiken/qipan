@@ -8,8 +8,10 @@ import { tabBar, type Tab } from './tabbar.ts';
 import { getLang, setLang, t } from '../i18n.ts';
 import { onSettingsChange, settings, updateSettings } from '../store/settings.ts';
 import { SIZE, BLACK, coordName, type Color, type GameResult } from '../game/rules.ts';
-import { playCapture, playResult, playTick } from './sound.ts';
+import { playCapture, playJoin, playResult, playTick } from './sound.ts';
 import { listRecords } from '../store/records.ts';
+import { makeQr } from './qr.ts';
+import { emptyState } from './empty.ts';
 
 export interface PlayerLine {
   label: string;
@@ -70,6 +72,8 @@ export interface ActionDef {
 export interface Notice {
   text: string;
   actions?: ActionDef[];
+  /** 出错（链接打不开、连不上）：画成统一的空状态，带一句毛笔字 */
+  error?: string;
 }
 
 export interface GameViewModel {
@@ -123,6 +127,9 @@ export class GameScreen {
   private reviewMoves = -1;
   private showNumbers = false;
   private copiedUntil = 0;
+  private sharing = false;
+  private sawLive = false;
+  private joinedUntil = 0;
   private menuOpen = false;
   private stamped = false;
   private takeKey = -1;
@@ -224,7 +231,10 @@ export class GameScreen {
   }
 
   render(vm: GameViewModel): void {
-    if (!vm.result) this.stamped = false;
+    if (!vm.result) {
+      this.stamped = false;
+      this.sawLive = true;
+    }
     this.vm = vm;
     if (vm.result) this.asking = null;
     if (vm.moves.length !== this.reviewMoves) {
@@ -488,9 +498,9 @@ export class GameScreen {
       input.addEventListener('focus', () => input.select());
       const copied = Date.now() < this.copiedUntil;
       const copyBtn = h('button', {
-        class: 'btn seal-btn',
+        class: copied ? 'btn seal-btn copied' : 'btn seal-btn',
         type: 'button',
-        text: copied ? t('copied') : t('copy'),
+        text: copied ? `✓ ${t('copied')}` : t('copy'),
         on: {
           click: async () => {
             try {
@@ -516,8 +526,27 @@ export class GameScreen {
           }),
         );
       }
-      parts.push(h('div', { class: 'card share' }, h('p', { class: 'card-title', text: t('shareTitle') }), row));
+      parts.push(
+        h(
+          'div',
+          { class: 'card share' },
+          h('p', { class: 'card-title', text: t('shareTitle') }),
+          row,
+          // 当面下：对方手机扫一下就进来
+          h('div', { class: 'share-qr' }, qrSvg(url), h('span', { class: 'muted', text: t('scanToJoin') })),
+        ),
+      );
     }
+    // 等的人进来了：响一声、说一句
+    if (this.sharing && !vm.share && !vm.result) {
+      playJoin();
+      parts.push(h('div', { class: 'card notice joined', role: 'status' }, h('p', { text: t('friendJoined') })));
+      this.joinedUntil = Date.now() + 2600;
+      setTimeout(() => this.renderPanels(), 2700);
+    } else if (Date.now() < this.joinedUntil && !vm.result) {
+      parts.push(h('div', { class: 'card notice joined', role: 'status' }, h('p', { text: t('friendJoined') })));
+    }
+    this.sharing = !!vm.share;
 
     if (this.asking) {
       const a = this.asking;
@@ -575,7 +604,10 @@ export class GameScreen {
       );
     }
 
-    if (vm.notice) {
+    if (vm.notice?.error) {
+      const n = vm.notice;
+      parts.push(emptyState({ brush: n.error!, text: n.text, compact: true, actions: n.actions?.map((a) => ({ label: a.label, primary: a.primary, onClick: a.onClick })) }));
+    } else if (vm.notice) {
       parts.push(
         h(
           'div',
@@ -588,7 +620,8 @@ export class GameScreen {
 
     if (vm.result) {
       const seal = this.seal(vm);
-      const anim = !this.stamped && !vm.replay;
+      // 只有在这个页面上刚下完才盖章、出声；重新打开一盘已经结束的棋不再演一遍
+      const anim = !this.stamped && !vm.replay && this.sawLive;
       this.stamped = true;
       // 印章压下去的那一下，棋盘跟着一震
       if (anim && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -741,4 +774,20 @@ export class GameScreen {
       ),
     );
   }
+}
+
+/** 链接的二维码（SVG，一格一个小方块，深浅色跟着主题走） */
+function qrSvg(text: string): SVGSVGElement {
+  const code = makeQr(text);
+  const q = 2;
+  const n = code.size + q * 2;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', `0 0 ${n} ${n}`);
+  svg.setAttribute('class', 'qr');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', t('scanToJoin'));
+  let d = '';
+  for (let r = 0; r < code.size; r++) for (let c = 0; c < code.size; c++) if (code.modules[r][c]) d += `M${c + q} ${r + q}h1v1h-1z`;
+  svg.innerHTML = `<rect width="${n}" height="${n}" class="qr-bg"/><path d="${d}" class="qr-fg"/>`;
+  return svg;
 }

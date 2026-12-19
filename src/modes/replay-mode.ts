@@ -45,7 +45,7 @@ export class ReplayMode implements Screen {
         top: { label: '', color: WHITE },
         bottom: { label: '', color: BLACK },
         actions: [],
-        notice: { text: t('recordMissing'), actions: [{ id: 'back', label: t('tabRecords'), primary: true, onClick: () => this.nav('/records') }] },
+        notice: { text: t('recordMissing'), error: t('errBrushGone'), actions: [{ id: 'back', label: t('tabRecords'), primary: true, onClick: () => this.nav('/records') }] },
       });
       return;
     }
