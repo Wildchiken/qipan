@@ -19,23 +19,44 @@ import { SharedMode } from './modes/shared-mode.ts';
 import { AnalysisScreen } from './ui/analysis.ts';
 import { decodeGame } from './game/share-code.ts';
 import { getRecord } from './store/records.ts';
+import { settle, swap, trackTaps } from './ui/transition.ts';
 import { sourceFromRecord, sourceFromShared } from './modes/game-source.ts';
 
 const app = document.getElementById('app')!;
 let current: Screen | null = null;
+// 历史记录里记下第几页和离开时滚到哪：用来判断前进还是后退、后退时回到原来的位置
+let index = typeof history.state?.i === 'number' ? (history.state.i as number) : 0;
+let shownPath = location.pathname;
+if (!history.state) history.replaceState({ i: 0 }, '');
+history.scrollRestoration = 'manual';
+
+// 本次打开以来每一页的地址：页面里的"返回"如果正好回到上一页，就走浏览器后退（能回到原来的滚动位置）
+const trail: string[] = [];
+trail[index] = location.pathname + location.search;
 
 function navigate(path: string): void {
-  if (path !== location.pathname + location.search) history.pushState(null, '', path);
-  route();
+  if (path === location.pathname + location.search) return route(false);
+  history.replaceState({ ...history.state, i: index, y: window.scrollY }, '');
+  if (index > 0 && trail[index - 1] === path) {
+    history.back();
+    return;
+  }
+  index += 1;
+  trail.length = index;
+  trail[index] = path;
+  history.pushState({ i: index }, '', path);
+  route(false);
 }
 
-function route(): void {
-  current?.dispose();
+function route(back: boolean): void {
+  settle();
+  const old = current;
+  old?.dispose();
   current = null;
   let path = location.pathname.replace(/\/+$/, '') || '/';
   // 首页记住上次选的棋种
   if (path === '/' && !location.search && lastGame() === 'go') {
-    history.replaceState(null, '', '/go');
+    history.replaceState(history.state, '', '/go');
     path = '/go';
   }
   const room = path.match(/^\/r\/([^/]+)$/);
@@ -68,7 +89,7 @@ function route(): void {
     const ruleRaw = q.get('rule');
     const rule = ruleRaw === 'renju' || ruleRaw === 'free' ? ruleRaw : undefined;
     // 建房参数只用一次，免得把带参数的地址分享出去
-    if (location.search) history.replaceState(null, '', `/r/${room[1]}`);
+    if (location.search) history.replaceState(history.state, '', `/r/${room[1]}`);
     const size = Number(q.get('size'));
     const target = Number(q.get('target'));
     const go = q.get('game') === 'go' && isGoSize(size) && isGoTarget(target) ? { size, target } : undefined;
@@ -85,14 +106,24 @@ function route(): void {
       dispose: () => undefined,
     };
   }
-  app.replaceChildren(current.el);
-  // 第一屏淡入以后，换页不再淡入（换页过渡另外做）
+  const from = shownPath;
+  shownPath = location.pathname;
+  trail[index] = location.pathname + location.search;
+  const y = back && typeof history.state?.y === 'number' ? (history.state.y as number) : 0;
+  swap(app, old?.el ?? null, current.el, { from, to: shownPath, back }, () => window.scrollTo(0, y));
+  // 第一屏淡入以后，换页不再淡入（换页用上面的过渡）
   if (!document.documentElement.classList.contains('booted')) setTimeout(() => document.documentElement.classList.add('booted'), 400);
-  window.scrollTo(0, 0);
 }
 
 applyTheme();
 document.documentElement.lang = getLang() === 'zh' ? 'zh-CN' : 'en';
 onLangChange(() => current?.rerender());
-window.addEventListener('popstate', route);
-route();
+window.addEventListener('popstate', () => {
+  const i = typeof history.state?.i === 'number' ? (history.state.i as number) : 0;
+  const back = i < index;
+  index = i;
+  trail[index] = location.pathname + location.search;
+  route(back);
+});
+trackTaps();
+route(false);

@@ -3252,3 +3252,202 @@ a.btn[aria-disabled='true'] {
     border-color: var(--seal);
   }
 }
+
+/* ---------- 换页过渡（src/ui/transition.ts；设计稿 docs/设计稿/转场原型.html） ---------- */
+
+/* 当前标签上方的一小道朱砂；换标签时它滑过去 */
+.tab {
+  position: relative;
+}
+
+.tab-mark {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 18px;
+  height: 2px;
+  margin-left: -9px;
+  border-radius: 1px;
+  background: var(--seal);
+  opacity: 0;
+}
+
+.tab.on .tab-mark {
+  opacity: 1;
+}
+
+@media (min-width: 768px) {
+  .tab-mark {
+    top: 50%;
+    left: calc(50% - 48px);
+    width: 2px;
+    height: 22px;
+    margin: -11px 0 0;
+  }
+}
+
+.tx-mark {
+  position: fixed;
+  z-index: 45;
+  border-radius: 1px;
+  background: var(--seal);
+  pointer-events: none;
+}
+
+.tx-fly {
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+/* 换盘：旧棋盘只留棋线和子，叠在新棋盘上 */
+.tx-ghost-board {
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+
+.tx-ghost-board .board-bg,
+.tx-ghost-board .board-fiber,
+.tx-ghost-board .board-glow {
+  display: none;
+}
+
+.tx-clip {
+  overflow: hidden;
+}
+
+.tx-pill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--ink);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+
+.game-switch.tx-moving .game-tab {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  transition: color 0.12s;
+}
+
+.game-switch.tx-moving .game-tab.tx-lit {
+  color: var(--paper);
+}
+
+.game-switch.tx-moving .game-tab.tx-dim {
+  color: var(--ink-2);
+}
+
+/* 墨晕：新页面从点下去的地方洇开，旧页面同步被吃掉 */
+.tx-ink-in {
+  -webkit-mask-image: radial-gradient(circle at var(--ix) var(--iy), #000 calc(var(--ink-r) - 28px), transparent var(--ink-r));
+  mask-image: radial-gradient(circle at var(--ix) var(--iy), #000 calc(var(--ink-r) - 28px), transparent var(--ink-r));
+}
+
+.tx-ink-out {
+  -webkit-mask-image: radial-gradient(circle at var(--ix) var(--iy), transparent calc(var(--ink-r) - 28px), #000 var(--ink-r));
+  mask-image: radial-gradient(circle at var(--ix) var(--iy), transparent calc(var(--ink-r) - 28px), #000 var(--ink-r));
+}
+
+.tx-ink-edge {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 30;
+  color: var(--ink);
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* ⑦ 落定：朱砂线下晕一道墨，别的子退暗，印章压下时棋盘一震，按钮依次升起 */
+.board .win-bleed {
+  stroke: var(--seal);
+  stroke-width: 0.5;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: bleed 0.5s ease-out 0.9s both;
+}
+
+.board.over .st:not(.in-line) {
+  animation: dim 0.5s ease 0.8s both;
+}
+
+.board-wrap.thud .board {
+  animation: thud 0.24s ease-out 1.27s;
+}
+
+.result.anim .result-title {
+  animation: wipe 0.42s ease-out 1.15s both;
+}
+
+.result.anim .end-buttons {
+  animation: none;
+}
+
+.result.anim .end-buttons > .btn,
+.result.anim .end-buttons .btn-row .btn {
+  animation: rise 0.38s ease-out 1.2s both;
+}
+
+.result.anim .end-buttons .btn-row .btn:nth-child(1) {
+  animation-delay: 1.27s;
+}
+
+.result.anim .end-buttons .btn-row .btn:nth-child(2) {
+  animation-delay: 1.34s;
+}
+
+.result.anim .end-buttons .btn-row .btn:nth-child(3) {
+  animation-delay: 1.41s;
+}
+
+@keyframes bleed {
+  to {
+    opacity: 0.16;
+  }
+}
+
+@keyframes dim {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@keyframes thud {
+  30% {
+    transform: translateY(2px) scale(0.997);
+  }
+}
+
+@keyframes wipe {
+  from {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board .win-bleed {
+    animation: none;
+    opacity: 0.16;
+  }
+
+  .board.over .st:not(.in-line) {
+    animation: none;
+    opacity: 0.45;
+  }
+
+  .result.anim .result-title,
+  .result.anim .end-buttons > .btn,
+  .result.anim .end-buttons .btn-row .btn {
+    animation: none;
+  }
+}

@@ -111,7 +111,7 @@ export class MatchScreen implements Screen {
     } catch {
       // 无所谓
     }
-    history.replaceState(null, '', `/match?tc=${encodeURIComponent(tc)}`);
+    history.replaceState(history.state, '', `/match?tc=${encodeURIComponent(tc)}`);
     this.since = Date.now();
     this.waiting = null;
     const old = this.ws;

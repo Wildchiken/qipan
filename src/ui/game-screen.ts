@@ -560,6 +560,13 @@ export class GameScreen {
       const seal = this.seal(vm);
       const anim = !this.stamped && !vm.replay;
       this.stamped = true;
+      // 印章压下去的那一下，棋盘跟着一震
+      if (anim && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        this.boardWrap.classList.remove('thud');
+        void this.boardWrap.offsetWidth;
+        this.boardWrap.classList.add('thud');
+        setTimeout(() => this.boardWrap.classList.remove('thud'), 1800);
+      }
       parts.push(
         h(
           'section',

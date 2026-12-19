@@ -77,12 +77,14 @@ export class BoardView {
   private prevLast = -1;
   private readonly size: number;
   private readonly opts: BoardOptions;
+  private readonly uid: string;
 
   constructor(size: number, opts: BoardOptions = {}) {
     this.size = size;
     this.opts = opts;
     this.state = { stones: new Uint8Array(size * size), last: -1, turn: null };
     const id = `b${++uid}`;
+    this.uid = id;
     const span = size - 1 + M * 2;
     this.el = document.createElement('div');
     this.el.className = 'board';
@@ -99,6 +101,7 @@ export class BoardView {
         <feColorMatrix in="g" values="0 0 0 0 .35 0 0 0 0 .28 0 0 0 0 .18 0 0 0 .07 0" result="gr"/>
         <feMerge><feMergeNode in="mo"/><feMergeNode in="gr"/></feMerge>
       </filter>
+      <filter id="${id}-bleed" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="0.12"/></filter>
       <radialGradient id="${id}-glow" cx="50%" cy="46%" r="75%">
         <stop offset="0%" stop-color="#fffaf0" stop-opacity="0.35"/>
         <stop offset="70%" stop-color="#fffaf0" stop-opacity="0"/>
@@ -228,6 +231,7 @@ export class BoardView {
     }
     this.stonesEl.append(frag);
 
+    this.el.classList.toggle('over', !!winLine?.length);
     if (winLine?.length) {
       // 朱砂线走在棋子下面，只在子与子之间露出；五颗子中心各点一粒朱砂
       const a = winLine[0];
@@ -236,9 +240,14 @@ export class BoardView {
       const dx = Math.sign(bx - ax) * 0.45;
       const dy = Math.sign(by - ay) * 0.45;
       const len = Math.hypot(bx - ax, by - ay) + 0.9;
+      const ends = { x1: ax - dx, y1: ay - dy, x2: bx + dx, y2: by + dy };
+      // 朱砂线下面再晕开一道淡淡的墨
       this.winG.append(
-        s('line', { x1: ax - dx, y1: ay - dy, x2: bx + dx, y2: by + dy, class: 'win-stroke', style: `--len:${len.toFixed(2)}` }),
+        s('line', { ...ends, class: 'win-bleed', filter: `url(#${this.uid}-bleed)` }),
+        s('line', { ...ends, class: 'win-stroke', style: `--len:${len.toFixed(2)}` }),
       );
+      const inLine = new Set(winLine);
+      for (const el of this.stonesEl.children) if (inLine.has(Number((el as HTMLElement).dataset.i))) el.classList.add('in-line');
       winLine.forEach((i, k) => {
         const dot = document.createElement('span');
         dot.className = 'win-dot';

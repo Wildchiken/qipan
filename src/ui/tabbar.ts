@@ -24,6 +24,7 @@ export function tabBar(active: Tab | null, nav: Navigate): HTMLElement {
           },
         },
       },
+      h('i', { class: 'tab-mark', 'aria-hidden': 'true' }),
       icon(ic),
       h('span', { text: label }),
     );
