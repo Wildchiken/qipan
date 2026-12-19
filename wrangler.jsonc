@@ -1,7 +1,10 @@
 {
   // 部署到 Cloudflare：静态页面 + 一个 Worker + 对局房间（Durable Object）。
-  // name 决定 workers.dev 上的地址，正式起名后再改。
+  // 正式网址是 shoutan.mostone.net（自定义域名，Cloudflare 自动配 https）；
+  // workers.dev 上的地址（qipan.qipan.workers.dev）也保留着。
   "name": "qipan",
+  "routes": [{ "pattern": "shoutan.mostone.net", "custom_domain": true }],
+  "workers_dev": true,
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": {

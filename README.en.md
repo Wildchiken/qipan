@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>Shoutan</b> (手谈, "hand talk", a classical name for playing Go): no-login web Gomoku and Go · open the page and play, with precise stone placement on phones<br>
-  <a href="https://qipan.fizzy-nerd.workers.dev"><b>Play online</b></a> · <a href="README.md">中文</a> · ink-and-paper look · Chinese / English · light / dark
+  <a href="https://shoutan.mostone.net"><b>Play online</b></a> · <a href="README.md">中文</a> · ink-and-paper look · Chinese / English · light / dark
 </p>
 
 <p align="center">

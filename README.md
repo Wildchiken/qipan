@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>手谈</b>：免登录的网页五子棋和围棋 · 打开就能下，手机上也能准确落子<br>
-  <a href="https://qipan.fizzy-nerd.workers.dev"><b>在线试玩</b></a> · <a href="README.en.md">English</a> · 水墨宣纸风格 · 中英双语 · 浅色 / 深色
+  <a href="https://shoutan.mostone.net"><b>在线试玩</b></a> · <a href="README.en.md">English</a> · 水墨宣纸风格 · 中英双语 · 浅色 / 深色
 </p>
 
 <p align="center">
@@ -149,7 +149,7 @@ npx wrangler login
 npm run deploy
 ```
 
-部署后的地址是 `https://<wrangler.jsonc 里的 name>.<你的账号子域>.workers.dev`。正式起名后改 `name`，或者绑定自己的域名。
+线上地址是 https://shoutan.mostone.net（`wrangler.jsonc` 里的 `routes` 绑定的自定义域名）。自己部署时，把 `routes` 换成你的域名或删掉，删掉后地址是 `https://<name>.<你的账号子域>.workers.dev`。
 
 ## 许可证
 
