@@ -31,7 +31,7 @@ function place(size: number, black: string, white: string): Uint8Array {
 export class GoHome implements Screen {
   readonly el = h('main', { class: 'page home go-home' });
   private st: GoSettings = loadGoSettings();
-  private open: Panel = this.st.rule === 'full' ? 'full' : 'ai';
+  private open: Panel = null;
   /** 完整围棋的对手：电脑还是同屏 */
   private fullVs: 'ai' | 'local' = 'ai';
   private readonly art: BoardView;
@@ -62,6 +62,35 @@ export class GoHome implements Screen {
   private set(patch: Partial<GoSettings>): void {
     this.st = { ...this.st, ...patch };
     saveGoSettings(this.st);
+    this.modes?.refreshSubs();
+  }
+
+  private go(kind: 'ai' | 'local' | 'friend' | 'full'): void {
+    if (kind === 'ai') {
+      startNewGoGame('ai', this.st, false);
+      this.nav('/go/ai');
+    } else if (kind === 'local') {
+      startNewGoGame('local', this.st, false);
+      this.nav('/go/local');
+    } else if (kind === 'full') {
+      startNewGoGame(this.fullVs, this.st, true);
+      this.nav(this.fullVs === 'ai' ? '/go/full/ai' : '/go/full/local');
+    } else {
+      const q = new URLSearchParams({ game: 'go', size: String(this.st.size), target: String(this.st.target), c: 'random' });
+      this.nav(`/r/${newRoomId()}?${q.toString()}`);
+    }
+  }
+
+  /** 副标题：现在的设置（点这一行就按它开始） */
+  private summary(kind: 'ai' | 'local' | 'friend' | 'full'): string {
+    const st = this.st;
+    const base = `${t('goSizeName', { n: st.size })} · ${t('goWinBy', { n: st.target })}`;
+    if (kind === 'ai') return `${base} · ${goLevelName(st.level)}`;
+    if (kind === 'full') {
+      const who = this.fullVs === 'ai' ? `${t('computerShort')} ${fullLevelName(st.fullLevel)}` : t('playLocal');
+      return `${who} · ${t('goSizeName', { n: st.fullSize })}`;
+    }
+    return base;
   }
 
   private sizeTarget(): HTMLElement {
@@ -102,10 +131,7 @@ export class GoHome implements Screen {
           this.st.level,
           (v) => this.set({ level: v }),
         ),
-        this.startBtn('start-go-ai', t('start'), () => {
-          startNewGoGame('ai', this.st, false);
-          this.nav('/go/ai');
-        }),
+        this.startBtn('start-go-ai', t('start'), () => this.go('ai')),
       );
     }
     if (p === 'local') {
@@ -113,10 +139,7 @@ export class GoHome implements Screen {
         'div',
         { class: 'setup' },
         this.sizeTarget(),
-        this.startBtn('start-go-local', t('start'), () => {
-          startNewGoGame('local', this.st, false);
-          this.nav('/go/local');
-        }),
+        this.startBtn('start-go-local', t('start'), () => this.go('local')),
       );
     }
     if (p === 'full') {
@@ -139,6 +162,7 @@ export class GoHome implements Screen {
               this.fullVs = v;
               // 换成同屏就不用选难度：只重做这一块
               this.modes?.refresh('full');
+              this.modes?.refreshSubs();
             },
           ),
           segmented(
@@ -159,10 +183,7 @@ export class GoHome implements Screen {
             )
           : null,
         h('p', { class: 'setup-note', text: t('goFullRulesNote') + (ai ? ' ' + t('goFullDownload') : '') }),
-        this.startBtn(ai ? 'start-go-full-ai' : 'start-go-full-local', t('start'), () => {
-          startNewGoGame(this.fullVs, this.st, true);
-          this.nav(ai ? '/go/full/ai' : '/go/full/local');
-        }),
+        this.startBtn(ai ? 'start-go-full-ai' : 'start-go-full-local', t('start'), () => this.go('full')),
       );
     }
     if (p === 'friend') {
@@ -170,10 +191,7 @@ export class GoHome implements Screen {
         'div',
         { class: 'setup' },
         this.sizeTarget(),
-        this.startBtn('create-go-room', t('createLink'), () => {
-          const q = new URLSearchParams({ game: 'go', size: String(this.st.size), target: String(this.st.target), c: 'random' });
-          this.nav(`/r/${newRoomId()}?${q.toString()}`);
-        }),
+        this.startBtn('create-go-room', t('createLink'), () => this.go('friend')),
       );
     }
     return null;
@@ -215,13 +233,21 @@ export class GoHome implements Screen {
   private render(): void {
     const zh = getLang() === 'zh';
     const no = zh ? ['一', '二', '三', '四'] : ['I', 'II', 'III', 'IV'];
-    const item = (id: Exclude<Panel, null>, n: number, title: string, sub: string) => ({ id, no: no[n], title, sub, mode: `go-${id}`, panel: () => this.panel(id)! });
+    const item = (id: Exclude<Panel, null>, n: number, title: string) => ({
+      id,
+      no: no[n],
+      title,
+      sub: () => this.summary(id),
+      mode: `go-${id}`,
+      panel: () => this.panel(id)!,
+      onGo: () => this.go(id),
+    });
     this.modes = new ModeList(
       [
-        item('ai', 0, t('playAI'), t('goPlayAISub')),
-        item('friend', 1, t('playFriend'), t('goFriendSub')),
-        item('local', 2, t('playLocal'), t('goLocalSub')),
-        item('full', 3, t('goFull'), t('goFullSub')),
+        item('ai', 0, t('playAI')),
+        item('friend', 1, t('playFriend')),
+        item('local', 2, t('playLocal')),
+        item('full', 3, t('goFull')),
       ],
       this.open,
       (o) => (this.open = o as Panel),

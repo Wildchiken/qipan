@@ -919,15 +919,60 @@ p {
 }
 
 .mode-row {
-  width: 100%;
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* 点这一块直接开始 */
+.mode-go {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 15px 0;
   border: 0;
-  border-bottom: 1px solid var(--rule);
   background: none;
   text-align: left;
+}
+
+/* 右边的"调整"：展开设置 */
+.mode-adjust {
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin-left: 4px;
+  position: relative;
+  padding: 0 0 0 16px;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+/* 短竖线隔开"开始"和"调整" */
+.mode-adjust::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 22px;
+  margin-top: -11px;
+  border-left: 1px solid var(--rule-2);
+}
+
+.mode-go .chev {
+  margin-right: 16px;
+}
+
+.mode-row.open .mode-adjust {
+  color: var(--seal);
+}
+
+.mode-go:active .mode-title {
+  color: var(--seal);
 }
 
 .mode-no {
@@ -3152,8 +3197,9 @@ a.btn[aria-disabled='true'] {
     font-size: 20px;
   }
 
-  .mode-row:hover .mode-title,
-  .mode-row:hover .chev {
+  .mode-go:hover .mode-title,
+  .mode-go:hover .chev,
+  .mode-adjust:hover {
     color: var(--seal);
   }
 
@@ -4447,13 +4493,6 @@ a.btn[aria-disabled='true'] {
   display: none;
 }
 
-.mode-row .chev {
-  display: inline-block;
-}
-
-.mode-row.open .chev {
-  transform: rotate(90deg);
-}
 
 /* 分段选择：选中的黑块滑过去 */
 .segmented {

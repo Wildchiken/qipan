@@ -36,9 +36,14 @@ interface SavedGame {
 export function loadAISettings(): AISettings {
   const s = readJSON<AISettings>(SETTINGS_KEY);
   return {
-    level: s && s.level >= 1 && s.level <= 5 ? s.level : 2,
+    level: s && s.level >= 1 && s.level <= 5 ? s.level : 1,
     color: s && ['black', 'white', 'random'].includes(s.color) ? s.color : 'black',
   };
+}
+
+/** 首页改了难度、颜色：先记下来（还没开局） */
+export function saveAISettings(settings: AISettings): void {
+  writeJSON(SETTINGS_KEY, settings);
 }
 
 /** 从首页开始新的一盘：记住选项，丢掉旧对局 */

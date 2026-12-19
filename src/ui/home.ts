@@ -10,7 +10,7 @@ import { whenText } from '../modes/format.ts';
 import { replayGo } from '../go/rules.ts';
 import { getLang, levelName, setLang, t } from '../i18n.ts';
 import { SIZE, colorOfMove, replay } from '../game/rules.ts';
-import { loadAISettings, startNewAIGame, type AISettings, type ColorChoice } from '../modes/ai-mode.ts';
+import { loadAISettings, saveAISettings, startNewAIGame, type AISettings, type ColorChoice } from '../modes/ai-mode.ts';
 import { startNewLocalGame } from '../modes/local-mode.ts';
 import { ModeList } from './modes.ts';
 import { newRoomId } from '../modes/online-mode.ts';
@@ -254,6 +254,7 @@ export class HomeScreen implements Screen {
       segmented(t('timeControl'), 'tcs', this.tcOptions(false), this.matchTc, (v) => {
         this.matchTc = v;
         store(MATCH_TC_KEY, v);
+        this.modes?.refreshSubs();
       }),
       h('p', { class: 'setup-note', text: t('renjuNote') }),
       h('button', {
@@ -261,7 +262,7 @@ export class HomeScreen implements Screen {
         class: 'btn seal-btn wide',
         'data-action': 'start-match',
         text: t('startMatch'),
-        on: { click: () => this.nav(`/match?tc=${encodeURIComponent(this.matchTc)}`) },
+        on: { click: () => this.startMatch() },
       }),
     );
   }
@@ -275,22 +276,43 @@ export class HomeScreen implements Screen {
         'levels',
         [1, 2, 3, 4, 5].map((n) => ({ value: n, text: levelName(n) })),
         this.ai.level,
-        (v) => (this.ai = { ...this.ai, level: v }),
+        (v) => this.setAI({ level: v }),
       ),
-      segmented(t('yourColor'), 'colors', this.colorOptions(false), this.ai.color, (v) => (this.ai = { ...this.ai, color: v })),
+      segmented(t('yourColor'), 'colors', this.colorOptions(false), this.ai.color, (v) => this.setAI({ color: v })),
       h('button', {
         type: 'button',
         class: 'btn seal-btn wide',
         'data-action': 'start-ai',
         text: t('start'),
-        on: {
-          click: () => {
-            startNewAIGame(this.ai);
-            this.nav('/ai');
-          },
-        },
+        on: { click: () => this.startAI() },
       }),
     );
+  }
+
+  private friendLink(): string {
+    const cfg = this.friendCfg;
+    const q = new URLSearchParams({ tc: cfg.tc, rule: cfg.rule });
+    if (cfg.rule === 'free') q.set('c', this.friendColor);
+    return `/r/${newRoomId()}?${q.toString()}`;
+  }
+
+  private setAI(patch: Partial<AISettings>): void {
+    this.ai = { ...this.ai, ...patch };
+    saveAISettings(this.ai);
+    this.modes?.refreshSubs();
+  }
+
+  private startAI(): void {
+    startNewAIGame(this.ai);
+    this.nav('/ai');
+  }
+
+  private startMatch(): void {
+    this.nav(`/match?tc=${encodeURIComponent(this.matchTc)}`);
+  }
+
+  private colorShort(c: ColorChoice): string {
+    return t(c === 'black' ? 'colorShortBlack' : c === 'white' ? 'colorShortWhite' : 'colorShortRandom');
   }
 
   private friendPanel(): HTMLElement {
@@ -298,11 +320,6 @@ export class HomeScreen implements Screen {
     const setCfg = (patch: Partial<typeof cfg>) => {
       this.friendCfg = { ...this.friendCfg, ...patch };
       store(FRIEND_CFG_KEY, this.friendCfg);
-    };
-    const link = () => {
-      const q = new URLSearchParams({ tc: cfg.tc, rule: cfg.rule });
-      if (cfg.rule === 'free') q.set('c', this.friendColor);
-      return `/r/${newRoomId()}?${q.toString()}`;
     };
     return h(
       'div',
@@ -317,15 +334,20 @@ export class HomeScreen implements Screen {
         cfg.rule,
         (v) => {
           setCfg({ rule: v });
+          this.modes?.refreshSubs();
           // 换规则：执黑执白那一行跟着换（禁手规则不能选颜色），只重做这一块
           this.modes?.refresh('friend');
         },
       ),
-      segmented(t('timeControl'), 'tcs', this.tcOptions(true), cfg.tc, (v) => setCfg({ tc: v })),
+      segmented(t('timeControl'), 'tcs', this.tcOptions(true), cfg.tc, (v) => {
+        setCfg({ tc: v });
+        this.modes?.refreshSubs();
+      }),
       cfg.rule === 'free'
         ? segmented(t('yourColor'), 'colors', this.colorOptions(true), this.friendColor, (v) => {
             this.friendColor = v;
             store(FRIEND_COLOR_KEY, v);
+            this.modes?.refreshSubs();
           })
         : h('p', { class: 'setup-note', text: t('renjuNote') }),
       h('button', {
@@ -333,7 +355,7 @@ export class HomeScreen implements Screen {
         class: 'btn seal-btn wide',
         'data-action': 'create-room',
         text: t('createLink'),
-        on: { click: () => this.nav(link()) },
+        on: { click: () => this.nav(this.friendLink()) },
       }),
     );
   }
@@ -357,14 +379,25 @@ export class HomeScreen implements Screen {
     const no = zh ? ['一', '二', '三', '四'] : ['I', 'II', 'III', 'IV'];
     this.modes = new ModeList(
       [
-        { id: 'ai', no: no[0], title: t('playAI'), sub: t('playAISub'), panel: () => this.aiPanel() },
-        { id: 'match', no: no[1], title: t('quickMatch'), sub: t('quickMatchSub'), panel: () => this.matchPanel() },
-        { id: 'friend', no: no[2], title: t('playFriend'), sub: t('playFriendSub'), panel: () => this.friendPanel() },
+        // 副标题写现在的设置：点这一行就按它开始
+        { id: 'ai', no: no[0], title: t('playAI'), sub: () => `${levelName(this.ai.level)} · ${this.colorShort(this.ai.color)}`, panel: () => this.aiPanel(), onGo: () => this.startAI() },
+        { id: 'match', no: no[1], title: t('quickMatch'), sub: () => `${tcLabel(this.matchTc)} · ${t('ruleRenju')}`, panel: () => this.matchPanel(), onGo: () => this.startMatch() },
+        {
+          id: 'friend',
+          no: no[2],
+          title: t('playFriend'),
+          sub: () => {
+            const c = this.friendCfg;
+            return [c.rule === 'free' ? t('ruleFree') : t('ruleRenju'), tcLabel(c.tc), c.rule === 'free' ? this.colorShort(this.friendColor) : ''].filter(Boolean).join(' · ');
+          },
+          panel: () => this.friendPanel(),
+          onGo: () => this.nav(this.friendLink()),
+        },
         {
           id: 'local',
           no: no[3],
           title: t('playLocal'),
-          sub: t('playLocalSub'),
+          sub: () => t('playLocalSub'),
           onGo: () => {
             startNewLocalGame();
             this.nav('/local');
