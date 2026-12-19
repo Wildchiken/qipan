@@ -8,6 +8,8 @@ import { tabBar, type Tab } from './tabbar.ts';
 import { getLang, setLang, t } from '../i18n.ts';
 import { onSettingsChange, settings, updateSettings } from '../store/settings.ts';
 import { SIZE, BLACK, coordName, type Color, type GameResult } from '../game/rules.ts';
+import { playCapture, playResult, playTick } from './sound.ts';
+import { listRecords } from '../store/records.ts';
 
 export interface PlayerLine {
   label: string;
@@ -24,6 +26,8 @@ export interface PlayerLine {
   mine?: boolean;
   /** 计时：at 时刻还剩 ms 毫秒；running 表示正在走 */
   clock?: { ms: number; at: number; running: boolean } | null;
+  /** 电脑正在想：头像上一个呼吸的墨点 */
+  thinking?: boolean;
   /** 刚发的快捷短语（气泡） */
   bubble?: string | null;
   /** 吃子围棋：已吃 n / 目标，用对方棋子的颜色画小圆格 */
@@ -147,6 +151,7 @@ export class GameScreen {
       onPlay: (idx) => opts.onPlay(idx),
       onGhostChange: () => this.renderConfirm(),
       confirm: () => settings().confirm,
+      onReject: (idx, why) => this.reject(idx, why),
     });
     this.boardWrap.append(this.board.el);
     const back = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('back'), on: { click: () => opts.onBack() } }, icon('back'));
@@ -203,6 +208,21 @@ export class GameScreen {
     this.renderPanels();
   }
 
+  /** 点到不能下的地方：棋盘轻轻一晃，棋盘上方说一句为什么 */
+  private reject(idx: number, why: 'banned' | 'illegal'): void {
+    const msg = why === 'banned' ? t('banNope') : this.vm?.ghostHint?.(idx) === t('goKo') ? t('goKo') : t('goSuicide');
+    this.boardWrap.querySelector('.board-toast')?.remove();
+    const toast = h('span', { class: 'board-toast', role: 'status', text: msg });
+    this.boardWrap.append(toast);
+    setTimeout(() => toast.remove(), 2200);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.boardWrap.classList.remove('nope');
+      void this.boardWrap.offsetWidth;
+      this.boardWrap.classList.add('nope');
+    }
+    if (settings().vibrate) navigator.vibrate?.([12, 40, 12]);
+  }
+
   render(vm: GameViewModel): void {
     if (!vm.result) this.stamped = false;
     this.vm = vm;
@@ -211,6 +231,7 @@ export class GameScreen {
       this.reviewAt = null;
       this.reviewMoves = vm.moves.length;
     }
+    this.boardWrap.classList.toggle('thinking', !vm.result && !!(vm.top.thinking || vm.bottom.thinking));
     this.titleEl.textContent = vm.title;
     this.subtitleEl.textContent = vm.subtitle ?? '';
     this.subtitleEl.hidden = !vm.subtitle;
@@ -245,8 +266,16 @@ export class GameScreen {
     for (const [el, p] of [[this.topEl, vm.top], [this.bottomEl, vm.bottom]] as const) {
       const c = el.querySelector<HTMLElement>('.clock');
       if (c && p.clock) this.paintClock(c, p.clock);
+      // 自己的钟最后 10 秒，每过一秒响一声
+      if (p.mine && p.clock?.running && !vm.result) {
+        const sec = Math.ceil((p.clock.ms - (Date.now() - p.clock.at)) / 1000);
+        if (sec >= 1 && sec <= 10 && sec !== this.tickSec) playTick(sec <= 3);
+        this.tickSec = sec;
+      }
     }
   }
+
+  private tickSec = -1;
 
   private paintClock(el: HTMLElement, c: NonNullable<PlayerLine['clock']>): void {
     const ms = Math.max(0, c.running ? c.ms - (Date.now() - c.at) : c.ms);
@@ -353,7 +382,7 @@ export class GameScreen {
 
   private renderPlayer(el: HTMLElement, p: PlayerLine): void {
     const black = p.color === BLACK;
-    const av = h('span', { class: `avatar ${black ? 'b' : 'w'}`, 'aria-hidden': 'true', text: p.avatar ?? (black ? '黑' : '白') });
+    const av = h('span', { class: `avatar ${black ? 'b' : 'w'}${p.thinking ? ' thinking' : ''}`, 'aria-hidden': 'true', text: p.avatar ?? (black ? '黑' : '白') });
     if (p.presence) av.append(h('span', { class: `presence ${p.presence}`, title: t(p.presence) }));
     let clock: HTMLElement | null = null;
     if (p.clock) {
@@ -414,6 +443,7 @@ export class GameScreen {
         this.boardWrap.querySelector('.take-stamp')?.remove();
         const el = h('span', { class: 'take-stamp', 'aria-hidden': 'true', text: st.text });
         this.boardWrap.append(el);
+        playCapture(pos?.taken?.length ?? 1);
         setTimeout(() => el.remove(), 1600);
       }
     } else if (!st) this.takeKey = -2;
@@ -433,7 +463,7 @@ export class GameScreen {
     this.confirmEl.append(
       h(
         'div',
-        { class: 'confirm-bar' },
+        { class: listRecords().length >= 5 ? 'confirm-bar compact' : 'confirm-bar' },
         text,
         h('button', {
           class: 'btn seal-btn',
@@ -566,6 +596,11 @@ export class GameScreen {
         void this.boardWrap.offsetWidth;
         this.boardWrap.classList.add('thud');
         setTimeout(() => this.boardWrap.classList.remove('thud'), 1800);
+      }
+      if (anim) {
+        const r = vm.result;
+        const kind = r.winner === 0 ? 'draw' : vm.perspective === undefined || r.winner === vm.perspective ? 'win' : 'loss';
+        setTimeout(() => playResult(kind), 1050);
       }
       parts.push(
         h(

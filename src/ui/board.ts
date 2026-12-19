@@ -40,6 +40,8 @@ export interface BoardOptions {
   onPlay?: (idx: number) => void;
   onGhostChange?: (idx: number) => void;
   confirm?: () => boolean;
+  /** 点到不能下的空点：禁手（banned）或围棋的自杀、打劫（illegal） */
+  onReject?: (idx: number, why: 'banned' | 'illegal') => void;
   /** 只展示（首页插画等）：不响应点击、不出声 */
   still?: boolean;
 }
@@ -381,6 +383,11 @@ export class BoardView {
       this.pressed = false;
       if (cancelled || this.state.turn === null) return;
       const idx = this.idxFromEvent(e);
+      // 空点却不能下：告诉外面一声（抖一下、说明原因），不然像是没点上
+      if (!this.moved && idx >= 0 && idx === this.downIdx && !this.state.stones[idx] && !this.free(idx)) {
+        this.opts.onReject?.(idx, this.state.illegal?.includes(idx) ? 'illegal' : 'banned');
+        return;
+      }
       if (!this.confirmOn()) {
         if (this.free(idx) && idx === this.downIdx) {
           this.hover = -1;

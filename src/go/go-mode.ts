@@ -337,6 +337,7 @@ export class GoMode implements Screen {
           label: `${t('computer')} · ${goLevelName(this.level)}`,
           avatar: t('computerAvatar'),
           color: this.aiColor,
+          thinking: this.thinking,
           sub: this.thinking ? t('thinking') : lastAI !== undefined && !r ? t('lastPlayed', { c: coordName(lastAI, this.cfg.size) }) : sideSub(this.aiColor),
           active: !r && turn === this.aiColor,
           tally: this.tally(this.aiColor),

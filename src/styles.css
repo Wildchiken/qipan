@@ -3451,3 +3451,183 @@ a.btn[aria-disabled='true'] {
     animation: none;
   }
 }
+
+/* ---------- 第二批：思考、落子手感、不能下的提示、落子按钮 ---------- */
+
+/* 电脑在想：头像右下角一个呼吸的朱砂墨点 */
+.avatar.thinking::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--seal);
+  box-shadow: 0 0 0 2px var(--paper);
+  animation: breathe 1.3s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 想得久（超过 1.2 秒）时，棋盘上沿出现一道细细来回走的墨线 */
+.board-wrap.thinking::before {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  left: 12px;
+  right: 12px;
+  top: -5px;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, transparent, var(--ink-3) 40%, var(--ink-3) 60%, transparent) 0 0 / 40% 100% no-repeat;
+  opacity: 0;
+  animation:
+    think-in 0.3s ease 1.2s forwards,
+    think-sweep 1.4s ease-in-out 1.2s infinite alternate;
+}
+
+@keyframes think-in {
+  to {
+    opacity: 0.8;
+  }
+}
+
+@keyframes think-sweep {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}
+
+/* 落子：下面的影子从散到聚，像棋子真的落到纸上 */
+.st.drop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: drop-shadow 0.32s ease-out both;
+}
+
+@keyframes drop-shadow {
+  from {
+    opacity: 0;
+    box-shadow: 0 0.45em 0.8em 0.22em rgba(40, 25, 5, 0.5);
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    box-shadow: 0 0.06em 0.1em 0 rgba(40, 25, 5, 0.5);
+  }
+}
+
+/* 点到不能下的地方：棋盘左右轻晃两下，上方一句说明 */
+.board-wrap.nope .board {
+  animation: nope 0.32s ease-out;
+}
+
+@keyframes nope {
+  20% {
+    transform: translateX(-4px);
+  }
+  45% {
+    transform: translateX(3px);
+  }
+  70% {
+    transform: translateX(-1.5px);
+  }
+}
+
+.board-toast {
+  position: absolute;
+  z-index: 6;
+  top: 10px;
+  left: 50%;
+  max-width: calc(100% - 48px);
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  animation: toast 2.2s ease both;
+}
+
+@keyframes toast {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  10%,
+  80% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* 落子按钮没选点时：描线，不再是发白的粉色 */
+.confirm-bar .seal-btn:disabled {
+  opacity: 1;
+  background: transparent;
+  color: var(--ink-3);
+  box-shadow: inset 0 0 0 1px var(--rule-2);
+}
+
+/* 下过几盘以后，确认条收窄一些 */
+.confirm-bar.compact {
+  padding: 4px 4px 4px 14px;
+}
+
+.confirm-bar.compact .confirm-text {
+  font-size: 13px;
+}
+
+.confirm-bar.compact .seal-btn {
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: 15px;
+  letter-spacing: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar.thinking::after,
+  .board-wrap.thinking::before,
+  .st.drop::after {
+    animation: none;
+  }
+
+  .avatar.thinking::after {
+    opacity: 1;
+  }
+
+  .board-wrap.thinking::before {
+    opacity: 0.8;
+  }
+
+  .board-toast {
+    animation: none;
+  }
+}

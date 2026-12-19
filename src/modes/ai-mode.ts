@@ -291,6 +291,7 @@ export class AIMode implements Screen {
         label: `${t('computer')} · ${levelName(this.level)}`,
         avatar: t('computerAvatar'),
         color: this.aiColor,
+        thinking: this.thinking,
         sub: this.aiColor === BLACK ? t('playsBlack') : t('playsWhite'),
         status: this.thinking ? t('thinking') : lastAI !== undefined && !r ? t('lastPlayed', { c: coordName(lastAI) }) : '',
         active: !r && turn === this.aiColor,
