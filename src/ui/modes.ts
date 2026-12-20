@@ -19,6 +19,8 @@ export interface ModeItem {
   onGo: () => void;
   /** data-mode 属性（测试和换页动画用） */
   mode?: string;
+  /** 行首的一小角棋盘（有就用它，不用序号）；设置变了跟着重画 */
+  art?: () => HTMLElement;
 }
 
 const EASE = 'cubic-bezier(.25,.9,.3,1)';
@@ -33,6 +35,7 @@ interface Slot {
   row: HTMLElement;
   adjust: HTMLButtonElement | null;
   subEl: HTMLElement;
+  artEl: HTMLElement | null;
   fold: HTMLElement | null;
   inner: HTMLElement | null;
 }
@@ -50,10 +53,11 @@ export class ModeList {
     this.open = open;
     this.slots = items.map((item) => {
       const subEl = h('span', { class: 'mode-sub', text: item.sub() });
+      const artEl = item.art ? item.art() : null;
       const go = h(
         'button',
         { type: 'button', class: 'mode-go', 'data-mode': item.mode ?? item.id, on: { click: () => item.onGo() } },
-        h('span', { class: 'mode-no', 'aria-hidden': 'true', text: item.no }),
+        artEl ?? h('span', { class: 'mode-no', 'aria-hidden': 'true', text: item.no }),
         h('span', { class: 'mode-text' }, h('span', { class: 'mode-title', text: item.title }), subEl),
         h('span', { class: 'chev', 'aria-hidden': 'true', text: '→' }),
       );
@@ -73,7 +77,7 @@ export class ModeList {
         }) as HTMLButtonElement;
       }
       const row = h('div', { class: 'mode-row' }, go, adjust);
-      return { item, row, adjust, subEl, fold, inner };
+      return { item, row, adjust, subEl, artEl, fold, inner };
     });
     this.el = h('section', { class: 'modes' }, ...this.slots.flatMap((s) => (s.fold ? [s.row, s.fold] : [s.row])));
     for (const s of this.slots) this.mark(s, s.item.id === open);
@@ -84,6 +88,13 @@ export class ModeList {
     for (const s of this.slots) {
       const text = s.item.sub();
       if (s.subEl.textContent !== text) s.subEl.textContent = text;
+      if (s.artEl && s.item.art) {
+        const next = s.item.art();
+        if (next.innerHTML !== s.artEl.innerHTML) {
+          s.artEl.replaceWith(next);
+          s.artEl = next;
+        }
+      }
     }
   }
 

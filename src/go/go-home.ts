@@ -4,6 +4,7 @@ import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { BoardView, miniBoard } from '../ui/board.ts';
 import { tabBar } from '../ui/tabbar.ts';
+import { modeArt } from '../ui/mode-art.ts';
 import { gameSwitch, lastGameCard, segmented, store } from '../ui/home.ts';
 import { ModeList } from '../ui/modes.ts';
 import { getLang, setLang, t } from '../i18n.ts';
@@ -236,6 +237,7 @@ export class GoHome implements Screen {
     const item = (id: Exclude<Panel, null>, n: number, title: string) => ({
       id,
       no: no[n],
+      art: () => modeArt(id === 'full' ? 'full' : id),
       title,
       sub: () => this.summary(id),
       mode: `go-${id}`,

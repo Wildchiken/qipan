@@ -4,6 +4,7 @@ import { h } from './dom.ts';
 import { icon } from './icons.ts';
 import { BoardView, miniBoard, stonesFromMoves } from './board.ts';
 import { tabBar } from './tabbar.ts';
+import { modeArt } from './mode-art.ts';
 import { recordSeal, recordTitle } from './records.ts';
 import { listRecords } from '../store/records.ts';
 import { whenText } from '../modes/format.ts';
@@ -382,11 +383,12 @@ export class HomeScreen implements Screen {
     this.modes = new ModeList(
       [
         // 副标题写现在的设置：点这一行就按它开始
-        { id: 'ai', no: no[0], title: t('playAI'), sub: () => `${levelName(this.ai.level)} · ${this.colorShort(this.ai.color)}`, panel: () => this.aiPanel(), onGo: () => this.startAI() },
-        { id: 'match', no: no[1], title: t('quickMatch'), sub: () => `${tcLabel(this.matchTc)} · ${t('ruleRenju')}`, panel: () => this.matchPanel(), onGo: () => this.startMatch() },
+        { id: 'ai', no: no[0], art: () => modeArt('ai', this.ai.color === 'white' ? 'w' : 'b'), title: t('playAI'), sub: () => `${levelName(this.ai.level)} · ${this.colorShort(this.ai.color)}`, panel: () => this.aiPanel(), onGo: () => this.startAI() },
+        { id: 'match', no: no[1], art: () => modeArt('match'), title: t('quickMatch'), sub: () => `${tcLabel(this.matchTc)} · ${t('ruleRenju')}`, panel: () => this.matchPanel(), onGo: () => this.startMatch() },
         {
           id: 'friend',
           no: no[2],
+          art: () => modeArt('friend', this.friendCfg.rule === 'free' && this.friendColor === 'white' ? 'w' : 'b'),
           title: t('playFriend'),
           sub: () => {
             const c = this.friendCfg;
@@ -398,6 +400,7 @@ export class HomeScreen implements Screen {
         {
           id: 'local',
           no: no[3],
+          art: () => modeArt('local'),
           title: t('playLocal'),
           sub: () => t('playLocalSub'),
           onGo: () => {
