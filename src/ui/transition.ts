@@ -154,9 +154,10 @@ function retire(run: Run, keepEl: HTMLElement): void {
     const tgt = (a.effect as KeyframeEffect | null)?.target;
     if (tgt && keepEl.contains(tgt) && a.playState === 'running') a.pause();
   }
+  // 被打断就是"我已经知道要去哪了"：上一段的东西当场消失，不再淡出，屏幕上只留新的目标。
+  // 只是看不见，还在原处：新的一段要从朱砂此刻的位置接着滑（markStart 读的就是它的位置）
   const fadeOut = (el: HTMLElement) => {
-    const o = opacityOf(el);
-    if (o > 0) el.animate([{ opacity: o }, { opacity: 0 }], { duration: 100, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+    el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' });
   };
   fadeOut(run.layer);
   // 上一段的残影页；上一段的新页面（keepEl）交给新的过渡当旧页面，由它来淡出
@@ -539,7 +540,9 @@ function bars(run: Run, oldEl: HTMLElement, newEl: HTMLElement, delay = 120, sta
         run.layer.append(m);
         run.mark = m;
         hide(run, to);
-        A(run, m, [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }], { duration: SNAP.duration, easing: SNAP.easing });
+        // 被打断时（start 有值）从朱砂此刻的位置直奔新标签，快、不回弹；平常带一点回弹
+        const quick = !!start;
+        A(run, m, [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }], quick ? { duration: 220, easing: OUT } : { duration: SNAP.duration, easing: SNAP.easing });
       }
     }
   } else if (ob) A(run, ob, [{ transform: off }], { duration: 240, easing: 'cubic-bezier(.4,0,1,1)' });
@@ -694,7 +697,8 @@ function kind(run: Run, oldEl: HTMLElement, newEl: HTMLElement, prev?: Run): voi
     .filter((p) => !p.matches(keep))
     .forEach((p, i) => {
       const b = own(p);
-      A(run, p, [{ opacity: 0, transform: over('translateY(16px)', b) }, { opacity: 1, transform: over('none', b) }], { duration: 380, delay: 60 + Math.min(i, 5) * 24, easing: OUT });
+      if (cut) A(run, p, [{ transform: over('translateY(6px)', b) }, { transform: over('none', b) }], { duration: 180, easing: OUT });
+      else A(run, p, [{ opacity: 0, transform: over('translateY(16px)', b) }, { opacity: 1, transform: over('none', b) }], { duration: 380, delay: 60 + Math.min(i, 5) * 24, easing: OUT });
     });
 
   // 顶栏不动，只让黑块滑过去
@@ -736,11 +740,13 @@ function kind(run: Run, oldEl: HTMLElement, newEl: HTMLElement, prev?: Run): voi
   const nb = newEl.querySelector('.brush');
   // 只动位移和透明度：裁切（clip-path）每一帧都要重画，手机上会掉帧
   if (ob && !cut) A(run, ob, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-14px)' }], { duration: 130, easing: 'cubic-bezier(.4,0,1,1)' });
-  if (nb) A(run, nb, [{ opacity: 0, transform: 'translateX(28px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 70, easing: OUT });
+  // 连点：新标题当场可见，只轻轻一推
+  if (nb && cut) A(run, nb, [{ transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 180, easing: OUT });
+  else if (nb) A(run, nb, [{ opacity: 0, transform: 'translateX(28px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 70, easing: OUT });
   const og = oldEl.querySelector('.tagline');
   const ng = newEl.querySelector('.tagline');
   if (og && !cut) A(run, og, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-4px)' }], { duration: 120 });
-  if (ng) A(run, ng, [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: 110 });
+  if (ng && !cut) A(run, ng, [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: 110 });
 
   // 棋盘：旧子散去，棋线像镜头推近/拉远一样合并成新路数，新子落下
   const oa = oldEl.querySelector<HTMLElement>('.hero-art .board');
@@ -760,7 +766,9 @@ function kind(run: Run, oldEl: HTMLElement, newEl: HTMLElement, prev?: Run): voi
   if (moved) A(run, na, [{ transform: `translate(${lx}px, ${ly}px) scale(${s0})` }, { transform: 'none' }], { duration: MOVE.duration, easing: MOVE.easing });
   // 整块棋盘交叉淡化：旧棋盘的复制件跟着新棋盘一起移过去、淡出，新棋盘淡入，新子落下。
   // 不再缩放棋线：棋线在带纸纹滤镜的 SVG 里，缩放它每一帧都要重画整块棋盘
-  if (cut || !shown(oa)) {
+  if (cut) {
+    // 连点：新棋盘当场可见（只跟着上面的位移移过去）
+  } else if (!shown(oa)) {
     A(run, na, [{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'linear' });
   } else {
     const a = clone(run, oa, B);
@@ -775,6 +783,7 @@ function kind(run: Run, oldEl: HTMLElement, newEl: HTMLElement, prev?: Run): voi
     );
     A(run, na, [{ opacity: 0 }, { opacity: 1 }], { duration: 280, delay: 40, easing: 'linear' });
   }
+  if (cut) return;
   drop(run, [...na.querySelectorAll<HTMLElement>('.layer.stones .st')], [{ opacity: 0, transform: 'translate(-50%, -50%) translateY(-30%) scale(1.15)' }, { opacity: 1, transform: 'translate(-50%, -50%)' }], {
     duration: 240,
     delay: 180,
@@ -796,7 +805,15 @@ function ink(run: Run, oldEl: HTMLElement, newEl: HTMLElement, info: SwapInfo, p
   // 先送走旧页，再迎新页：两页的字不叠在一起（被打断时旧页整体由 resume 淡出）
   // 点下去当场开始：旧页 120ms 退开，新页同时从 36px 外滑进来（不等旧页走完），各块依次轻轻错开。
   // 幅度和时长要让人看得见在动；打断时新的一段直接接管，不用等它放完
-  if (!prev) for (const p of parts(oldEl)) A(run, p, [{ opacity: 0, transform: over(shift(-16 * d), own(p)) }], { duration: 120, easing: 'cubic-bezier(.4,0,1,1)' });
+  if (prev) {
+    // 连点：新页当场整页可见，只轻轻一推（12px、180ms），不错开、不淡入、不加墨晕
+    for (const p of parts(newEl)) {
+      const b = own(p);
+      A(run, p, [{ transform: over(shift(12 * d), b) }, { transform: over('none', b) }], { duration: 180, easing: OUT });
+    }
+    return;
+  }
+  for (const p of parts(oldEl)) A(run, p, [{ opacity: 0, transform: over(shift(-16 * d), own(p)) }], { duration: 120, easing: 'cubic-bezier(.4,0,1,1)' });
   parts(newEl).forEach((p, i) => {
     const delay = Math.min(i, 4) * 22;
     const b = own(p);
@@ -821,6 +838,11 @@ function fade(run: Run, oldEl: HTMLElement, newEl: HTMLElement, back: boolean, p
   if (!prev) for (const p of parts(oldEl)) A(run, p, [{ opacity: 0, transform: over(`translateX(${-16 * d}px)`, own(p)) }], { duration: 120, easing: 'cubic-bezier(.4,0,1,1)' });
   for (const p of parts(newEl)) {
     const b = own(p);
+    if (prev) {
+      // 连点：当场可见，只轻轻一推
+      A(run, p, [{ transform: over(`translateX(${12 * d}px)`, b) }, { transform: over('none', b) }], { duration: 180, easing: OUT });
+      continue;
+    }
     A(run, p, [{ transform: over(`translateX(${36 * d}px)`, b) }, { transform: over('none', b) }], { duration: 380, easing: OUT });
     A(run, p, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 40, easing: 'linear' });
   }
@@ -847,7 +869,8 @@ function visualBox(el: HTMLElement): Box {
 
 function resume(run: Run, prev: Run, info: SwapInfo): void {
   const { oldEl, newEl } = run;
-  A(run, oldEl, [{ opacity: opacityOf(oldEl) }, { opacity: 0 }], { duration: 100, easing: 'cubic-bezier(.4,0,1,1)' });
+  // 上一段的目的地页面当场撤掉：连点时屏幕上只有你最后点的那一页
+  A(run, oldEl, [{ opacity: 0 }, { opacity: 0 }], { duration: 1 });
   if (info.from === info.to) return;
   if (oldEl.matches('.page.home') && newEl.matches('.page.home')) return kind(run, oldEl, newEl, prev);
   if (tabPage(oldEl) && tabPage(newEl)) return ink(run, oldEl, newEl, info, prev);
