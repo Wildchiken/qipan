@@ -187,3 +187,35 @@ describe('教程', () => {
     }
   });
 });
+
+describe('五子棋题：不死认一条答案', () => {
+  const p = all.find((x) => x.id === 'g138')!;
+  const N = 15;
+
+  it('做活三也能赢：算对，白棋顽强地应，按提示能下完', () => {
+    const s = new PuzzleSession(p);
+    const r = s.play(5 * N + 6);
+    expect(r.kind).toBe('right');
+    expect(r.slow).toBe(true);
+    expect(r.reply).toBeGreaterThanOrEqual(0);
+    for (let k = 0; k < 6 && !s.done; k++) expect(['right', 'solved']).toContain(s.play(s.hint()).kind);
+    expect(s.done).toBe(true);
+    expect(s.total).toBeGreaterThan(p.moves);
+  });
+
+  it('白棋冲四不挡，自己去冲四：不行', () => {
+    const s = new PuzzleSession(p);
+    const r = s.play(5 * N + 6);
+    // 白棋冲四以后，黑棋不挡、换个地方冲四
+    const block = s.hint();
+    const other = [...Array(N * N).keys()].find((i) => i !== block && s.canPlay(i) && new PuzzleSession(p).play(i).kind === 'right' && i !== 5 * N + 6);
+    expect(r.kind).toBe('right');
+    if (other !== undefined) expect(s.play(other).kind).toBe('wrong');
+  });
+
+  it('没有威胁的一手照样判错，题解那一手照旧', () => {
+    expect(new PuzzleSession(p).play(0).kind).toBe('wrong');
+    const s = new PuzzleSession(p);
+    expect(s.play(p.line[0]).slow).toBeFalsy();
+  });
+});

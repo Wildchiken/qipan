@@ -180,14 +180,15 @@ export class PuzzleScreen implements Screen {
     this.taken = r.taken.filter((x) => x.color === 2);
     if (r.kind === 'solved') return this.solved();
     // 对了：白棋稍等一下再应
-    this.status = t('pzRight');
+    this.status = t(r.slow ? 'pzRightSlow' : 'pzRight');
     this.busy = true;
     this.renderAt(s.moves.length - (r.reply >= 0 ? 1 : 0));
     if (this.taken.length) playCapture(this.taken.length);
     this.later(420, () => {
       this.busy = false;
       this.taken = r.taken.filter((x) => x.color === 1);
-      this.status = '';
+      // 走了更长的必胜路：这句留到下一手，让人看清"不是错了，是绕了一点"
+      this.status = r.slow ? t('pzSlowGo') : '';
       this.render();
     });
   }
@@ -284,7 +285,7 @@ export class PuzzleScreen implements Screen {
     const s = this.session!;
     const p = s.puzzle;
     const done = s.done;
-    const used = Math.min(p.moves, Math.ceil(s.moves.length / 2));
+    const used = Math.min(s.total, Math.ceil(s.moves.length / 2));
     const chapter = chapterOf(this.all, p.game, p.chapter);
     const solved = solvedIds();
     const back = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('back'), on: { click: () => this.nav('/puzzles') } }, icon('back'));
@@ -292,7 +293,7 @@ export class PuzzleScreen implements Screen {
     const kicker = this.daily
       ? t('pzDailyKicker', { m: today.getMonth() + 1, d: today.getDate() })
       : `${p.game === 'gomoku' ? t('gameGomoku') : t('pzGameGo')} · ${t('pzChapter', { n: p.chapter + 1 })} · ${t('pzInChapter', { a: p.order - chapter[0].order + 1, b: chapter.length })}`;
-    const segs = Array.from({ length: p.moves }, (_, i) => h('i', { class: i < used ? 'on' : i === used && !done ? 'cur' : '' }));
+    const segs = Array.from({ length: s.total }, (_, i) => h('i', { class: i < used ? 'on' : i === used && !done ? 'cur' : '' }));
 
     let foot: HTMLElement;
     if (done) {

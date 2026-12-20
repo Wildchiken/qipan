@@ -3,7 +3,7 @@
 // 防守题、逃子题只下一手：下完以后对方再也连续冲四杀不了 / 八手之内吃不掉那块棋，就算解开。
 // 五子棋用引擎的连续冲四求解，吃子题用 capture-search；都在主线程上算，几毫秒。
 
-import { Engine } from '../ai/engine.ts';
+import { Engine, F_WIN } from '../ai/engine.ts';
 import { bestDefense, captureFirstMoves, captureSteps, defenderLoses } from '../go/capture-search.ts';
 import { cloneGo, groupAt, isLegal, newGo, playGo, type GoState } from '../go/rules.ts';
 import type { Puzzle } from './data.ts';
@@ -11,6 +11,8 @@ import type { Puzzle } from './data.ts';
 export interface MoveResult {
   /** right：对了还没完；solved：解开了；wrong：这一手不行（局面不变）；illegal：不能下 */
   kind: 'right' | 'solved' | 'wrong' | 'illegal';
+  /** 五子棋：这手不是题目要的冲四，但照样必胜（比如做活三），手数要比答案多 */
+  slow?: boolean;
   /** 白棋的应手；没有是 -1 */
   reply: number;
   /** 吃子题：这一手（含应手）提掉的子 */
@@ -21,6 +23,10 @@ export interface MoveResult {
 export const DEFEND_DEPTH = 10;
 /** 逃子题：白棋这么多手之内吃不掉才算救出来 */
 export const ESCAPE_DEPTH = 8;
+/** 走了更长的必胜路以后，连续冲四最多再看几手 */
+const SLOW_VCF = 6;
+/** 判"白棋还能不能化解"时，白棋连续冲四最多往下看几回 */
+const WHITE_FOURS = 3;
 
 export class PuzzleSession {
   readonly puzzle: Puzzle;
@@ -30,6 +36,8 @@ export class PuzzleSession {
   private go: GoState | null = null;
   /** 防守、逃子题：已经下对了 */
   private saved = false;
+  /** 五子棋：走了一条比答案长、但同样必胜的路，手数不再按题目卡 */
+  slow = false;
 
   constructor(p: Puzzle) {
     this.puzzle = p;
@@ -45,9 +53,15 @@ export class PuzzleSession {
     }
   }
 
+  /** 一共要下几手（黑棋的）：照题目；走了更长的必胜路就按实际的来 */
+  get total(): number {
+    const used = Math.ceil(this.moves.length / 2);
+    return this.slow ? Math.max(this.puzzle.moves, used + (this.done ? 0 : 1)) : this.puzzle.moves;
+  }
+
   /** 还剩几手（黑棋的） */
   get left(): number {
-    return this.puzzle.moves - Math.ceil(this.moves.length / 2);
+    return this.total - Math.ceil(this.moves.length / 2);
   }
 
   /** 防守题、逃子题：只下一手，挡住 / 救出来就算解开 */
@@ -143,18 +157,100 @@ export class PuzzleSession {
     e.play(idx, 1);
     this.moves.push(idx);
     if (this.fiveLast()) return { kind: 'solved', reply: -1, taken: [] };
-    const reply = e.forcedReply(1);
-    if (reply >= 0 && this.left >= 1) {
+    // 白棋有四没挡：白棋直接连五，这手不行
+    const lost = e.fivePoints(2).length > 0;
+    const reply = lost ? -1 : e.forcedReply(1);
+    if (reply >= 0 && (this.slow || this.left >= 1)) {
       e.play(reply, 2);
-      if (e.vcfWithin(1, this.left)) {
+      if (e.vcfWithin(1, this.slow ? SLOW_VCF : this.left)) {
         this.moves.push(reply);
         return { kind: 'right', reply, taken: [] };
       }
       e.undo();
     }
+    // 不是题目要的那种连续冲四，但白棋怎么应黑棋都赢（比如做出活三、四三）：一样算对，
+    // 白棋按最顽强的方式应，接着下；只是手数比答案多
+    const def = lost ? -1 : this.defense();
+    if (def >= 0) {
+      this.slow = true;
+      e.play(def, 2);
+      this.moves.push(def);
+      return { kind: 'right', reply: def, taken: [], slow: true };
+    }
     e.undo();
     this.moves.pop();
     return { kind: 'wrong', reply: -1, taken: [] };
+  }
+
+  /**
+   * 黑棋刚下完、轮到白棋：白棋不管怎么应都输的话，返回最顽强的那一手（黑棋要多下几手才赢的）；
+   * 白棋有一手能化解就返回 -1。
+   * "输"：白棋应完以后，黑棋有连续冲四杀，或者能直接做出活四 / 双四（白棋又没有四可冲）；
+   * 白棋冲四，黑棋只能挡，挡完白棋再接着找，最多往下看 WHITE_FOURS 回。
+   */
+  private defense(): number {
+    const e = this.eng!;
+    // 黑棋这手下完连威胁都没有（没有四、做不出活四、也没有冲四杀）：白棋随便下哪都行，不用一个个试
+    if (!e.fivePoints(1).length && !e.threats(1).wins && !e.vcfWithin(1, SLOW_VCF, 60_000)) return -1;
+    const st = this.stones();
+    let best = -1;
+    let bestScore = -1;
+    for (let r = 0; r < st.length; r++) {
+      if (st[r]) continue;
+      const sc = this.whiteTry(r, st, WHITE_FOURS);
+      if (sc < 0) return -1;
+      // 一样顽强的，挑离黑棋刚下那手近的：像人挡的位置
+      const last = this.moves[this.moves.length - 1];
+      const N = this.puzzle.size;
+      const dist = Math.max(Math.abs((r % N) - (last % N)), Math.abs(Math.floor(r / N) - Math.floor(last / N)));
+      const score = sc * 100 - dist;
+      if (score > bestScore) {
+        bestScore = score;
+        best = r;
+      }
+    }
+    return best;
+  }
+
+  /** 白棋下 r：白棋能活下来返回 -1；否则返回黑棋还要几手才赢（白棋挑大的） */
+  private whiteTry(r: number, st: Uint8Array, depth: number): number {
+    const e = this.eng!;
+    if (e.fivePoints(2).includes(r)) return -1;
+    e.play(r, 2);
+    st[r] = 2;
+    let out: number;
+    const wf = e.fivePoints(2);
+    if (e.fivePoints(1).length) out = 1;
+    else if (wf.length >= 2) out = -1;
+    else if (wf.length === 1) {
+      // 白棋冲四：黑棋只能挡，挡完白棋再找
+      if (depth <= 0) out = -1;
+      else {
+        const q = wf[0];
+        e.play(q, 1);
+        st[q] = 1;
+        out = 0;
+        for (let r2 = 0; r2 < st.length && out >= 0; r2++) {
+          if (st[r2]) continue;
+          const sc = this.whiteTry(r2, st, depth - 1);
+          out = sc < 0 ? -1 : Math.max(out, sc + 1);
+        }
+        e.undo();
+        st[q] = 0;
+      }
+    } else if (e.threats(1).wins > 0) out = 2;
+    else {
+      out = -1;
+      for (let k = 2; k <= SLOW_VCF; k++) {
+        if (e.vcfWithin(1, k, 60_000)) {
+          out = k;
+          break;
+        }
+      }
+    }
+    e.undo();
+    st[r] = 0;
+    return out;
   }
 
   private playGo(idx: number): MoveResult {
@@ -193,7 +289,15 @@ export class PuzzleSession {
     if (this.done || this.left <= 0) return -1;
     if (this.oneMove) return this.puzzle.line[0] ?? -1;
     if (this.go) return captureFirstMoves(this.go, this.puzzle.target!, this.left)[0] ?? -1;
-    const firsts = this.eng!.vcfFirstMoves(1, this.left);
+    const e = this.eng!;
+    const firsts = e.vcfFirstMoves(1, this.slow ? SLOW_VCF : this.left);
+    if (this.slow && !firsts.length) {
+      // 走了更长的路：白棋冲四了先挡；没有冲四杀就提示能做活四的点
+      const block = e.fivePoints(2);
+      if (block.length) return block[0];
+      const st = this.stones();
+      for (let i = 0; i < st.length; i++) if (!st[i] && e.flagsAt(i, 1) & F_WIN) return i;
+    }
     // 和题目给的那条正解一致的优先（看答案时走法和题解一样）
     const fromLine = this.puzzle.line[this.moves.length];
     return firsts.includes(fromLine) ? fromLine : (firsts[0] ?? -1);
