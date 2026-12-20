@@ -152,6 +152,7 @@ export class GameScreen {
   private readonly confirmEl = h('div', { class: 'confirm-slot' });
   private readonly panelEl = h('div', { class: 'panel-stack' });
   private readonly stripEl = h('div', { class: 'strip' });
+  private readonly stripList = h('div', { class: 'strip-list' });
   private readonly actionsEl = h('nav', { class: 'actions' });
   private readonly boardWrap = h('div', { class: 'board-wrap' });
 
@@ -712,18 +713,27 @@ export class GameScreen {
     // 还没落子时别摆一个孤零零的红色"1 …"，写清楚这里会出现什么
     if (!vm.moves.length && !vm.result) items.push(h('span', { class: 'mv empty', text: t('stripEmpty') }));
     else if (!vm.result && !this.reviewing) items.push(h('span', { class: 'mv next', text: `${vm.moves.length + 1} …` }));
-    const list = h('div', { class: 'strip-list' }, ...items);
-    this.stripEl.replaceChildren(list);
-    if (this.reviewing && !vm.result) {
-      this.stripEl.append(h('button', { type: 'button', class: 'chip back-now', text: t('backToNow'), on: { click: () => this.showMove(vm.moves.length) } }));
-    }
+    // 同一个列表元素原地换内容：新建元素会从第 1 手开始画一帧再跳到当前手，每走一步就闪一下
+    const list = this.stripList;
+    list.replaceChildren(...items);
+    const back = this.reviewing && !vm.result ? h('button', { type: 'button', class: 'chip back-now', text: t('backToNow'), on: { click: () => this.showMove(vm.moves.length) } }) : null;
+    this.stripEl.replaceChildren(list, ...(back ? [back] : []));
     const cur = list.querySelector<HTMLElement>('.cur, .next');
-    requestAnimationFrame(() => {
-      if (!cur) return;
-      // 手机上是横向一条，电脑上是两列竖排：两个方向都把当前这一手滚到中间
+    if (!cur) return;
+    // 手机上是横向一条，电脑上是两列竖排：两个方向都把当前这一手滚到中间。
+    // 当场设好（读 offsetLeft 会先排版），不等下一帧，画出来的第一帧就是对的位置
+    const center = () => {
       list.scrollLeft = cur.offsetLeft - list.clientWidth / 2 + cur.clientWidth / 2;
       list.scrollTop = cur.offsetTop - list.clientHeight / 2 + cur.clientHeight / 2;
-    });
+    };
+    // 刚打开页面时列表还没挂到页面上（或在切换动画里还没排版），量不出位置：
+    // 每帧画之前看一眼，量得出来的那一帧当场滚好，最多等一秒
+    let tries = 0;
+    const settle = () => {
+      if (list.isConnected && list.clientWidth > 0) center();
+      else if (tries++ < 60) requestAnimationFrame(settle);
+    };
+    settle();
   }
 
   private buttons(list: ActionDef[]): HTMLElement {
