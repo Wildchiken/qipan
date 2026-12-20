@@ -115,9 +115,11 @@ export function selectSeg(box: HTMLElement, now: HTMLElement): boolean {
 /** 选中的黑块从旧选项滑到新选项（滑的时候按钮自己的底色先不画） */
 function slideInk(box: HTMLElement, from: HTMLElement | null, to: HTMLElement): void {
   if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches || !box.animate) return;
-  box.querySelector('.seg-ink')?.remove();
+  // 连点：墨块还在滑，就从它此刻在屏幕上的位置接着滑向新的一格，不退回上一格再出发
+  const old = box.querySelector<HTMLElement>('.seg-ink');
+  const a = (old ?? from).getBoundingClientRect();
+  old?.remove();
   const B = box.getBoundingClientRect();
-  const a = from.getBoundingClientRect();
   const b = to.getBoundingClientRect();
   const ink = h('span', { class: 'seg-ink', 'aria-hidden': 'true' });
   ink.style.left = `${b.left - B.left - box.clientLeft}px`;
@@ -126,7 +128,7 @@ function slideInk(box: HTMLElement, from: HTMLElement | null, to: HTMLElement): 
   box.prepend(ink);
   const anim = ink.animate(
     [{ transform: `translateX(${a.left - b.left}px) scaleX(${a.width / b.width})` }, { transform: 'none' }],
-    { duration: 260, easing: 'cubic-bezier(.3,1.25,.45,1)' },
+    { duration: 240, easing: 'cubic-bezier(.3,1.2,.45,1)' },
   );
   anim.onfinish = anim.oncancel = () => {
     if (!ink.isConnected) return;

@@ -1,7 +1,7 @@
 // 首页的玩法列表：一行一种玩法。点这一行直接按现在的设置开始（副标题写着现在的设置，
 // 比如"初级 · 执黑"）；要换设置点右边的"调整"，在原地展开，同一时间只开一行。
-// 整页不重画：展开、收起、换一个选项都只动那一小块，高度用动画过渡，
-// 所以点的时候页面不会闪，下面的行是滑下去的，不是一下子跳下去的。
+// 整页不重画：展开、收起、换一个选项都只动那一小块。高度当场到位，下面的行用位移滑过去
+// （FLIP），只动 transform / opacity，连点也能从半路接着走。
 
 import { h } from './dom.ts';
 import { t } from '../i18n.ts';
@@ -23,7 +23,6 @@ export interface ModeItem {
 
 const EASE = 'cubic-bezier(.25,.9,.3,1)';
 const OPEN_MS = 300;
-const CLOSE_MS = 220;
 
 function reduced(): boolean {
   return matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -114,67 +113,63 @@ export class ModeList {
     const prev = this.slots.find((s) => s.item.id === this.open);
     const to = this.slots.find((s) => s.item.id === next);
     this.open = next;
-    if (prev) this.close(prev);
-    if (to) this.expand(to);
+    this.flip(() => {
+      if (prev) this.mark(prev, false);
+      if (to) this.mark(to, true);
+    }, to);
+    if (to) this.reveal(to);
     this.onToggle?.(next);
   }
 
-  /** 设置变了、面板里的项目要跟着变（比如换成同屏就不用选难度）：只重做这一块，高度过渡过去 */
+  /** 设置变了、面板里的项目要跟着变（比如换成同屏就不用选难度）：只重做这一块，下面的行滑过去 */
   refresh(id: string): void {
     const s = this.slots.find((x) => x.item.id === id);
     if (!s?.fold || !s.inner || this.open !== id) return;
-    const from = s.fold.getBoundingClientRect().height;
-    s.inner.replaceChildren(s.item.panel!());
-    if (reduced()) return;
-    const to = s.fold.scrollHeight;
-    if (Math.abs(to - from) < 1) return;
-    s.fold.getAnimations().forEach((a) => a.cancel());
-    s.fold.animate({ height: [`${from}px`, `${to}px`] }, { duration: 240, easing: EASE });
+    this.flip(() => s.inner!.replaceChildren(s.item.panel!()));
   }
 
-  private expand(s: Slot): void {
+  /**
+   * 展开、收起都只排一次版：高度当场变到位，下面的行从它们此刻在屏幕上的位置用位移滑到新位置。
+   * 只动 transform / opacity，交给合成线程，不会每一帧都重新排版；
+   * 滑到一半又点了，就从那一半的位置接着滑，不跳回去。
+   */
+  private flip(change: () => void, opened?: Slot): void {
+    if (reduced() || !this.el.isConnected) {
+      change();
+      return;
+    }
+    const after: HTMLElement[] = [];
+    for (let e = this.el.nextElementSibling; e; e = e.nextElementSibling) if (e instanceof HTMLElement && !e.classList.contains('tabbar')) after.push(e);
+    const els = [...this.el.children, ...after].filter((e): e is HTMLElement => e instanceof HTMLElement);
+    const before = new Map<HTMLElement, number>();
+    for (const e of els) if (!e.hidden) before.set(e, e.getBoundingClientRect().top);
+    for (const e of els) for (const a of e.getAnimations()) if (a.id === 'flip') a.cancel();
+    change();
+    for (const e of els) {
+      if (e.hidden) continue;
+      const b = before.get(e);
+      if (b === undefined) continue;
+      const dy = b - e.getBoundingClientRect().top;
+      if (Math.abs(dy) < 0.5) continue;
+      const a = e.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: OPEN_MS, easing: EASE });
+      a.id = 'flip';
+    }
+    // 刚打开的那一块：等下面的行让开一大半再显出来，不和滑过去的行叠在一起
+    if (opened?.inner) {
+      opened.inner.getAnimations().forEach((a) => a.cancel());
+      opened.inner.animate({ opacity: [0, 1], transform: ['translateY(-6px)', 'none'] }, { duration: 220, delay: 70, easing: EASE, fill: 'backwards' });
+    }
+  }
+
+  /** 展开后设置的底部会被底栏挡住：滚上来一点，让"开始"按钮露出来 */
+  private reveal(s: Slot): void {
     const fold = s.fold!;
-    // 正在收起时又点开：从现在的高度接着往下展开
-    const from = fold.hidden ? 0 : fold.getBoundingClientRect().height;
-    fold.getAnimations().forEach((a) => a.cancel());
-    s.inner!.getAnimations().forEach((a) => a.cancel());
-    this.mark(s, true);
-    if (reduced()) return;
-    const to = fold.scrollHeight;
-    fold.animate({ height: [`${from}px`, `${to}px`] }, { duration: OPEN_MS, easing: EASE });
-    s.inner!.animate(
-      { opacity: [from ? 1 : 0, 1], transform: [from ? 'none' : 'translateY(-6px)', 'none'] },
-      { duration: OPEN_MS, easing: EASE },
-    );
-    // 展开后设置的底部会被底栏挡住：跟着展开一起滚上来一点，让"开始"按钮露出来（按展开完的高度算）
     window.setTimeout(() => {
       if (this.open !== s.item.id || !fold.isConnected) return;
       const bar = document.querySelector('.tabbar')?.getBoundingClientRect().top ?? innerHeight;
-      const end = fold.getBoundingClientRect().top + to;
+      const end = fold.offsetHeight + fold.getBoundingClientRect().top;
       const over = end + 16 - Math.min(bar, innerHeight);
       if (over > 0) scrollBy({ top: over, behavior: 'smooth' });
-    }, 60);
-  }
-
-  private close(s: Slot): void {
-    const fold = s.fold!;
-    if (fold.hidden) return;
-    const from = fold.getBoundingClientRect().height;
-    fold.getAnimations().forEach((a) => a.cancel());
-    this.label(s, false);
-    fold.inert = true;
-    if (reduced() || from < 1) {
-      this.mark(s, false);
-      return;
-    }
-    s.inner!.animate({ opacity: [1, 0] }, { duration: CLOSE_MS * 0.7, easing: 'ease-out', fill: 'forwards' });
-    const a = fold.animate({ height: [`${from}px`, '0px'] }, { duration: CLOSE_MS, easing: EASE, fill: 'forwards' });
-    a.onfinish = () => {
-      // 收起途中又被点开了就不管
-      if (this.open === s.item.id) return;
-      this.mark(s, false);
-      a.cancel();
-      s.inner!.getAnimations().forEach((x) => x.cancel());
-    };
+    }, 40);
   }
 }

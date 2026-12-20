@@ -1,7 +1,8 @@
 // 换页过渡。设计稿：docs/设计稿/转场原型.html
 // 原则：棋盘是主角，换页时它从不消失，只是移动；别的东西围着它进出。
 // - 不挡操作：新页面一挂上就能点，旧页面只是一张不接收点击的"残影"；再换页会让上一段立刻收尾。
-// - 常用路径不超过约 500ms；只动 transform / opacity（墨晕用遮罩半径）。
+// - 点了就动：换标签当场换页、当场开始动，不等、不错开；连点时上一段立刻让位，新的从朱砂此刻的位置接着走。
+// - 常用路径不超过约 300ms；只动 transform / opacity（都能交给合成线程，不重画）。
 // - 系统要求减少动效时只淡入；浏览器不支持就直接换。
 
 const OUT = 'cubic-bezier(.2,.8,.2,1)';
@@ -142,6 +143,11 @@ const opacityOf = (el: Element) => Number(getComputedStyle(el).opacity) || 0;
 function retire(run: Run, keepEl: HTMLElement): void {
   run.watch?.disconnect();
   run.watch = null;
+  // 连点时最多只留一层在淡出：更早还没淡完的那层直接收掉，屏幕上不会叠好几层残影
+  for (const r of [...retiring]) {
+    retiring.delete(r);
+    finish(r);
+  }
   retiring.add(run);
   // 正在进场的那一页停在此刻的样子，只往下淡；不然它一边被淡出一边还在变亮，会闪一下
   for (const a of run.anims) {
@@ -150,7 +156,7 @@ function retire(run: Run, keepEl: HTMLElement): void {
   }
   const fadeOut = (el: HTMLElement) => {
     const o = opacityOf(el);
-    if (o > 0) el.animate([{ opacity: o }, { opacity: 0 }], { duration: 150, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+    if (o > 0) el.animate([{ opacity: o }, { opacity: 0 }], { duration: 100, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
   };
   fadeOut(run.layer);
   // 上一段的残影页；上一段的新页面（keepEl）交给新的过渡当旧页面，由它来淡出
@@ -159,7 +165,7 @@ function retire(run: Run, keepEl: HTMLElement): void {
     if (!retiring.delete(run)) return;
     // 新过渡把 keepEl 当旧页面钉住了，这里别把它的样式还原
     finish(run);
-  }, 230);
+  }, 160);
 }
 
 /**
@@ -175,6 +181,11 @@ export function swap(app: HTMLElement, oldEl: HTMLElement | null, newEl: HTMLEle
     settle();
     app.replaceChildren(newEl);
     scroll();
+    return;
+  }
+  // 三个主标签之间（不含五子棋 ⇄ 围棋）：当场换页
+  if (!reduced() && tabPage(oldEl) && tabPage(newEl) && !(oldEl.matches('.page.home') && newEl.matches('.page.home'))) {
+    tabSwap(app, oldEl, newEl, info, scroll);
     return;
   }
   const prev = active;
@@ -222,22 +233,27 @@ export function swap(app: HTMLElement, oldEl: HTMLElement | null, newEl: HTMLEle
   } catch {
     // 过渡出错不能影响换页
   }
+  // 棋盘飞行要先复制、排版两块棋盘，停两帧再一起开始，第一帧不卡；别的场景当场就动，不等
+  arm(run, !prev && run.flyers.length > 0);
+}
+
+function arm(run: Run, hold: boolean): void {
   if (!run.anims.length) {
-    settle();
+    if (active === run) settle();
     return;
   }
   watch(run);
-  // 新页面先排版、画好（这一帧停在起始状态），下一帧再一起开始，第一帧就不会卡。
-  // 被打断时不等：棋盘、朱砂正在动，停两帧会看出顿一下
-  if (prev) run.started = true;
-  else for (const a of run.anims) a.pause();
-  if (!prev) requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      if (active !== run) return;
-      run.started = true;
-      for (const a of run.anims) if (a.playState === 'paused') a.play();
-    }),
-  );
+  if (!hold) run.started = true;
+  else {
+    for (const a of run.anims) a.pause();
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (active !== run) return;
+        run.started = true;
+        for (const a of run.anims) if (a.playState === 'paused') a.play();
+      }),
+    );
+  }
   const t0 = performance.now();
   const end = Math.max(run.until, ...run.anims.map((a) => Number(a.effect?.getComputedTiming().endTime) || 0));
   // 兜底：页面被切到后台时动画帧会停，最多等这么久就直接收尾
@@ -254,6 +270,62 @@ export function swap(app: HTMLElement, oldEl: HTMLElement | null, newEl: HTMLEle
     else settle();
   };
   Promise.all(run.anims.map((a) => a.finished)).then(check, check);
+}
+
+const tabPage = (el: HTMLElement) => el.matches('.page.home, .page.puzzles, .page.records, .page.me');
+
+/**
+ * 换标签：旧页当场撤掉，新页当场挂上，第一帧就看得见（从 0.25 的透明度起步，不是从空白起步），
+ * 只轻轻平移 12px。连点时上一段直接收尾，朱砂从它此刻的位置滑向新标签，不会回到起点再走。
+ */
+function tabSwap(app: HTMLElement, oldEl: HTMLElement, newEl: HTMLElement, info: SwapInfo, scroll: () => void): void {
+  const ob = bar(oldEl);
+  const prevMark = active?.mark?.isConnected ? active.mark : null;
+  const fromEl = prevMark ?? ob?.querySelector<HTMLElement>('.tab.on .tab-mark') ?? null;
+  const from = fromEl ? fromEl.getBoundingClientRect() : null;
+  settle();
+  for (const c of [...app.children]) if (c !== newEl) c.remove();
+  app.append(newEl);
+  scroll();
+  const layer = document.createElement('div');
+  layer.className = 'tx-layer';
+  document.body.append(layer);
+  const run: Run = { anims: [], done: [], until: 0, started: true, oldEl: newEl, newEl, layer, flyers: [], mark: null, pill: null, hidden: new Map(), watch: null };
+  active = run;
+  try {
+    const nb = bar(newEl);
+    const to = nb?.querySelector<HTMLElement>('.tab.on .tab-mark');
+    if (from && to) {
+      const b = to.getBoundingClientRect();
+      if (Math.abs(from.left - b.left) + Math.abs(from.top - b.top) > 1) {
+        const m = document.createElement('i');
+        m.className = 'tx-mark';
+        Object.assign(m.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
+        layer.append(m);
+        run.mark = m;
+        hide(run, to);
+        A(run, m, [{ transform: `translate(${from.left - b.left}px, ${from.top - b.top}px) scaleX(${from.width / b.width})` }, { transform: 'none' }], { duration: SNAP.duration, easing: SNAP.easing });
+      }
+    }
+    const d = Math.sign(tabIndex(info.to) - tabIndex(info.from)) || 1;
+    const shift = (px: number) => (isRail() ? `translateY(${px}px)` : `translateX(${px}px)`);
+    for (const p of parts(newEl)) {
+      A(run, p, [{ transform: shift(12 * d) }, { transform: 'none' }], { duration: 240, easing: OUT });
+      A(run, p, [{ opacity: 0.25 }, { opacity: 1 }], { duration: 140, easing: 'linear' });
+    }
+    const t = recentTap();
+    if (t) {
+      const R = Math.min(Math.max(innerWidth, innerHeight) * 0.9, 900);
+      const dot = document.createElement('i');
+      dot.className = 'tx-drop';
+      Object.assign(dot.style, { left: `${t.x - R}px`, top: `${t.y - R}px`, width: `${R * 2}px`, height: `${R * 2}px` });
+      layer.append(dot);
+      A(run, dot, [{ transform: 'scale(.04)', opacity: 0.7 }, { transform: 'scale(1)', opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.15,.7,.3,1)' });
+    }
+  } catch {
+    // 过渡出错不能影响换页
+  }
+  arm(run, false);
 }
 
 function A(run: Run, el: Element, kf: Keyframe[], o: { duration: number; delay?: number; easing?: string; fill?: FillMode }): Animation {
@@ -462,8 +534,7 @@ function scene(run: Run, app: HTMLElement, oldEl: HTMLElement, newEl: HTMLElemen
   if (info.from === info.to) return;
   // ⑤ 五子棋 ⇄ 围棋
   if (oldEl.matches('.page.home') && newEl.matches('.page.home') && info.from !== info.to) return kind(run, oldEl, newEl);
-  // ⑥ 三个主页面之间：墨晕
-  const tabPage = (el: HTMLElement) => el.matches('.page.home, .page.puzzles, .page.records, .page.me');
+  // ⑥ 三个主页面之间：墨晕（平常走 tabSwap，这里只在少见的组合里兜底）
   if (tabPage(oldEl) && tabPage(newEl)) return ink(run, oldEl, newEl, info);
   // ①②③④ 棋盘跟着走
   const src = boardIn(oldEl, info.from, true);
@@ -652,18 +723,16 @@ function board(run: Run, oldEl: HTMLElement, newEl: HTMLElement, src: HTMLElemen
   bars(run, oldEl, newEl, 120, markStart(prev));
 }
 
-// ---------- ⑤ 换盘：同一块棋盘换路数，标题一笔抹去再写出来 ----------
-
-const GRID = '.frame, .grid, .grid-edge, .star, .coords';
+// ---------- ⑤ 换盘：黑块滑过去，标题、棋盘交叉淡化，新子落下 ----------
 
 function kind(run: Run, oldEl: HTMLElement, newEl: HTMLElement, prev?: Run): void {
   // prev：上一段被打断了。旧页面整体由 resume 淡出，这里只管新页面；黑块从它现在的位置接着滑
   const cut = !!prev;
   const keep = '.hero-art, .home-top, .hero';
-  if (!cut) for (const p of parts(oldEl)) if (!p.matches(keep)) A(run, p, [{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'linear' });
+  if (!cut) for (const p of parts(oldEl)) if (!p.matches(keep)) A(run, p, [{ opacity: 1 }, { opacity: 0 }], { duration: 100, easing: 'linear' });
   parts(newEl)
     .filter((p) => !p.matches(keep))
-    .forEach((p, i) => A(run, p, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: SOFT.duration, delay: 200 + i * 35, easing: SOFT.easing }));
+    .forEach((p, i) => A(run, p, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: 60 + Math.min(i, 5) * 20, easing: OUT }));
 
   // 顶栏不动，只让黑块滑过去
   const ot = oldEl.querySelector<HTMLElement>('.home-top');
@@ -702,19 +771,18 @@ function kind(run: Run, oldEl: HTMLElement, newEl: HTMLElement, prev?: Run): voi
   // 毛笔标题
   const ob = oldEl.querySelector('.brush');
   const nb = newEl.querySelector('.brush');
-  if (ob && !cut) A(run, ob, [{ clipPath: 'inset(0 0 0 0)', opacity: 1 }, { clipPath: 'inset(0 0 0 100%)', opacity: 0.4 }], { duration: 240, easing: 'ease-in' });
-  if (nb) A(run, nb, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 420, delay: 200, easing: 'cubic-bezier(.3,.1,.3,1)' });
+  // 只动位移和透明度：裁切（clip-path）每一帧都要重画，手机上会掉帧
+  if (ob && !cut) A(run, ob, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-14px)' }], { duration: 130, easing: 'cubic-bezier(.4,0,1,1)' });
+  if (nb) A(run, nb, [{ opacity: 0, transform: 'translateX(16px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 70, easing: OUT });
   const og = oldEl.querySelector('.tagline');
   const ng = newEl.querySelector('.tagline');
-  if (og && !cut) A(run, og, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-4px)' }], { duration: 200 });
-  if (ng) A(run, ng, [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: 210 });
+  if (og && !cut) A(run, og, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-4px)' }], { duration: 120 });
+  if (ng) A(run, ng, [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: 110 });
 
   // 棋盘：旧子散去，棋线像镜头推近/拉远一样合并成新路数，新子落下
   const oa = oldEl.querySelector<HTMLElement>('.hero-art .board');
   const na = newEl.querySelector<HTMLElement>('.hero-art .board');
   if (!oa || !na || !shown(na)) return;
-  const span = (el: HTMLElement) => Number(el.style.getPropertyValue('--span')) || 16.1;
-  const k = span(oa) / span(na);
   // 两个首页的插画大小、位置不一样（五子棋大、围棋小）：新棋盘从旧棋盘此刻的位置和大小移过去
   const O = visualBox(oa);
   const B = box(na);
@@ -727,67 +795,27 @@ function kind(run: Run, oldEl: HTMLElement, newEl: HTMLElement, prev?: Run): voi
   const ly = dx * Math.sin(th) + dy * Math.cos(th);
   const moved = Math.abs(dx) + Math.abs(dy) > 1 || Math.abs(s0 - 1) > 0.01;
   if (moved) A(run, na, [{ transform: `translate(${lx}px, ${ly}px) scale(${s0})` }, { transform: 'none' }], { duration: MOVE.duration, easing: MOVE.easing });
+  // 整块棋盘交叉淡化：旧棋盘的复制件跟着新棋盘一起移过去、淡出，新棋盘淡入，新子落下。
+  // 不再缩放棋线：棋线在带纸纹滤镜的 SVG 里，缩放它每一帧都要重画整块棋盘
   if (cut || !shown(oa)) {
-    // 接着上一段：新棋线照样从旧路数推近过来，新子落下；旧棋盘随旧页面淡出
-    na.classList.add('tx-clip');
-    run.done.push(() => na.classList.remove('tx-clip'));
-    const c = ((Number(na.dataset.size) || 15) - 1) / 2;
-    na.querySelectorAll<SVGElement>(GRID).forEach((g) => {
-      g.style.transformBox = 'view-box';
-      g.style.transformOrigin = `${c}px ${c}px`;
-      A(run, g, [{ transform: `scale(${1 / k})`, opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: MOVE.duration, delay: 60, easing: MOVE.easing });
-    });
-    run.done.push(() =>
-      na.querySelectorAll<SVGElement>(GRID).forEach((g) => {
-        g.style.transformBox = '';
-        g.style.transformOrigin = '';
-      }),
+    A(run, na, [{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'linear' });
+  } else {
+    const a = clone(run, oa, B);
+    a.classList.add('tx-ghost-board');
+    a.style.transform = `rotate(${B.rot}deg)`;
+    a.style.willChange = 'transform, opacity';
+    if (moved) A(run, a, [{ transform: `translate(${dx}px, ${dy}px) scale(${s0}) rotate(${B.rot}deg)` }, { transform: `rotate(${B.rot}deg)` }], { duration: MOVE.duration, easing: MOVE.easing });
+    A(run, a, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: 40, easing: 'linear', fill: 'forwards' });
+    hide(run, oa);
+    a.querySelectorAll<HTMLElement>('.st').forEach((st, i) =>
+      A(run, st, [{ opacity: 1, transform: 'translate(-50%, -50%)' }, { opacity: 0, transform: 'translate(-50%, -50%) scale(.5)' }], { duration: 160, delay: Math.min(i, 20) * 8, easing: 'ease-in' }),
     );
-    drop(run, [...na.querySelectorAll<HTMLElement>('.layer.stones .st')], [{ opacity: 0, transform: 'translate(-50%, -50%) translateY(-30%) scale(1.15)' }, { opacity: 1, transform: 'translate(-50%, -50%)' }], {
-      duration: 260,
-      delay: 300,
-      step: 45,
-      easing: SNAP.easing,
-    });
-    return;
+    A(run, na, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 40, easing: 'linear' });
   }
-  // 旧棋线叠在新棋盘上，跟着它一起从旧位置移过去
-  const a = clone(run, oa, B);
-  a.classList.add('tx-ghost-board');
-  a.style.transform = `rotate(${B.rot}deg)`;
-  if (moved) A(run, a, [{ transform: `translate(${dx}px, ${dy}px) scale(${s0}) rotate(${B.rot}deg)` }, { transform: `rotate(${B.rot}deg)` }], { duration: MOVE.duration, easing: MOVE.easing });
-  hide(run, oa);
-  na.classList.add('tx-clip');
-  run.done.push(() => na.classList.remove('tx-clip'));
-  // 以棋盘中心为原点缩放（SVG 坐标原点在左上角的交叉点）
-  const pivot = (root: HTMLElement) => {
-    const c = ((Number(root.dataset.size) || 15) - 1) / 2;
-    root.querySelectorAll<SVGElement>(GRID).forEach((g) => {
-      g.style.transformBox = 'view-box';
-      g.style.transformOrigin = `${c}px ${c}px`;
-    });
-  };
-  pivot(a);
-  pivot(na);
-  run.done.push(() =>
-    na.querySelectorAll<SVGElement>(GRID).forEach((g) => {
-      g.style.transformBox = '';
-      g.style.transformOrigin = '';
-    }),
-  );
-  a.querySelectorAll<HTMLElement>('.st').forEach((st, i) =>
-    A(run, st, [{ opacity: 1, transform: 'translate(-50%, -50%)' }, { opacity: 0, transform: 'translate(-50%, -50%) scale(.4)' }], { duration: 200, delay: Math.min(i, 20) * 12, easing: 'ease-in' }),
-  );
-  a.querySelectorAll<SVGElement>(GRID).forEach((g) =>
-    A(run, g, [{ transform: 'scale(1)', opacity: 1 }, { transform: `scale(${k})`, opacity: 0 }], { duration: MOVE.duration, delay: 100, easing: MOVE.easing }),
-  );
-  na.querySelectorAll<SVGElement>(GRID).forEach((g) =>
-    A(run, g, [{ transform: `scale(${1 / k})`, opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: MOVE.duration, delay: 100, easing: MOVE.easing }),
-  );
   drop(run, [...na.querySelectorAll<HTMLElement>('.layer.stones .st')], [{ opacity: 0, transform: 'translate(-50%, -50%) translateY(-30%) scale(1.15)' }, { opacity: 1, transform: 'translate(-50%, -50%)' }], {
-    duration: 260,
-    delay: 450,
-    step: 45,
+    duration: 240,
+    delay: 180,
+    step: 30,
     easing: SNAP.easing,
   });
 }
@@ -822,10 +850,11 @@ function ink(run: Run, oldEl: HTMLElement, newEl: HTMLElement, info: SwapInfo, p
 
 function fade(run: Run, oldEl: HTMLElement, newEl: HTMLElement, back: boolean, prev?: Run): void {
   const d = back ? -1 : 1;
-  if (!prev) for (const p of parts(oldEl)) A(run, p, [{ opacity: 0, transform: `translateX(${-16 * d}px)` }], { duration: 120, easing: 'cubic-bezier(.4,0,1,1)' });
+  // 旧页 80ms 退开，新页 30ms 后就开始进：几乎当场有反应，两页的字也不会叠在一起
+  if (!prev) for (const p of parts(oldEl)) A(run, p, [{ opacity: 0, transform: `translateX(${-12 * d}px)` }], { duration: 80, easing: 'cubic-bezier(.4,0,1,1)' });
   for (const p of parts(newEl)) {
-    A(run, p, [{ transform: `translateX(${32 * d}px)` }, { transform: 'none' }], { duration: SOFT.duration, delay: 90, easing: SOFT.easing });
-    A(run, p, [{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 90, easing: 'linear' });
+    A(run, p, [{ transform: `translateX(${24 * d}px)` }, { transform: 'none' }], { duration: 280, delay: 30, easing: OUT });
+    A(run, p, [{ opacity: 0 }, { opacity: 1 }], { duration: 140, delay: 30, easing: 'linear' });
   }
   bars(run, oldEl, newEl, 120, markStart(prev));
 }
@@ -850,10 +879,9 @@ function visualBox(el: HTMLElement): Box {
 
 function resume(run: Run, prev: Run, info: SwapInfo): void {
   const { oldEl, newEl } = run;
-  A(run, oldEl, [{ opacity: opacityOf(oldEl) }, { opacity: 0 }], { duration: 150, easing: 'cubic-bezier(.4,0,1,1)' });
+  A(run, oldEl, [{ opacity: opacityOf(oldEl) }, { opacity: 0 }], { duration: 100, easing: 'cubic-bezier(.4,0,1,1)' });
   if (info.from === info.to) return;
   if (oldEl.matches('.page.home') && newEl.matches('.page.home')) return kind(run, oldEl, newEl, prev);
-  const tabPage = (el: HTMLElement) => el.matches('.page.home, .page.puzzles, .page.records, .page.me');
   if (tabPage(oldEl) && tabPage(newEl)) return ink(run, oldEl, newEl, info, prev);
   // 两块复制件叠着飞，后一块（目的地那块）在上面；它已经显出来就接它，否则接底下那块
   const vis = prev.flyers.filter((f) => f.isConnected && opacityOf(f) > 0.3);
