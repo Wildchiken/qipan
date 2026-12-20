@@ -405,6 +405,21 @@ function bar(el: HTMLElement): HTMLElement | null {
   return b && getComputedStyle(b).display !== 'none' ? b : null;
 }
 
+/**
+ * 元素在样式表里自己的 transform（比如首页插画的 rotate(-3deg)）。
+ * 页面整块滑进滑出时，位移要叠在它上面：直接写 'none' 会把它盖掉，插画滑动时是正的，放完才突然歪回去。
+ */
+function own(el: Element): string {
+  const t = getComputedStyle(el).transform;
+  return t && t !== 'none' ? t : '';
+}
+
+/** 位移叠在元素自己的 transform 上；move 为 'none' 时就是它自己的样子 */
+function over(move: string, base: string): string {
+  if (!base) return move;
+  return move === 'none' ? base : `${move} ${base}`;
+}
+
 /** 页面里除了导航以外、看得见的直接子元素 */
 function parts(el: HTMLElement): HTMLElement[] {
   return [...el.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !c.classList.contains('tabbar') && c.getClientRects().length > 0);
@@ -627,8 +642,10 @@ function board(run: Run, oldEl: HTMLElement, newEl: HTMLElement, src: HTMLElemen
   const news = around(newEl, dst);
   const dc = center(dst);
   if (toHero) {
-    for (const p of news)
-      A(run, p, [{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: SOFT.duration, delay: 130, easing: SOFT.easing });
+    for (const p of news) {
+      const b = own(p);
+      A(run, p, [{ opacity: 0, transform: over('scale(.97)', b) }, { opacity: 1, transform: over('none', b) }], { duration: SOFT.duration, delay: 130, easing: SOFT.easing });
+    }
   } else if (toRow) {
     for (const p of news) {
       const c = center(p);
@@ -637,7 +654,8 @@ function board(run: Run, oldEl: HTMLElement, newEl: HTMLElement, src: HTMLElemen
       if (near) A(run, p, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 240 });
       else {
         const dy = Math.sign(c.y - dc.y || 1) * (36 + Math.min(dist, 400) * 0.12);
-        A(run, p, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: MOVE.duration, delay: 60 + Math.min(dist, 400) * 0.05, easing: MOVE.easing });
+        const b = own(p);
+        A(run, p, [{ transform: over(`translateY(${dy}px)`, b) }, { transform: over('none', b) }], { duration: MOVE.duration, delay: 60 + Math.min(dist, 400) * 0.05, easing: MOVE.easing });
         A(run, p, [{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: 120 + Math.min(dist, 400) * 0.05, easing: 'linear' });
       }
     }
@@ -654,7 +672,8 @@ function board(run: Run, oldEl: HTMLElement, newEl: HTMLElement, src: HTMLElemen
       const dy = side ? 0 : Math.sign(dc.y - c.y) * 22;
       const dx = side ? -18 : 0;
       const dist = side ? 200 : Math.abs(c.y - dc.y);
-      A(run, p, [{ opacity: 0, transform: `translate(${dx}px, ${dy}px)` }, { opacity: 1, transform: 'none' }], {
+      const b = own(p);
+      A(run, p, [{ opacity: 0, transform: over(`translate(${dx}px, ${dy}px)`, b) }, { opacity: 1, transform: over('none', b) }], {
         duration: SOFT.duration,
         delay: 120 + Math.min(dist, 500) * 0.2,
         easing: SOFT.easing,
@@ -673,7 +692,10 @@ function kind(run: Run, oldEl: HTMLElement, newEl: HTMLElement, prev?: Run): voi
   if (!cut) for (const p of parts(oldEl)) if (!p.matches(keep)) A(run, p, [{ opacity: 1 }, { opacity: 0 }], { duration: 100, easing: 'linear' });
   parts(newEl)
     .filter((p) => !p.matches(keep))
-    .forEach((p, i) => A(run, p, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 60 + Math.min(i, 5) * 24, easing: OUT }));
+    .forEach((p, i) => {
+      const b = own(p);
+      A(run, p, [{ opacity: 0, transform: over('translateY(16px)', b) }, { opacity: 1, transform: over('none', b) }], { duration: 380, delay: 60 + Math.min(i, 5) * 24, easing: OUT });
+    });
 
   // 顶栏不动，只让黑块滑过去
   const ot = oldEl.querySelector<HTMLElement>('.home-top');
@@ -774,10 +796,11 @@ function ink(run: Run, oldEl: HTMLElement, newEl: HTMLElement, info: SwapInfo, p
   // 先送走旧页，再迎新页：两页的字不叠在一起（被打断时旧页整体由 resume 淡出）
   // 点下去当场开始：旧页 120ms 退开，新页同时从 36px 外滑进来（不等旧页走完），各块依次轻轻错开。
   // 幅度和时长要让人看得见在动；打断时新的一段直接接管，不用等它放完
-  if (!prev) for (const p of parts(oldEl)) A(run, p, [{ opacity: 0, transform: shift(-16 * d) }], { duration: 120, easing: 'cubic-bezier(.4,0,1,1)' });
+  if (!prev) for (const p of parts(oldEl)) A(run, p, [{ opacity: 0, transform: over(shift(-16 * d), own(p)) }], { duration: 120, easing: 'cubic-bezier(.4,0,1,1)' });
   parts(newEl).forEach((p, i) => {
     const delay = Math.min(i, 4) * 22;
-    A(run, p, [{ transform: shift(36 * d) }, { transform: 'none' }], { duration: 380, delay, easing: OUT });
+    const b = own(p);
+    A(run, p, [{ transform: over(shift(36 * d), b) }, { transform: over('none', b) }], { duration: 380, delay, easing: OUT });
     A(run, p, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 40 + delay, easing: 'linear' });
   });
   const t = recentTap();
@@ -795,9 +818,10 @@ function ink(run: Run, oldEl: HTMLElement, newEl: HTMLElement, info: SwapInfo, p
 function fade(run: Run, oldEl: HTMLElement, newEl: HTMLElement, back: boolean, prev?: Run): void {
   const d = back ? -1 : 1;
   // 旧页 120ms 退开，新页当场开始滑进来：点了就有反应，又看得出是从哪边来的
-  if (!prev) for (const p of parts(oldEl)) A(run, p, [{ opacity: 0, transform: `translateX(${-16 * d}px)` }], { duration: 120, easing: 'cubic-bezier(.4,0,1,1)' });
+  if (!prev) for (const p of parts(oldEl)) A(run, p, [{ opacity: 0, transform: over(`translateX(${-16 * d}px)`, own(p)) }], { duration: 120, easing: 'cubic-bezier(.4,0,1,1)' });
   for (const p of parts(newEl)) {
-    A(run, p, [{ transform: `translateX(${36 * d}px)` }, { transform: 'none' }], { duration: 380, easing: OUT });
+    const b = own(p);
+    A(run, p, [{ transform: over(`translateX(${36 * d}px)`, b) }, { transform: over('none', b) }], { duration: 380, easing: OUT });
     A(run, p, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 40, easing: 'linear' });
   }
   bars(run, oldEl, newEl, 120, markStart(prev));
