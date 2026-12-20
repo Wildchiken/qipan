@@ -731,10 +731,33 @@ p {
   z-index: 20;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: 8px max(12px, calc(50% - 280px)) calc(8px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--rule);
-  background: color-mix(in srgb, var(--paper-bar) 94%, transparent);
-  backdrop-filter: blur(8px);
+  padding: 11px max(12px, calc(50% - 280px)) calc(8px + env(safe-area-inset-bottom));
+  /* 一条纸边：和页面同一种纸纹，不透明、不模糊 */
+  background-color: var(--paper-bar);
+  background-image: var(--grain);
+  background-size: 220px 220px;
+}
+
+/* 文武线：上面一道粗的、下面隔一点一道细的 */
+.tabbar::before,
+.tabbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+.tabbar::before {
+  top: 0;
+  height: 2px;
+  background: var(--rule-2);
+}
+
+.tabbar::after {
+  top: 5px;
+  height: 1px;
+  background: var(--rule);
 }
 
 .tab {
@@ -745,12 +768,49 @@ p {
   padding: 4px 0;
   color: var(--ink-3);
   font-family: var(--serif);
-  font-size: 12px;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
 }
 
 .tab.on {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 700;
+}
+
+/* 落墨：当前标签的图标里标了 ink 的部分填实 */
+.tab .ic {
+  transition: transform 0.14s ease-out;
+}
+
+.tab:active .ic {
+  transform: scale(0.88);
+}
+
+.tab .ink,
+.tab .ink-soft {
+  transition: fill-opacity 0.2s ease-out;
+  fill: currentColor;
+  fill-opacity: 0;
+}
+
+.tab.on .ink {
+  fill-opacity: 1;
+}
+
+.tab.on .ink-soft {
+  fill-opacity: 0.16;
+}
+
+/* 每日一题还没做：题目图标右上一点朱砂 */
+.tab-dot {
+  position: absolute;
+  top: 3px;
+  left: calc(50% + 7px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--seal-dot);
+  box-shadow: 0 0 0 2px var(--paper-bar);
 }
 
 /* ---------- 首页 ---------- */
@@ -3048,7 +3108,17 @@ a.btn[aria-disabled='true'] {
     border-top: 0;
     border-right: 1px solid var(--rule);
     background: transparent;
-    backdrop-filter: none;
+  }
+
+  .tabbar::before,
+  .tabbar::after {
+    content: none;
+  }
+
+  .tab-dot {
+    top: 2px;
+    left: calc(50% + 8px);
+    box-shadow: 0 0 0 2px var(--paper);
   }
 
   .rail-seal {
@@ -3364,11 +3434,11 @@ a.btn[aria-disabled='true'] {
 
 .tab-mark {
   position: absolute;
-  top: -9px;
+  top: -11px;
   left: 50%;
-  width: 18px;
+  width: 36px;
   height: 2px;
-  margin-left: -9px;
+  margin-left: -18px;
   border-radius: 1px;
   background: var(--seal);
   opacity: 0;
