@@ -4618,3 +4618,139 @@ a.btn[aria-disabled='true'] {
   font-family: var(--sans);
   font-size: 12px;
 }
+
+/* ---------- 手机对局页（2026-12 重排） ----------
+   从上到下只有三块：对手 / 棋盘 / 自己，然后底部一条"坞"：
+   - 下棋时坞里是棋谱条；选了点要确认时，同一个位置换成确认条（不多占一行，也不来回挤）
+   - 多出来的高度只按屏幕高度分到棋盘上方，跟下面的内容无关，所以终局时棋盘不会往上跳
+   - 终局后坞里换成结果和复盘，棋谱条、底部按钮收起（结果里已经有再来一局、悔棋这些） */
+@media (max-width: 767px) {
+  .game-body::before {
+    content: none;
+  }
+
+  .game-body {
+    padding-top: clamp(0px, calc((100dvh - 776px) / 2), 48px);
+  }
+
+  /* 棋盘一组在上，操作一组（确认/棋谱/按钮）沉到底部，空出来的高度落在两组之间 */
+  .game-body > .side-col {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
+
+  .game .side-col > .actions {
+    margin-top: 0;
+  }
+
+  .game .confirm-slot:not(:empty) {
+    margin-top: 14px;
+  }
+
+  .game.confirming .strip {
+    display: none;
+  }
+
+  /* 确认条和棋谱条一样高，切换时下面的按钮不动 */
+  .game .confirm-bar {
+    min-height: 46px;
+    padding: 3px 3px 3px 14px;
+  }
+
+  .game .confirm-bar .seal-btn {
+    min-height: 40px;
+    padding: 0 20px;
+    font-size: 16px;
+    letter-spacing: 2px;
+  }
+
+  .game .confirm-text {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .game .confirm-text b {
+    font-size: 16px;
+  }
+
+  .game.ended .strip,
+  .game.ended .actions {
+    display: none;
+  }
+
+  .game.ended .panel-stack {
+    gap: 10px;
+    padding-bottom: 0;
+  }
+
+  /* 终局卡在手机上收紧一点：印章、标题、按钮都小一号，整块和复盘条能放进一屏 */
+  .game .result-head {
+    gap: 14px;
+  }
+
+  .game .result .stamp {
+    width: 62px;
+    height: 62px;
+    font-size: 36px;
+  }
+
+  .game .result .stamp.two {
+    font-size: 24px;
+  }
+
+  .game .result-title {
+    font-size: 40px;
+  }
+
+  .game .result-sub {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+
+  .game .end-buttons {
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .game .end-buttons > .btn {
+    min-height: 46px;
+    font-size: 16px;
+  }
+
+  .game .end-buttons .btn-row .btn {
+    min-height: 42px;
+  }
+
+  .game .review-bar {
+    padding: 2px;
+  }
+}
+
+/* 矮屏手机（iPhone SE 一类）对局页：玩家行、棋谱条、底部按钮都收紧，下棋时整页不用滚 */
+@media (max-width: 767px) and (max-height: 720px) {
+  .game .bar {
+    margin-top: max(4px, env(safe-area-inset-top));
+  }
+
+  .game .player {
+    padding: 6px 18px 6px;
+  }
+
+  .game .player.bottom {
+    padding: 6px 18px 0;
+  }
+
+  .game .avatar {
+    width: 32px;
+    height: 32px;
+  }
+
+  .game .strip,
+  .game .confirm-slot:not(:empty) {
+    margin-top: 8px;
+  }
+
+  .game .actions {
+    padding: 4px 0 8px;
+  }
+}

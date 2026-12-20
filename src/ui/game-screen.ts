@@ -471,14 +471,15 @@ export class GameScreen {
   private renderConfirm(): void {
     const vm = this.vm;
     this.confirmEl.replaceChildren();
-    if (!vm || vm.result || !vm.canPlay || !settings().confirm || this.reviewing) return;
     const g = this.board.ghostIndex;
+    // 只有真的选了点才出确认条：它和棋谱条占同一个位置（手机上），不再常驻一行"点棋盘选位置"
+    const on = !!vm && !vm.result && vm.canPlay && settings().confirm && !this.reviewing && g >= 0;
+    this.el.classList.toggle('confirming', on);
+    if (!on || !vm) return;
     const text = h('span', { class: 'confirm-text' });
-    if (g >= 0) {
-      text.append(t('preselect'), ' ', h('b', { text: coordName(g, this.size) }), ` · ${t('confirmHint')}`);
-      const hint = vm.ghostHint?.(g);
-      if (hint) text.append(h('small', { class: 'ghost-hint', text: hint }));
-    } else text.append(t('tapToPlace'));
+    text.append(t('preselect'), ' ', h('b', { text: coordName(g, this.size) }), ` · ${t('confirmHint')}`);
+    const hint = vm.ghostHint?.(g);
+    if (hint) text.append(h('small', { class: 'ghost-hint', text: hint }));
     this.confirmEl.append(
       h(
         'div',
@@ -640,6 +641,13 @@ export class GameScreen {
         setTimeout(() => this.boardWrap.classList.remove('thud'), 1800);
       }
       if (anim) {
+        // 矮屏手机放不下棋盘 + 结果 + 复盘条：等棋盘震完，平滑地把结果卷进来（只卷不够的那一截）
+        setTimeout(() => {
+          const end = this.panelEl.getBoundingClientRect().bottom;
+          if (this.el.isConnected && end > innerHeight + 1) {
+            window.scrollBy({ top: end - innerHeight + 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+          }
+        }, 700);
         const r = vm.result;
         const kind = r.winner === 0 ? 'draw' : vm.perspective === undefined || r.winner === vm.perspective ? 'win' : 'loss';
         setTimeout(() => playResult(kind), 1050);
@@ -666,6 +674,7 @@ export class GameScreen {
 
     if (vm.result || this.reviewing) parts.push(this.reviewBar(vm));
     this.panelEl.replaceChildren(...parts);
+    this.el.classList.toggle('ended', !!vm.result);
   }
 
   private reviewBar(vm: GameViewModel): HTMLElement {

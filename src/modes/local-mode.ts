@@ -102,7 +102,8 @@ export class LocalMode implements Screen {
       top: {
         label: t('whitePlayer'),
         avatar: '白',
-        sub: t('playsWhite'),
+        // 名字已经是"白方"，小字不再重复"执白"
+        sub: t('movesSecond'),
         color: WHITE,
         status: !r && turn === WHITE ? t('whiteToMove') : '',
         active: !r && turn === WHITE,
@@ -110,7 +111,7 @@ export class LocalMode implements Screen {
       bottom: {
         label: t('blackPlayer'),
         avatar: '黑',
-        sub: `${t('playsBlack')} · ${t('moveNo', { n: this.moves.length + (r ? 0 : 1) })}`,
+        sub: `${t('movesFirst')} · ${t('moveNo', { n: this.moves.length + (r ? 0 : 1) })}`,
         color: BLACK,
         status: !r && turn === BLACK ? t('blackToMove') : '',
         active: !r && turn === BLACK,
