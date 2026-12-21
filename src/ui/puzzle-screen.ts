@@ -8,9 +8,11 @@ import { tabBar } from './tabbar.ts';
 import { emptyState } from './empty.ts';
 import { playCapture, playResult } from './sound.ts';
 import { getLang, t } from '../i18n.ts';
+import { fiveThrough } from '../game/rules.ts';
 import { settings } from '../store/settings.ts';
-import { dailyDone, isSolved, markSolved, solvedIds, streak } from '../store/puzzles.ts';
+import { clearMissed, dailyDone, isSolved, markMissed, markSolved, missedIds, solvedIds, streak } from '../store/puzzles.ts';
 import { chapterOf, dailyPuzzle, dayKey, loadPuzzles, type Puzzle } from '../puzzles/data.ts';
+import { explain, type ExplainedStep } from '../puzzles/explain.ts';
 import { PuzzleSession } from '../puzzles/session.ts';
 import type { Navigate, Screen } from '../modes/types.ts';
 
@@ -84,8 +86,19 @@ export class PuzzleScreen implements Screen {
   private session: PuzzleSession | null = null;
   private all: Puzzle[] = [];
   private daily = false;
+  /** 在做错题本 */
+  private missed = false;
   private hintAt = -1;
   private wrongAt = -1;
+  /** 下错时：白棋把它化解的那一手（-1：还没摆出来或没有） */
+  private answerAt = -1;
+  private wrongTimers: number[] = [];
+  /** 解开以后的逐手讲解，正在看第几手 */
+  private steps: ExplainedStep[] | null = null;
+  private stepAt = 0;
+  /** 这次打开以来错过或看过答案：再做一遍做对了也不移出错题本 */
+  private tainted = false;
+  private cleared = false;
   private status = '';
   private revealed = false;
   /** 这道题错了几次、用没用提示 */
@@ -101,14 +114,32 @@ export class PuzzleScreen implements Screen {
     id: string,
   ) {
     this.el.append(h('div', { class: 'pz-loading' }));
-    loadPuzzles().then((all) => {
-      if (this.disposed) return;
-      this.all = all;
-      const p = id === 'today' ? dailyPuzzle(all) : all.find((x) => x.id === id);
-      this.daily = id === 'today';
-      if (!p) return this.renderMissing();
-      this.start(p);
+    this.el.addEventListener('keydown', (e) => {
+      if (!this.steps) return;
+      if (e.key === 'ArrowLeft') this.showStep(this.stepAt - 1);
+      else if (e.key === 'ArrowRight') this.showStep(this.stepAt + 1);
     });
+    this.el.tabIndex = -1;
+    this.load(id);
+  }
+
+  private load(id: string): void {
+    loadPuzzles().then(
+      (all) => {
+        if (this.disposed) return;
+        this.all = all;
+        this.daily = id === 'today';
+        this.missed = id === 'missed';
+        const p = this.daily ? dailyPuzzle(all) : this.missed ? this.missedPuzzles()[0] : all.find((x) => x.id === id);
+        if (p) this.start(p);
+        else this.renderEmpty(t(this.missed ? 'pzMissedEmpty' : 'pzMissing'), t(this.missed ? 'errBrushDone' : 'errBrushLost'), t('pzBackList'), () => this.nav('/puzzles'));
+      },
+      () => !this.disposed && this.renderEmpty(t('pzLoadFailed'), t('errBrushNet'), t('retry'), () => this.load(id)),
+    );
+  }
+
+  private missedPuzzles(): Puzzle[] {
+    return missedIds().flatMap((id) => this.all.find((x) => x.id === id) ?? []);
   }
 
   rerender(): void {
@@ -117,7 +148,7 @@ export class PuzzleScreen implements Screen {
 
   dispose(): void {
     this.disposed = true;
-    for (const x of this.timers) clearTimeout(x);
+    for (const x of [...this.timers, ...this.wrongTimers]) clearTimeout(x);
   }
 
   private later(ms: number, fn: () => void): void {
@@ -129,7 +160,9 @@ export class PuzzleScreen implements Screen {
     this.timers = [];
     this.session = new PuzzleSession(p);
     this.hintAt = -1;
-    this.wrongAt = -1;
+    this.clearWrong();
+    this.steps = null;
+    this.cleared = false;
     this.status = '';
     this.revealed = false;
     this.misses = 0;
@@ -144,10 +177,22 @@ export class PuzzleScreen implements Screen {
     this.render();
   }
 
-  private renderMissing(): void {
-    this.el.replaceChildren(
-      h('main', { class: 'page notfound' }, emptyState({ brush: t('errBrushLost'), text: t('pzMissing'), actions: [{ label: t('pzBackList'), primary: true, onClick: () => this.nav('/puzzles') }] })),
-    );
+  private renderEmpty(text: string, brush: string, label: string, onClick: () => void): void {
+    this.el.replaceChildren(h('div', { class: 'page notfound' }, emptyState({ brush, text, actions: [{ label, primary: true, onClick }] })), tabBar('puzzles', this.nav));
+  }
+
+  /** 收起"下错了"的演示，回到下错之前的局面 */
+  private clearWrong(): void {
+    for (const x of this.wrongTimers) clearTimeout(x);
+    this.wrongTimers = [];
+    this.wrongAt = -1;
+    this.answerAt = -1;
+  }
+
+  /** 错过、看过答案：进错题本 */
+  private taint(): void {
+    this.tainted = true;
+    markMissed(this.session!.puzzle.id);
   }
 
   private onPlay(idx: number): void {
@@ -155,13 +200,15 @@ export class PuzzleScreen implements Screen {
     if (!s || this.busy || s.done || this.revealed) return;
     const r = s.play(idx);
     if (r.kind === 'illegal') return;
+    // 上一次下错的演示还没收：直接收掉，不让人等
+    this.clearWrong();
     this.hintAt = -1;
     if (r.kind === 'wrong') {
-      // 先让那颗子落下，再退回去
+      // 那颗子先落下，白棋再应一手让人看清为什么不行，然后一起退回去
       this.wrongAt = idx;
       this.misses++;
+      this.taint();
       this.status = t(s.puzzle.kind === 'defend' ? 'pzWrongDefend' : s.puzzle.kind === 'escape' ? 'pzWrongEscape' : r.unblocked ? 'pzWrongBlock' : 'pzWrong');
-      this.busy = true;
       this.render();
       const wrap = this.boardWrap;
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -170,11 +217,24 @@ export class PuzzleScreen implements Screen {
         wrap.classList.add('nope');
       }
       if (settings().vibrate) navigator.vibrate?.([12, 40, 12]);
-      this.later(650, () => {
-        this.wrongAt = -1;
-        this.busy = false;
-        this.render();
-      });
+      const { answer } = r;
+      if (answer !== undefined) {
+        this.wrongTimers.push(
+          window.setTimeout(() => {
+            this.answerAt = answer;
+            this.render();
+          }, 450),
+        );
+      }
+      this.wrongTimers.push(
+        window.setTimeout(
+          () => {
+            this.clearWrong();
+            this.render();
+          },
+          answer === undefined ? 650 : 2400,
+        ),
+      );
       return;
     }
     this.taken = r.taken.filter((x) => x.color === 2);
@@ -196,15 +256,30 @@ export class PuzzleScreen implements Screen {
   private solved(): void {
     const s = this.session!;
     if (!this.revealed) markSolved(s.puzzle.id, this.daily);
+    if (!this.revealed && !this.tainted && !this.hinted && missedIds().includes(s.puzzle.id)) {
+      clearMissed(s.puzzle.id);
+      this.cleared = true;
+    }
+    this.steps = explain(s.puzzle, s.moves);
+    this.stepAt = this.steps.length - 1;
     this.status = '';
     this.render();
     if (this.taken.length) playCapture(this.taken.length);
     this.later(380, () => playResult(this.revealed ? 'draw' : 'win'));
   }
 
+  /** 翻到讲解的第 n 手 */
+  private showStep(n: number): void {
+    if (!this.steps) return;
+    this.stepAt = Math.max(0, Math.min(this.steps.length - 1, n));
+    this.taken = [];
+    this.render();
+  }
+
   private showHint(): void {
     const s = this.session;
     if (!s || this.busy || s.done) return;
+    this.clearWrong();
     this.hintAt = s.hint();
     this.hinted = true;
     this.status = this.hintAt >= 0 ? t('pzHintText') : t('pzNoHint');
@@ -216,6 +291,8 @@ export class PuzzleScreen implements Screen {
     if (!this.session || this.busy || this.session.done) return;
     if (this.session.slow) this.session = new PuzzleSession(this.session.puzzle);
     const s = this.session;
+    this.clearWrong();
+    this.taint();
     this.revealed = true;
     this.hintAt = -1;
     const step = () => {
@@ -238,6 +315,7 @@ export class PuzzleScreen implements Screen {
   /** 题库里的下一题：按阶梯顺序往下；做完每日一题，接到这个棋种阶梯上第一道没解过的 */
   private nextPuzzle(): Puzzle | null {
     const p = this.session!.puzzle;
+    if (this.missed) return this.missedPuzzles().find((x) => x.id !== p.id) ?? null;
     const pool = this.all.filter((x) => x.game === p.game);
     if (this.daily) {
       const done = solvedIds();
@@ -262,11 +340,13 @@ export class PuzzleScreen implements Screen {
     if (this.wrongAt >= 0) {
       stones = stones.slice();
       stones[this.wrongAt] = 1;
+      last = this.wrongAt;
+      if (this.answerAt >= 0) stones[(last = this.answerAt)] = 2;
     }
     this.board!.update({
       stones,
-      last: this.wrongAt >= 0 ? this.wrongAt : last,
-      fresh: this.wrongAt >= 0 ? this.wrongAt : last,
+      last,
+      fresh: last,
       turn: live && !s.done && !this.busy && !this.revealed ? 1 : null,
       notes,
       atari: s.puzzle.game === 'go' ? s.targetStones() : null,
@@ -278,8 +358,46 @@ export class PuzzleScreen implements Screen {
   private render(): void {
     const s = this.session;
     if (!s) return;
-    this.drawBoard(s.stones(), s.last, true);
+    if (this.steps) this.drawStep(this.steps);
+    else this.drawBoard(s.stones(), s.last, true);
     this.renderPanel();
+  }
+
+  /** 讲解：棋盘停在第 stepAt 手，下过的子标上手数 */
+  private drawStep(steps: ExplainedStep[]): void {
+    const { stones, move, target } = steps[this.stepAt];
+    const size = this.session!.puzzle.size;
+    const numbers = new Int16Array(size * size);
+    steps.slice(1, this.stepAt + 1).forEach((x, k) => {
+      if (x.move >= 0 && stones[x.move]) numbers[x.move] = k + 1;
+    });
+    const end = this.stepAt === steps.length - 1;
+    this.board!.update({ stones, last: move, fresh: end ? move : -1, turn: null, notes: [], atari: target ?? null, taken: end ? this.taken : [], winLine: move >= 0 && this.session!.puzzle.game === 'gomoku' ? fiveThrough(stones, move, size) : null, numbers });
+  }
+
+  private explainer(steps: ExplainedStep[]): HTMLElement {
+    const { key, vars } = steps[this.stepAt];
+    const total = steps.length - 1;
+    const btn = (name: 'first' | 'prev' | 'next' | 'last', title: string, n: number) =>
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': title, title, disabled: n < 0 || n > total || n === this.stepAt, on: { click: () => this.showStep(n) } }, icon(name));
+    return h(
+      'section',
+      { class: 'pz-explain' },
+      h('p', { role: 'status', text: t(key, vars) }),
+      h(
+        'div',
+        { class: 'review-bar' },
+        btn('first', t('first'), 0),
+        btn('prev', t('prev'), this.stepAt - 1),
+        h('span', { class: 'review-pos', text: t('moveOf', { n: this.stepAt, total }) }),
+        btn('next', t('next'), this.stepAt + 1),
+        btn('last', t('last'), total),
+      ),
+    );
+  }
+
+  private heading(): string {
+    return t(this.missed ? 'pzMissed' : this.daily ? 'pzDaily' : 'pzLibrary');
   }
 
   private renderPanel(): void {
@@ -291,7 +409,9 @@ export class PuzzleScreen implements Screen {
     const solved = solvedIds();
     const back = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('back'), on: { click: () => this.nav('/puzzles') } }, icon('back'));
     const today = new Date();
-    const kicker = this.daily
+    const kicker = this.missed
+      ? t('pzMissedKicker', { n: this.missedPuzzles().length })
+      : this.daily
       ? t('pzDailyKicker', { m: today.getMonth() + 1, d: today.getDate() })
       : `${p.game === 'gomoku' ? t('gameGomoku') : t('pzGameGo')} · ${t('pzChapter', { n: p.chapter + 1 })} · ${t('pzInChapter', { a: p.order - chapter[0].order + 1, b: chapter.length })}`;
     const segs = Array.from({ length: s.total }, (_, i) => h('i', { class: i < used ? 'on' : i === used && !done ? 'cur' : '' }));
@@ -301,9 +421,10 @@ export class PuzzleScreen implements Screen {
       const next = this.nextPuzzle();
       const lines: (HTMLElement | string)[] = [];
       if (this.daily && dailyDone(dayKey()) && !this.revealed) lines.push(h('p', { class: 'pz-streak', text: t('pzStreak', { n: streak() }) }));
-      const chapterDone = !this.daily && !this.revealed && chapter.every((x) => solved.has(x.id));
+      if (this.cleared) lines.push(h('p', { class: 'pz-streak', text: t('pzMissedOut') }));
+      const chapterDone = !this.daily && !this.missed && !this.revealed && chapter.every((x) => solved.has(x.id));
       if (chapterDone) lines.push(h('p', { class: 'pz-streak', text: t('pzChapterDone', { n: p.chapter + 1 }) }));
-      const nextLabel = !this.daily && next && next.chapter !== p.chapter ? t('pzChapter', { n: next.chapter + 1 }) + ' →' : t('pzNext');
+      const nextLabel = !this.daily && !this.missed && next && next.chapter !== p.chapter ? t('pzChapter', { n: next.chapter + 1 }) + ' →' : t('pzNext');
       foot = h(
         'div',
         { class: 'pz-done' },
@@ -313,7 +434,7 @@ export class PuzzleScreen implements Screen {
           'div',
           { class: 'btn-row' },
           h('button', { type: 'button', class: 'btn line-btn', text: t('pzRetry'), on: { click: () => this.start(p) } }),
-          next ? h('button', { type: 'button', class: 'btn seal-btn', text: nextLabel, on: { click: () => this.nav(`/puzzles/${next.id}`) } }) : null,
+          next ? h('button', { type: 'button', class: 'btn seal-btn', text: nextLabel, on: { click: () => (this.missed ? ((this.tainted = false), this.start(next)) : this.nav(`/puzzles/${next.id}`)) } }) : null,
         ),
       );
     } else {
@@ -337,11 +458,11 @@ export class PuzzleScreen implements Screen {
       { class: 'pz-steps' },
       h('b', { text: done ? t('pzDoneSteps') : t('pzStepN', { n: used + 1 }) }),
       h('span', { class: 'pz-segs', 'aria-hidden': 'true' }, ...segs),
-      h('span', { class: 'pz-status', role: 'status', text: this.status || (done ? '' : t('pzTapHint')) }),
+      done ? null : h('span', { class: 'pz-status', role: 'status', text: this.status || t('pzTapHint') }),
     );
     const solvedBefore = !this.daily && isSolved(p.id) && !done ? h('p', { class: 'pz-note', text: t('pzSolvedBefore') }) : null;
     // 这一章的十道题：解过的实心，正在做的这道描红
-    const dots = this.daily
+    const dots = this.daily || this.missed
       ? null
       : h(
           'div',
@@ -362,10 +483,10 @@ export class PuzzleScreen implements Screen {
         );
 
     this.el.replaceChildren(
-      h('header', { class: 'bar' }, back, h('div', { class: 'bar-mid' }, h('p', { class: 'title', text: this.daily ? t('pzDaily') : t('pzLibrary') })), h('span', { class: 'icon-btn ghost' })),
-      h('div', { class: 'game-body' }, h('div', { class: 'board-col' }, head, this.boardWrap), h('div', { class: 'side-col' }, progress, foot, solvedBefore, dots)),
+      h('header', { class: 'bar' }, back, h('div', { class: 'bar-mid' }, h('p', { class: 'title', text: this.heading() })), h('span', { class: 'icon-btn ghost' })),
+      h('div', { class: 'game-body' }, h('div', { class: 'board-col' }, head, this.boardWrap), h('div', { class: 'side-col' }, progress, this.steps ? this.explainer(this.steps) : null, foot, solvedBefore, dots)),
       tabBar('puzzles', this.nav),
     );
-    document.title = `${this.daily ? t('pzDaily') : t('pzLibrary')} · ${t('siteName')}`;
+    document.title = `${this.heading()} · ${t('siteName')}`;
   }
 }

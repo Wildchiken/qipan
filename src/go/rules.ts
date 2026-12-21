@@ -249,12 +249,6 @@ export function ataris(board: ArrayLike<number>, size: number): { stones: number
   return { stones, libs: [...libs] };
 }
 
-/** 吃子围棋的一盘：棋盘、规则、谁先吃够。完整围棋只有认输能从棋谱看出胜负，数子要另算 */
-export function goGameOver(moves: readonly number[], cfg: GoCfg): { state: GoState; result: GameResult | null } {
-  const state = replayGo(moves, cfg.size);
-  return { state, result: isFull(cfg) ? null : captureResult(state, cfg.target) };
-}
-
 /** 完整围棋：双方连着停一手，进入点死子、数子 */
 export const bothPassed = (s: GoState): boolean => s.passes >= 2;
 

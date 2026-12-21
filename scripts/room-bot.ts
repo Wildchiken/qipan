@@ -105,6 +105,8 @@ function onMessage(data: unknown): void {
     return;
   }
   if (v.scoring) {
+    // 对方可能选"继续下"，棋会退回到同样的手数：那时要重新应
+    thinkingFor = '';
     const other = v.you === 'black' ? 'white' : 'black';
     if (v.scoring.agreed[other] && !v.scoring.agreed[v.you]) {
       console.log(`对方同意数子（死子 ${v.scoring.dead.length} 颗）：同意`);

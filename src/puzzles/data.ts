@@ -79,6 +79,8 @@ export function loadPuzzles(): Promise<Puzzle[]> {
     ...ladder(g.default as RawGomoku[], 'gomoku', (p) => ({ size: 15, alt: (a.default as Record<string, number[][]>)[p.id] ?? [] })),
     ...ladder(c.default as RawGo[], 'go', (p) => ({ size: p.size })),
   ]);
+  // 没下载下来：下次再试，不要一直记着这次失败
+  cache.catch(() => (cache = null));
   return cache;
 }
 

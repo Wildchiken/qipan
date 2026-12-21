@@ -5,7 +5,7 @@ import { icon } from './icons.ts';
 import { miniBoard } from './board.ts';
 import { tabBar } from './tabbar.ts';
 import { t } from '../i18n.ts';
-import { dailyDone, lastWeek, solvedIds, streak } from '../store/puzzles.ts';
+import { dailyDone, lastWeek, missedIds, solvedIds, streak } from '../store/puzzles.ts';
 import { chapterCount, chapterOf, dailyPuzzle, loadPuzzles, type Puzzle, type PuzzleGame, type PuzzleKind, type PuzzleLevel } from '../puzzles/data.ts';
 import { LESSONS } from '../puzzles/lessons.ts';
 import { levelText, movesText, puzzleGoal, puzzleTitle } from './puzzle-screen.ts';
@@ -18,11 +18,15 @@ export class PuzzlesScreen implements Screen {
 
   constructor(private readonly nav: Navigate) {
     this.render();
-    loadPuzzles().then((all) => {
-      if (this.disposed) return;
-      this.all = all;
-      this.render();
-    });
+    // 没下载下来：先只显示学棋那部分，点进题目时会再试
+    loadPuzzles().then(
+      (all) => {
+        if (this.disposed) return;
+        this.all = all;
+        this.render();
+      },
+      () => undefined,
+    );
   }
 
   rerender(): void {
@@ -91,6 +95,16 @@ export class PuzzlesScreen implements Screen {
       ),
     );
 
+    const known = new Set((all ?? []).map((p) => p.id));
+    const missed = missedIds().filter((id) => known.has(id)).length;
+    const mistakes = missed
+      ? h(
+          'section',
+          { class: 'pz-group' },
+          this.link('/puzzles/missed', 'pz-lv pz-resume', h('span', { class: 'pz-lv-name', text: t('pzMissed') }), h('span', { class: 'pz-lv-sub', text: t('pzMissedSub') }), h('span', { class: 'pz-lv-count', text: t('pzMissedCount', { n: missed }) }), icon('arrow')),
+        )
+      : null;
+
     const solved = solvedIds();
     const kindName: Record<PuzzleKind, string> = { vcf: t('pzKindVcf'), defend: t('pzKindDefend'), capture: t('pzKindCapture'), escape: t('pzKindEscape') };
     const group = (game: PuzzleGame, title: string, sub: string) => {
@@ -153,6 +167,7 @@ export class PuzzlesScreen implements Screen {
       h('header', { class: 'page-head' }, h('h1', { text: t('tabPuzzles') }), h('p', { class: 'muted', text: t('pzSub') })),
       dailyCard,
       streakRow,
+      ...(mistakes ? [mistakes] : []),
       group('gomoku', t('pzLibGomoku'), t('pzLibGomokuSub')),
       group('go', t('pzLibGo'), t('pzLibGoSub')),
       learn,

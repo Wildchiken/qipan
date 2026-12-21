@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "免登录、打开就能下的网页棋类平台。第一版：五子棋。",
+  "description": "手谈：免登录、打开就能下的五子棋和围棋。",
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json && tsc -p worker/tsconfig.json && vite build",

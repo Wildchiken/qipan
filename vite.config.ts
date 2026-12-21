@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { extraFiles } from './scripts/pages.ts';
 
-// 构建完成后生成离线缓存的 Service Worker（模板在 scripts/sw.js）：
+// 构建完成后先写各页自己的 HTML、站点地图（见 scripts/pages.ts），再生成离线缓存的 Service Worker（模板在 scripts/sw.js）：
 // 预先缓存页面、脚本、样式、纸纹和图标；字体按需缓存；版本号取这些文件内容的哈希。
 function offline(): Plugin {
   let outDir = 'dist';
@@ -14,6 +15,11 @@ function offline(): Plugin {
       outDir = c.build.outDir;
     },
     closeBundle() {
+      const extra = extraFiles(readFileSync(join(outDir, 'index.html'), 'utf8'));
+      for (const [f, text] of Object.entries(extra)) {
+        mkdirSync(dirname(join(outDir, f)), { recursive: true });
+        writeFileSync(join(outDir, f), text);
+      }
       const files: string[] = [];
       const walk = (dir: string) => {
         for (const n of readdirSync(dir)) {
@@ -24,7 +30,7 @@ function offline(): Plugin {
       };
       walk(outDir);
       const pre = files
-        .filter((f) => !f.endsWith('.map') && f !== 'sw.js' && f !== 'og.jpg' && !/^fonts\/.*\.woff2$/.test(f) && f !== 'fonts/OFL.txt' && !f.endsWith('.wasm') && !f.startsWith('models/'))
+        .filter((f) => !f.endsWith('.map') && !(f in extra) && f !== 'sw.js' && f !== 'og.jpg' && !/^fonts\/.*\.woff2$/.test(f) && f !== 'fonts/OFL.txt' && !f.endsWith('.wasm') && !f.startsWith('models/'))
         .sort();
       const hash = createHash('sha256');
       for (const f of pre) hash.update(f).update(readFileSync(join(outDir, f)));

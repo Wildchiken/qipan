@@ -54,7 +54,6 @@ export class LessonScreen implements Screen {
   private ok = false;
   private msg = '';
   private wrongAt = -1;
-  private busy = false;
   private taken: { idx: number; color: 1 | 2 }[] = [];
   private timers: number[] = [];
 
@@ -91,7 +90,6 @@ export class LessonScreen implements Screen {
 
   private wrong(idx: number): void {
     this.wrongAt = idx;
-    this.busy = true;
     this.msg = t('learnWrong');
     this.render();
     this.boardWrap.classList.remove('nope');
@@ -99,15 +97,17 @@ export class LessonScreen implements Screen {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.boardWrap.classList.add('nope');
     this.timers.push(
       window.setTimeout(() => {
+        if (this.wrongAt !== idx) return;
         this.wrongAt = -1;
-        this.busy = false;
         this.render();
       }, 650),
     );
   }
 
   private onPlay(idx: number): void {
-    if (this.ok || this.busy) return;
+    if (this.ok) return;
+    // 下错的那颗子还没收：直接收掉，不让人等
+    this.wrongAt = -1;
     const l = this.lesson;
     if (l.mode === 'point') {
       if (this.stones[idx]) return;
@@ -147,7 +147,7 @@ export class LessonScreen implements Screen {
       stones,
       last: this.wrongAt >= 0 ? this.wrongAt : this.last,
       fresh: this.wrongAt >= 0 ? this.wrongAt : this.last,
-      turn: this.ok || this.busy ? null : 1,
+      turn: this.ok ? null : 1,
       notes,
       atari: this.session && this.game === 'go' ? this.session.targetStones() : null,
       taken: this.taken,

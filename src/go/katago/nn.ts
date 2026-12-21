@@ -2,7 +2,7 @@
 // 跑模型的部分（onnxruntime）由调用方传进来，浏览器的 worker 和 node 里的测试都能用。
 
 import { isLegal, PASS, type GoState } from '../rules.ts';
-import { encode, NUM_GLOBAL, NUM_SPATIAL, symmetryMap, transformSpatial } from './features.ts';
+import { encode, symmetryMap, transformSpatial } from './features.ts';
 
 export interface RawOut {
   policy: Float32Array;
@@ -94,5 +94,4 @@ export class Net {
   }
 }
 
-export const NUM_INPUTS = { spatial: NUM_SPATIAL, global: NUM_GLOBAL };
 export { PASS };

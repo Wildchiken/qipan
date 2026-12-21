@@ -18,6 +18,8 @@ export interface MoveResult {
   slow?: boolean;
   /** 五子棋：有威胁，但现场没算出一定赢。不撤子，白棋应一手，接着下，用棋盘说话 */
   open?: boolean;
+  /** 判错时：白棋下在这里就把它化解了（给玩家看为什么不行）；没有是 undefined */
+  answer?: number;
   /** 五子棋：判错是因为白棋有四没挡，下一手就连成五 */
   unblocked?: boolean;
   /** 白棋的应手；没有是 -1 */
@@ -40,6 +42,8 @@ const LIVE_MS = 120;
 const LIVE_VCF = 10_000;
 /** 没算出必胜时替白棋应手 */
 const DEFENDER = { ...LEVELS[3], timeMs: 150, rootNoise: 0 };
+/** 下错时给玩家看一手化解的应法：够用就行，别让落子卡住 */
+const REFUTER = { ...DEFENDER, timeMs: 60 };
 
 export class PuzzleSession {
   readonly puzzle: Puzzle;
@@ -151,15 +155,17 @@ export class PuzzleSession {
       this.saved = true;
       return { kind: 'solved', reply: -1, taken: [] };
     }
+    const answer = e.vcfFirstMoves(2, Math.max(1, e.vcfSteps(2, DEFEND_DEPTH, 200_000)), 200_000)[0];
     e.undo();
-    return { kind: 'wrong', reply: -1, taken: [] };
+    return { kind: 'wrong', reply: -1, taken: [], answer };
   }
 
   private playEscape(idx: number): MoveResult {
     const t = this.puzzle.target!;
     const next = cloneGo(this.go!);
     const taken: MoveResult['taken'] = playGo(next, idx).map((i) => ({ idx: i, color: 2 as const }));
-    if (!next.board[t] || captureSteps(next, t, ESCAPE_DEPTH, 80_000) >= 1) return { kind: 'wrong', reply: -1, taken: [] };
+    const lost = next.board[t] ? captureSteps(next, t, ESCAPE_DEPTH, 80_000) : 0;
+    if (lost >= 0) return { kind: 'wrong', reply: -1, taken: [], answer: lost ? captureFirstMoves(next, t, lost)[0] : undefined };
     this.commitGo(next, idx);
     this.saved = true;
     return { kind: 'solved', reply: -1, taken };
@@ -201,9 +207,10 @@ export class PuzzleSession {
         return { kind: 'right', reply: w, taken: [], slow: true, open: true };
       }
     }
+    const answer = lost ? e.fivePoints(2)[0] : reply >= 0 ? reply : this.refute >= 0 ? this.refute : e.choose(2, REFUTER, () => 0.5);
     e.undo();
     this.moves.pop();
-    return { kind: 'wrong', reply: -1, taken: [], unblocked: lost };
+    return { kind: 'wrong', reply: -1, taken: [], unblocked: lost, answer: answer >= 0 ? answer : undefined };
   }
 
   /**
@@ -254,7 +261,10 @@ export class PuzzleSession {
       return { kind: 'solved', reply: -1, taken };
     }
     const left = this.left - 1;
-    if (left <= 0 || !defenderLoses(next, t, left)) return { kind: 'wrong', reply: -1, taken: [] };
+    if (left <= 0 || !defenderLoses(next, t, left)) {
+      const answer = bestDefense(next, t, Math.max(2, left));
+      return { kind: 'wrong', reply: -1, taken: [], answer: answer >= 0 ? answer : undefined };
+    }
     const reply = bestDefense(next, t, left);
     this.commitGo(next, idx);
     if (reply < 0) {

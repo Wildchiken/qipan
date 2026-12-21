@@ -44,13 +44,8 @@ async function fromCache(req) {
 }
 
 async function page(req) {
-  const net = fetch(req).then((res) => {
-    if (res.ok) {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put('/', copy));
-    }
-    return res;
-  });
+  // 不往缓存里写：首页那份安装时已经存好，其余页面断网时也用它打开（各页 HTML 只有标题、简介不同）
+  const net = fetch(req);
   const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 3000));
   try {
     const res = await Promise.race([net, timeout]);

@@ -119,8 +119,6 @@ export interface SayMsg {
   k: Phrase;
 }
 
-export type ServerMsg = RoomView | SayMsg | { t: 'error'; code: string };
-
 export const ROOM_ID_RE = /^[a-z0-9]{6,20}$/;
 /** 匹配大厅建的房间号固定 12 位，约朋友的是 10 位：只看地址就知道是哪种 */
 export const MATCH_ROOM_LEN = 12;

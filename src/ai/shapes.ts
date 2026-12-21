@@ -19,8 +19,6 @@ export const S_FOUR = 6;
 export const S_OPEN_FOUR = 7;
 export const S_FIVE = 8;
 
-export const SHAPE_NAMES = ['无', '一', '眠二', '活二', '眠三', '活三', '冲四', '活四', '五'] as const;
-
 const EMPTY = 0;
 const OWN = 1;
 

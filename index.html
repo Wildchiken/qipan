@@ -9,7 +9,11 @@
       name="description"
       content="手谈：免费在线五子棋和围棋，不用注册、没有广告。和电脑下（围棋用 KataGo），或者发一个链接约朋友对局，手机上也能准确落子。Shoutan: free online Gomoku and Go, no sign-up — play the computer or a friend by link."
     />
+    <link rel="canonical" href="https://shoutan.mostone.net/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="手谈" />
     <!-- 分享链接时的预览（微信、Telegram、X、Slack 等）。图片由 docs/门面/banner.html 截图生成 -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="手谈" />
@@ -30,11 +34,31 @@
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
       })();
     </script>
+    <!-- 主脚本没载入（网站刚更新，手里还是旧页面；或者断网）：自动刷新一次，还不行就给一个重试按钮，不停在启动画面 -->
+    <script>
+      window.addEventListener('error', function (e) {
+        if (!e.target || e.target.tagName !== 'SCRIPT') return;
+        var last = 0;
+        try {
+          last = Number(sessionStorage.getItem('qipan.reloadedAt') || 0);
+          sessionStorage.setItem('qipan.reloadedAt', String(Date.now()));
+        } catch (err) {
+          last = Date.now();
+        }
+        if (Date.now() - last > 60000) return location.reload();
+        var b = document.querySelector('.boot');
+        if (!b) return;
+        b.removeAttribute('aria-hidden');
+        b.innerHTML = '<button type="button">没打开，点这里再试 · Tap to retry</button>';
+        b.firstChild.onclick = function () { location.reload(); };
+      }, true);
+    </script>
     <style>
       html { background: #f1eadb; }
       html[data-theme='dark'] { background: #141310; }
       .boot { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; }
       .boot i { width: 44px; height: 44px; border-radius: 4px; background: #b5382a; opacity: 0; animation: boot-in 0.6s 0.25s ease-out forwards; }
+      .boot button { padding: 14px 22px; border: 0; border-radius: 3px; background: #b5382a; color: #f7f1e4; font: inherit; }
       @keyframes boot-in { to { opacity: 0.85; } }
       @media (prefers-reduced-motion: reduce) { .boot i { animation: none; opacity: 0.85; } }
     </style>

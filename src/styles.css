@@ -3553,10 +3553,6 @@ a.btn[aria-disabled='true'] {
   display: none;
 }
 
-.tx-clip {
-  overflow: hidden;
-}
-
 .tx-pill {
   position: absolute;
   top: 0;
@@ -5349,4 +5345,21 @@ a.btn[aria-disabled='true'] {
 /* 终局四个小按钮：两个一行，不让最后一个单独占一行 */
 .end-buttons .btn-row:has(> .btn:nth-child(4):last-child) > .btn {
   flex-basis: 40%;
+}
+
+/* ---------- 做题讲解：解开以后一手一手看 ---------- */
+
+.pz-explain {
+  margin-top: 14px;
+}
+
+.pz-explain p {
+  min-height: 23px;
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.pz-explain .review-bar {
+  margin-top: 8px;
 }

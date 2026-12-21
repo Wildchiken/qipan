@@ -12,6 +12,7 @@ import { listRecords, outcome } from '../store/records.ts';
 import { levelStat, type AIGame } from '../modes/turning.ts';
 import { fullLevelName, goLevelName } from '../go/view.ts';
 import type { Navigate, Screen } from '../modes/types.ts';
+import { install, installWay, onInstallChange } from '../store/install.ts';
 import { fetchRating, loadRating, type LocalRating } from '../store/player.ts';
 import { PROVISIONAL_GAMES, START_RATING } from '../shared/protocol.ts';
 
@@ -21,6 +22,7 @@ export class MeScreen implements Screen {
   private backupMsg = '';
   private rating: LocalRating | null = loadRating();
   private disposed = false;
+  private readonly unwatch = onInstallChange(() => this.render());
 
   constructor(private readonly nav: Navigate) {
     this.render();
@@ -53,6 +55,7 @@ export class MeScreen implements Screen {
 
   dispose(): void {
     this.disposed = true;
+    this.unwatch();
   }
 
   /** 改设置：只存下来，开关和选项在原地自己变，不重画整页 */
@@ -261,6 +264,18 @@ export class MeScreen implements Screen {
     this.render();
   }
 
+  /** 安装到桌面；已经装了、浏览器不支持就没有这一行 */
+  private installRow(): HTMLElement | null {
+    const way = installWay();
+    if (!way) return null;
+    return h(
+      'div',
+      { class: 'set-row' },
+      h('span', { class: 'set-label' }, h('span', { text: t('install') }), h('span', { class: 'set-sub', text: t(way === 'ios' ? 'installIos' : 'installSub') })),
+      way === 'prompt' ? h('span', { class: 'set-btns' }, h('button', { type: 'button', class: 'btn line-btn', text: t('installDo'), on: { click: () => install() } })) : null,
+    );
+  }
+
   private dataSection(): HTMLElement {
     const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': t('restore') }) as HTMLInputElement;
     file.addEventListener('change', () => {
@@ -271,6 +286,7 @@ export class MeScreen implements Screen {
     return h(
       'section',
       { class: 'set-list' },
+      this.installRow(),
       h(
         'div',
         { class: 'set-row' },
