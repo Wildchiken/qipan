@@ -687,7 +687,7 @@ export class GoMode implements Screen {
         // 完整围棋下完可以复盘（吃子围棋没有）
         ...(this.full && r ? [{ ...fin.analysis, primary: false }] : []),
         fin.share,
-        ...(r?.reason === 'resign' || coach || step ? [] : [{ id: 'undo', label: t('undo'), onClick: () => this.undo() }]),
+        ...(r?.reason === 'resign' || (ai && r?.winner === this.human) ? [] : [{ id: 'undo', label: t('undo'), onClick: () => this.undo() }]),
       ],
       positionAt: (n) => {
         const p = this.tl.position(n, this.libs);

@@ -375,8 +375,8 @@ export class AIMode implements Screen {
         ...(step ? [{ id: 'level-step', label: t(step > this.level ? 'levelUpTo' : 'levelDownTo', { l: levelName(step) }), onClick: () => this.newGame(step) }] : []),
         { ...fin.analysis, primary: false },
         fin.share,
-        // 有"从这里重下"或升降档时不再放悔棋
-        ...(r?.reason === 'resign' || coach || step ? [] : [{ id: 'undo', label: t('undo'), onClick: () => this.undo() }]),
+        // 输了（或和了）可以只退最后一步；赢了、认输不放
+        ...(r?.reason === 'resign' || r?.winner === this.human ? [] : [{ id: 'undo', label: t('undo'), onClick: () => this.undo() }]),
       ],
       record: r ? recordLine('gomoku', this.level, LEVELS.length, levelName(this.level), !!this.retry) : undefined,
       coach,
