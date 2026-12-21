@@ -5,6 +5,7 @@ import { LESSONS, at } from '../src/puzzles/lessons.ts';
 import { Engine } from '../src/ai/engine.ts';
 import { newGo } from '../src/go/rules.ts';
 import { captureFirstMoves, captureSteps } from '../src/go/capture-search.ts';
+import altTable from '../src/puzzles/gomoku-alt.json';
 import { lastWeek, markSolved, streak } from '../src/store/puzzles.ts';
 
 const all: Puzzle[] = await loadPuzzles();
@@ -204,17 +205,45 @@ describe('五子棋题：不死认一条答案', () => {
   });
 
   it('白棋冲四不挡，自己去冲四：不行', () => {
-    const s = new PuzzleSession(p);
-    const r = s.play(5 * N + 6);
-    // 白棋冲四以后，黑棋不挡、换个地方冲四
-    const block = s.hint();
-    const other = [...Array(N * N).keys()].find((i) => i !== block && s.canPlay(i) && new PuzzleSession(p).play(i).kind === 'right' && i !== 5 * N + 6);
-    expect(r.kind).toBe('right');
-    if (other !== undefined) expect(s.play(other).kind).toBe('wrong');
+    // 活三，指定白棋在 (5,2) 反冲四：只能挡 (4,1)
+    const s = new PuzzleSession({ ...p, alt: [[5 * N + 6, 2 * N + 5]] });
+    expect(s.play(5 * N + 6).reply).toBe(2 * N + 5);
+    expect(s.hint()).toBe(N + 4);
+    expect(s.play(p.line[0]).kind).toBe('wrong');
+    expect(s.play(N + 4).kind).toBe('right');
   });
 
+  const vcf = all.filter((x) => x.game === 'gomoku' && x.kind === 'vcf');
+
+  it('离线表盖住每一道冲四题（重新出题后要重跑 gen-gomoku-alts.ts）', () => {
+    expect(vcf.filter((x) => !(x.id in altTable)).map((x) => x.id)).toEqual([]);
+  });
+
+  it('抽查表里的赢法：判对，白棋照表应，照着提示走绝不会又被判错', () => {
+    let n = 0;
+    for (const [i, q] of vcf.entries()) {
+      const alt = q.alt ?? [];
+      if (!alt.length || i % 4) continue;
+      const [m, w] = alt[i % alt.length];
+      const s = new PuzzleSession(q);
+      const r = s.play(m);
+      expect([q.id, r.kind, r.reply]).toEqual([q.id, 'right', w]);
+      expect(s.hint(), q.id).toBeGreaterThanOrEqual(0);
+      for (let k = 0; k < 14 && !s.done; k++) {
+        const h = s.hint();
+        if (h < 0) break;
+        expect(['right', 'solved'], q.id).toContain(s.play(h).kind);
+      }
+      n++;
+    }
+    expect(n).toBeGreaterThan(20);
+  }, 60_000);
+
   it('没有威胁的一手照样判错，题解那一手照旧', () => {
-    expect(new PuzzleSession(p).play(0).kind).toBe('wrong');
+    // (10,2)：离线深搜过，白棋化解得了
+    const no = 2 * N + 10;
+    expect(p.alt!.some(([m]) => m === no)).toBe(false);
+    expect(new PuzzleSession(p).play(no).kind).toBe('wrong');
     const s = new PuzzleSession(p);
     expect(s.play(p.line[0]).slow).toBeFalsy();
   });

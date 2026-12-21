@@ -160,7 +160,7 @@ export class PuzzleScreen implements Screen {
       // 先让那颗子落下，再退回去
       this.wrongAt = idx;
       this.misses++;
-      this.status = t(s.puzzle.kind === 'defend' ? 'pzWrongDefend' : s.puzzle.kind === 'escape' ? 'pzWrongEscape' : 'pzWrong');
+      this.status = t(s.puzzle.kind === 'defend' ? 'pzWrongDefend' : s.puzzle.kind === 'escape' ? 'pzWrongEscape' : r.unblocked ? 'pzWrongBlock' : 'pzWrong');
       this.busy = true;
       this.render();
       const wrap = this.boardWrap;
@@ -180,7 +180,7 @@ export class PuzzleScreen implements Screen {
     this.taken = r.taken.filter((x) => x.color === 2);
     if (r.kind === 'solved') return this.solved();
     // 对了：白棋稍等一下再应
-    this.status = t(r.slow ? 'pzRightSlow' : 'pzRight');
+    this.status = t(r.open ? 'pzOpen' : r.slow ? 'pzRightSlow' : 'pzRight');
     this.busy = true;
     this.renderAt(s.moves.length - (r.reply >= 0 ? 1 : 0));
     if (this.taken.length) playCapture(this.taken.length);
@@ -188,7 +188,7 @@ export class PuzzleScreen implements Screen {
       this.busy = false;
       this.taken = r.taken.filter((x) => x.color === 1);
       // 走了更长的必胜路：这句留到下一手，让人看清"不是错了，是绕了一点"
-      this.status = r.slow ? t('pzSlowGo') : '';
+      this.status = r.open ? t('pzOpenGo') : r.slow ? t('pzSlowGo') : '';
       this.render();
     });
   }
@@ -207,14 +207,15 @@ export class PuzzleScreen implements Screen {
     if (!s || this.busy || s.done) return;
     this.hintAt = s.hint();
     this.hinted = true;
-    this.status = this.hintAt >= 0 ? t('pzHintText') : '';
+    this.status = this.hintAt >= 0 ? t('pzHintText') : t('pzNoHint');
     this.render();
   }
 
-  /** 看答案：从现在的局面把剩下的正解一手一手摆出来 */
+  /** 看答案：从现在的局面把剩下的正解一手一手摆出来；走到别的路上去了就摆回题面从头演示 */
   private reveal(): void {
+    if (!this.session || this.busy || this.session.done) return;
+    if (this.session.slow) this.session = new PuzzleSession(this.session.puzzle);
     const s = this.session;
-    if (!s || this.busy || s.done) return;
     this.revealed = true;
     this.hintAt = -1;
     const step = () => {
@@ -321,6 +322,7 @@ export class PuzzleScreen implements Screen {
         { class: 'btn-row pz-actions' },
         h('button', { type: 'button', class: 'btn line-btn', disabled: this.busy || this.revealed, text: t('pzHint'), on: { click: () => this.showHint() } }),
         h('button', { type: 'button', class: 'btn text-btn', disabled: this.busy || this.revealed, text: t('pzAnswer'), on: { click: () => this.reveal() } }),
+        s.slow ? h('button', { type: 'button', class: 'btn text-btn', disabled: this.busy || this.revealed, text: t('pzRestart'), on: { click: () => this.start(p) } }) : null,
       );
     }
 

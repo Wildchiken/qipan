@@ -30,6 +30,8 @@ export interface Puzzle {
   /** 吃子题：要吃掉的那块棋里的一颗子、那块棋有几颗子 */
   target?: number;
   count?: number;
+  /** 五子棋冲四题：第一手的其它赢法 [黑棋这手, 白棋最顽强的应手, 可选：黑棋再下一手的提示]；只有一个数的是离线没算完（离线算好，见 gomoku-alt.json） */
+  alt?: number[][];
   level: PuzzleLevel;
 }
 
@@ -73,8 +75,8 @@ function ladder<T extends RawGomoku>(raw: T[], game: PuzzleGame, extra: (p: T) =
 let cache: Promise<Puzzle[]> | null = null;
 
 export function loadPuzzles(): Promise<Puzzle[]> {
-  cache ??= Promise.all([import('./gomoku.json'), import('./go.json')]).then(([g, c]) => [
-    ...ladder(g.default as RawGomoku[], 'gomoku', () => ({ size: 15 })),
+  cache ??= Promise.all([import('./gomoku.json'), import('./go.json'), import('./gomoku-alt.json')]).then(([g, c, a]) => [
+    ...ladder(g.default as RawGomoku[], 'gomoku', (p) => ({ size: 15, alt: (a.default as Record<string, number[][]>)[p.id] ?? [] })),
     ...ladder(c.default as RawGo[], 'go', (p) => ({ size: p.size })),
   ]);
   return cache;
