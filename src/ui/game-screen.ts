@@ -109,6 +109,8 @@ export interface GameViewModel {
   banned?: readonly number[] | null;
   /** 要玩家做选择（Swap2） */
   choices?: { text: string; help?: string; items: ChoiceDef[] } | null;
+  /** 还没落子时棋谱条里的一句话；不给就写"每一手都记在这里" */
+  startTip?: string;
   /** 棋盘下面的说明行：禁手图例、比分 */
   legend?: { ban?: boolean; score?: string } | null;
   /** 围棋：按手数算出棋盘；不给就按五子棋摆 */
@@ -711,7 +713,7 @@ export class GameScreen {
       );
     });
     // 还没落子时别摆一个孤零零的红色"1 …"，写清楚这里会出现什么
-    if (!vm.moves.length && !vm.result) items.push(h('span', { class: 'mv empty', text: t('stripEmpty') }));
+    if (!vm.moves.length && !vm.result) items.push(h('span', { class: 'mv empty', text: vm.startTip ?? t('stripEmpty') }));
     else if (!vm.result && !this.reviewing) items.push(h('span', { class: 'mv next', text: `${vm.moves.length + 1} …` }));
     // 同一个列表元素原地换内容：新建元素会从第 1 手开始画一帧再跳到当前手，每走一步就闪一下
     const list = this.stripList;

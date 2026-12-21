@@ -1,4 +1,5 @@
-// 围棋首页（/go）：顶部切换棋种，大字标题，吃子围棋的一句话说明，四种玩法。
+// 围棋首页（/go）：先选下哪一种——吃子（入门）还是完整围棋，下面一句话写清怎么算赢；
+// 再选和谁下。两种围棋的玩法列表一个样，不把"完整围棋"混在"和谁下"里面。
 
 import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
@@ -14,10 +15,11 @@ import type { Navigate, Screen } from '../modes/types.ts';
 import { GO_LEVELS } from './ai.ts';
 import { FULL_SIZES, GO_SIZES, GO_TARGETS, replayGo } from './rules.ts';
 import { FULL_LEVELS } from './katago/engine.ts';
-import { loadGoSettings, saveGoSettings, startNewGoGame, unfinishedGo, type GoSettings } from './go-mode.ts';
+import { loadGoSettings, saveGoSettings, startNewGoGame, unfinishedGo, type GoRule, type GoSettings } from './go-mode.ts';
 import { fullLevelName, goLevelName } from './view.ts';
 
-type Panel = 'ai' | 'friend' | 'local' | 'full' | null;
+type Kind = 'ai' | 'friend' | 'local';
+type Panel = Kind | null;
 
 /** 按棋谱坐标（a1 在左下）摆子 */
 function place(size: number, black: string, white: string): Uint8Array {
@@ -33,19 +35,13 @@ export class GoHome implements Screen {
   readonly el = h('main', { class: 'page home go-home' });
   private st: GoSettings = loadGoSettings();
   private open: Panel = null;
-  /** 完整围棋的对手：电脑还是同屏 */
-  private fullVs: 'ai' | 'local' = 'ai';
   private readonly art: BoardView;
-  private readonly intro: BoardView;
 
   constructor(private readonly nav: Navigate) {
     store('qipan.lastGame', 'go');
     // 右上角斜放的一张 9 路小棋盘：白棋一块被黑棋围住
     this.art = new BoardView(9, { still: true });
     this.art.update({ stones: place(9, 'c3 d4 e4 f3 e6 f6 g5 d6', 'd5 e5 f5 f4 d3'), last: -1, turn: null });
-    // 说明卡上的 5 路小图：白子只剩一口气
-    this.intro = new BoardView(5, { still: true });
-    this.intro.update({ stones: place(5, 'b3 c4 d3', 'c3'), last: -1, turn: null, atari: [12], libs: [17] });
     this.render();
   }
 
@@ -58,40 +54,40 @@ export class GoHome implements Screen {
   }
 
   private modes: ModeList | null = null;
+  private readonly howEl = h('span');
 
   /** 记下新设置；不重画页面（分段选择自己会换选中） */
   private set(patch: Partial<GoSettings>): void {
     this.st = { ...this.st, ...patch };
     saveGoSettings(this.st);
     this.modes?.refreshSubs();
+    this.howEl.textContent = this.how();
   }
 
-  private go(kind: 'ai' | 'local' | 'friend' | 'full'): void {
-    if (kind === 'ai') {
-      startNewGoGame('ai', this.st, false);
-      this.nav('/go/ai');
-    } else if (kind === 'local') {
-      startNewGoGame('local', this.st, false);
-      this.nav('/go/local');
-    } else if (kind === 'full') {
-      startNewGoGame(this.fullVs, this.st, true);
-      this.nav(this.fullVs === 'ai' ? '/go/full/ai' : '/go/full/local');
-    } else {
+  private how(): string {
+    return this.full ? t('goHowFull') : t('goHowCapture', { n: this.st.target });
+  }
+
+  private get full(): boolean {
+    return this.st.rule === 'full';
+  }
+
+  private go(kind: Kind): void {
+    if (kind === 'friend') {
       const q = new URLSearchParams({ game: 'go', size: String(this.st.size), target: String(this.st.target), c: 'random' });
       this.nav(`/r/${newRoomId()}?${q.toString()}`);
+      return;
     }
+    startNewGoGame(kind, this.st, this.full);
+    this.nav(`/go/${this.full ? 'full/' : ''}${kind}`);
   }
 
   /** 副标题：现在的设置（点这一行就按它开始） */
-  private summary(kind: 'ai' | 'local' | 'friend' | 'full'): string {
+  private summary(kind: Kind): string {
     const st = this.st;
-    const base = `${t('goSizeName', { n: st.size })} · ${t('goWinBy', { n: st.target })}`;
-    if (kind === 'ai') return `${base} · ${goLevelName(st.level)}`;
-    if (kind === 'full') {
-      const who = this.fullVs === 'ai' ? `${t('computerShort')} ${fullLevelName(st.fullLevel)}` : t('playLocal');
-      return `${who} · ${t('goSizeName', { n: st.fullSize })}`;
-    }
-    return base;
+    const size = t('goBoardN', { n: this.full ? st.fullSize : st.size });
+    if (kind === 'ai') return `${this.full ? fullLevelName(st.fullLevel) : goLevelName(st.level)} · ${size}`;
+    return `${kind === 'local' ? t('goLocalSub') : t('goFriendSub')} · ${size}`;
   }
 
   private sizeTarget(): HTMLElement {
@@ -119,83 +115,65 @@ export class GoHome implements Screen {
     return h('button', { type: 'button', class: 'btn seal-btn wide', 'data-action': action, text, on: { click: onClick } });
   }
 
-  private panel(p: Panel): HTMLElement | null {
-    if (p === 'ai') {
-      return h(
-        'div',
-        { class: 'setup' },
-        this.sizeTarget(),
-        segmented(
+  private fullSize(): HTMLElement {
+    return segmented(
+      t('goBoardSize'),
+      'full-sizes',
+      FULL_SIZES.map((n) => ({ value: n, text: t('goSizeName', { n }) })),
+      this.st.fullSize,
+      (v) => this.set({ fullSize: v }),
+    );
+  }
+
+  private panel(p: Kind): HTMLElement {
+    const full = this.full;
+    const level = full
+      ? segmented(
+          t('level'),
+          'full-levels',
+          FULL_LEVELS.map((n) => ({ value: n, text: fullLevelName(n) })),
+          this.st.fullLevel,
+          (v) => this.set({ fullLevel: v }),
+        )
+      : segmented(
           t('level'),
           'levels',
           GO_LEVELS.map((n) => ({ value: n, text: goLevelName(n) })),
           this.st.level,
           (v) => this.set({ level: v }),
-        ),
-        this.startBtn('start-go-ai', t('start'), () => this.go('ai')),
-      );
-    }
-    if (p === 'local') {
-      return h(
-        'div',
-        { class: 'setup' },
-        this.sizeTarget(),
-        this.startBtn('start-go-local', t('start'), () => this.go('local')),
-      );
-    }
-    if (p === 'full') {
-      const ai = this.fullVs === 'ai';
-      return h(
-        'div',
-        { class: 'setup' },
-        h(
-          'div',
-          { class: 'field-row' },
-          segmented(
-            t('goOpponent'),
-            'full-vs',
-            [
-              { value: 'ai' as const, text: t('computerShort') },
-              { value: 'local' as const, text: t('playLocal') },
-            ],
-            this.fullVs,
-            (v) => {
-              this.fullVs = v;
-              // 换成同屏就不用选难度：只重做这一块
-              this.modes?.refresh('full');
-              this.modes?.refreshSubs();
-            },
-          ),
-          segmented(
-            t('goBoardSize'),
-            'full-sizes',
-            FULL_SIZES.map((n) => ({ value: n, text: t('goSizeName', { n }) })),
-            this.st.fullSize,
-            (v) => this.set({ fullSize: v }),
-          ),
-        ),
-        ai
-          ? segmented(
-              t('level'),
-              'full-levels',
-              FULL_LEVELS.map((n) => ({ value: n, text: fullLevelName(n) })),
-              this.st.fullLevel,
-              (v) => this.set({ fullLevel: v }),
-            )
-          : null,
-        h('p', { class: 'setup-note', text: t('goFullRulesNote') + (ai ? ' ' + t('goFullDownload') : '') }),
-        this.startBtn(ai ? 'start-go-full-ai' : 'start-go-full-local', t('start'), () => this.go('full')),
-      );
-    }
-    if (p === 'friend') {
-      return h(
-        'div',
-        { class: 'setup' },
-        this.sizeTarget(),
-        this.startBtn('create-go-room', t('createLink'), () => this.go('friend')),
-      );
-    }
-    return null;
+        );
+    return h(
+      'div',
+      { class: 'setup' },
+      p === 'ai' ? level : null,
+      full ? this.fullSize() : this.sizeTarget(),
+      full && p === 'ai' ? h('p', { class: 'setup-note', text: t('goFullDownload') }) : null,
+      this.startBtn(p === 'friend' ? 'create-go-room' : `start-go-${full ? 'full-' : ''}${p}`, p === 'friend' ? t('createLink') : t('start'), () => this.go(p)),
+    );
+  }
+
+  /** 先选下哪一种，一句话写清怎么算赢 */
+  private rulePicker(): HTMLElement {
+    const pick = segmented<GoRule>(
+      t('goWhich'),
+      'go-rule',
+      [
+        { value: 'capture', text: t('goRuleCapture') },
+        { value: 'full', text: t('goRuleFull') },
+      ],
+      this.st.rule,
+      (v) => {
+        this.open = null;
+        this.set({ rule: v });
+        this.rebuildModes();
+      },
+    );
+    return h(
+      'section',
+      { class: 'go-which' },
+      pick,
+      h('p', { class: 'go-how' }, this.howEl, ' ', h('button', { type: 'button', class: 'text-btn go-rules', text: t('goRulesLink'), on: { click: () => this.nav('/rules/go') } })),
+    );
   }
 
   private resumeCard(): HTMLElement | null {
@@ -231,30 +209,44 @@ export class GoHome implements Screen {
     );
   }
 
-  private render(): void {
-    const zh = getLang() === 'zh';
-    const no = zh ? ['一', '二', '三', '四'] : ['I', 'II', 'III', 'IV'];
-    const item = (id: Exclude<Panel, null>, n: number, title: string) => ({
-      id,
-      no: no[n],
-      art: () => modeArt(id === 'full' ? 'full' : id),
-      title,
-      sub: () => this.summary(id),
-      mode: `go-${id}`,
-      panel: () => this.panel(id)!,
-      onGo: () => this.go(id),
-    });
-    this.modes = new ModeList(
+  private makeModes(): ModeList {
+    const no = getLang() === 'zh' ? ['一', '二', '三', '四'] : ['I', 'II', 'III', 'IV'];
+    // 约朋友下目前只有吃子围棋
+    const kinds: Kind[] = this.full ? ['ai', 'local'] : ['ai', 'friend', 'local'];
+    const title: Record<Kind, string> = { ai: t('playAI'), friend: t('playFriend'), local: t('playLocal') };
+    return new ModeList(
       [
-        item('ai', 0, t('playAI')),
-        item('friend', 1, t('playFriend')),
-        item('local', 2, t('playLocal')),
-        item('full', 3, t('goFull')),
+        ...kinds.map((id, n) => ({
+          id,
+          no: no[n],
+          art: () => modeArt(id),
+          title: title[id],
+          sub: () => this.summary(id),
+          mode: `go-${id}`,
+          panel: () => this.panel(id),
+          onGo: () => this.go(id),
+        })),
+        { id: 'lab', no: no[kinds.length], art: () => modeArt('lab'), title: t('lab'), sub: () => t(this.full ? 'labHome' : 'labHomeCapture'), mode: 'go-lab', onGo: () => this.nav('/go/analyze') },
       ],
       this.open,
       (o) => (this.open = o as Panel),
     );
+  }
+
+  /** 换了一种围棋：只换下面的列表 */
+  private rebuildModes(): void {
+    const old = this.modes!.el;
+    this.modes = this.makeModes();
+    old.replaceWith(this.modes.el);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (const e of [this.modes.el, this.howEl]) e.animate({ opacity: [0.2, 1] }, { duration: 180, easing: 'ease-out' });
+  }
+
+  private render(): void {
+    const zh = getLang() === 'zh';
+    this.howEl.textContent = this.how();
+    this.modes = this.makeModes();
     this.el.replaceChildren(
+      ...[
       h('div', { class: 'hero-art', 'aria-hidden': 'true' }, this.art.el),
       h(
         'header',
@@ -264,17 +256,11 @@ export class GoHome implements Screen {
         h('button', { type: 'button', class: 'text-btn', text: t('language'), on: { click: () => setLang(zh ? 'en' : 'zh') } }),
       ),
       h('section', { class: 'hero' }, h('h1', { class: zh ? 'brush' : 'brush en', text: zh ? '围棋' : 'Go' }), h('p', { class: 'tagline', text: t('goTagline') })),
-      this.resumeCard() ??
-        lastGameCard('go', this.nav) ??
-        h(
-          'div',
-          { class: 'go-intro' },
-          h('span', { class: 'go-intro-art', 'aria-hidden': 'true' }, this.intro.el),
-          h('span', { class: 'go-intro-text' }, h('b', { text: t('goIntroTitle') }), h('span', { text: t('goIntro') })),
-        ),
+      this.resumeCard() ?? lastGameCard('go', this.nav),
+      this.rulePicker(),
       this.modes.el,
-      h('footer', { class: 'foot' }, h('p', { text: t('goRulesNote') })),
       tabBar('play', this.nav),
+      ].filter((e): e is HTMLElement => !!e),
     );
     document.title = `${t('gameGo')} · ${t('siteName')}`;
   }

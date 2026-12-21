@@ -4,12 +4,13 @@
 //   快速匹配：对方棋子外一道朱砂弧，读秒
 //   约朋友下：两颗子之间一根朱砂细线，牵线
 //   同屏双人：一上一下两颗子，中间一道朱砂虚线，一块屏两个人
+//   AI 分析：两颗子，空点上一大两小三个朱砂圈，电脑给出的几手
 //   完整围棋：更密的棋盘、几颗子，最后一手点朱砂
 // 坐标用 60×60 的格子；3 路时交叉点在 12/30/48（边上的子不贴边），5 路时在 6/18/30/42/54。
 
 import { h } from './dom.ts';
 
-export type ModeArtKind = 'ai' | 'match' | 'friend' | 'local' | 'full';
+export type ModeArtKind = 'ai' | 'match' | 'friend' | 'local' | 'full' | 'lab';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -52,6 +53,10 @@ export function modeArt(kind: ModeArtKind, you: 'b' | 'w' = 'b'): HTMLElement {
     case 'local':
       stones = [['w', 30, 12], ['b', 30, 48]];
       under = '<path d="M0 30H60" stroke-dasharray="3 3"/>';
+      break;
+    case 'lab':
+      stones = [['b', 30, 30], ['w', 12, 12]];
+      over = '<circle cx="48" cy="12" r="8.5"/><circle cx="48" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="48" cy="48" r="5.5" opacity=".7"/><circle cx="12" cy="48" r="3.5" opacity=".5"/>';
       break;
     case 'full':
       stones = [['b', 18, 18], ['w', 30, 18], ['b', 30, 30], ['w', 42, 30], ['b', 18, 42], ['w', 42, 42]];

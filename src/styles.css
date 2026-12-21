@@ -4899,3 +4899,325 @@ a.btn[aria-disabled='true'] {
     padding: 4px 0 8px;
   }
 }
+
+/* ---------- 围棋首页：先选哪一种 ---------- */
+
+/* 分段选择自己写清了，标题只给读屏 */
+.go-which .field legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.go-which {
+  position: relative;
+  margin-top: 22px;
+}
+
+.go-how {
+  margin: 10px 0 0;
+  min-height: 3.2em;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.go-rules {
+  padding: 0;
+  font-size: 14px;
+  color: var(--seal);
+}
+
+/* ---------- AI 分析（自由摆棋） ---------- */
+
+.note-ring.alt {
+  border-style: solid;
+  border-width: 1px;
+  border-color: var(--ink-line);
+  color: var(--ink-line);
+}
+
+/* 圈里垫一点棋盘的底色，数字不和棋线、星位叠在一起 */
+.lab .note-ring {
+  background: #eadfc7;
+}
+
+.lab .board[data-board='wood'] .note-ring {
+  background: #d8a963;
+}
+
+.lab .board[data-board='night'] .note-ring {
+  background: #2a2723;
+}
+
+.lab .chip[hidden] {
+  display: none;
+}
+
+.lab .lab-eval {
+  order: 0;
+  padding: 6px 18px 10px;
+}
+
+.lab .lab-set {
+  order: 2;
+  display: flex;
+  gap: 10px;
+  padding: 12px 18px 0;
+}
+
+.lab .lab-set .segmented {
+  flex: 1;
+}
+
+.lab .lab-set .lab-mode {
+  flex: 1.25;
+}
+
+.lab .lab-set .seg {
+  padding: 0 4px;
+  font-size: 13px;
+}
+
+.lab .lab-list {
+  order: 3;
+  padding: 10px 18px 0;
+}
+
+.lab .actions {
+  order: 4;
+  margin-top: auto;
+  padding: 8px 18px 14px;
+}
+
+.lab .act:disabled {
+  opacity: 0.38;
+}
+
+.lab-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+}
+
+.lab-pct {
+  flex: none;
+  min-width: 52px;
+  font-family: var(--serif);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.2s;
+}
+
+.lab-pct:last-child {
+  text-align: right;
+}
+
+.lab-bar {
+  flex: 1;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #fbf7ec;
+  box-shadow: inset 0 0 0 1px var(--rule-2);
+  transition: opacity 0.2s;
+}
+
+.lab-fill,
+.lab-meter-fill {
+  display: block;
+  height: 100%;
+  transform: scaleX(0.5);
+  transform-origin: left;
+  background: #23201b;
+  transition: transform 0.35s ease-out;
+}
+
+.lab-eval.stale .lab-pct,
+.lab-eval.stale .lab-bar {
+  opacity: 0.4;
+}
+
+.lab-verdict {
+  flex: 1;
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.lab-state {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.lab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.lab-pick {
+  width: 100%;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: none;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-pick.blank {
+  opacity: 0.35;
+}
+
+.lab-no {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 1.4px dashed var(--seal);
+  border-radius: 50%;
+  color: var(--seal);
+  font-family: var(--serif);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lab-no.alt {
+  border: 1px solid var(--ink-3);
+  color: var(--ink-2);
+}
+
+.lab-pt {
+  flex: none;
+  min-width: 48px;
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.lab-meter {
+  flex: 1;
+  height: 3px;
+  background: var(--rule);
+}
+
+.lab-meter-fill {
+  background: var(--ink-2);
+}
+
+.lab-rate {
+  flex: none;
+  min-width: 68px;
+  text-align: right;
+  font-size: 13px;
+}
+
+.lab-lead {
+  flex: none;
+  min-width: 52px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+@media (min-width: 900px) {
+  .lab .lab-eval,
+  .lab .lab-set,
+  .lab .lab-list,
+  .lab .actions {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .lab .lab-pick {
+    min-height: 48px;
+  }
+}
+
+/* 五行玩法：手机上行距收一点，最后一行（AI 分析）不用滚动就看得到 */
+@media (max-width: 767px) and (min-height: 721px) {
+  .home .mode-go {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .home .mode-art {
+    width: 50px;
+    height: 50px;
+  }
+
+  .home .go-intro,
+  .home .resume {
+    margin-top: 20px;
+  }
+}
+
+/* 矮手机：插画缩小，不压住下面的说明；AI 分析的按钮钉在底部，不用往下翻 */
+@media (max-width: 767px) and (max-height: 720px) {
+  .go-home .hero-art {
+    top: 62px;
+    width: 104px;
+  }
+}
+
+@media (max-width: 767px) and (max-height: 760px) {
+  .lab .actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: var(--paper);
+  }
+}
+
+/* 横屏手机：复盘、AI 分析也分左右两栏（棋盘在左，其余都在右） */
+@media (min-width: 600px) and (max-width: 899.98px) and (orientation: landscape) {
+  .analysis .side-col {
+    display: flex;
+    flex-direction: column;
+    order: 1;
+  }
+
+  .analysis .board-col {
+    order: 0;
+    max-width: max(200px, calc(100dvh - 90px));
+  }
+
+  /* 右栏窄：落子方式和棋盘大小各占一行 */
+  .lab .lab-set {
+    flex-wrap: wrap;
+  }
+
+  .lab .lab-set .segmented {
+    flex: 1 0 100%;
+  }
+
+  .analysis .an-curve,
+  .lab .lab-eval,
+  .lab .lab-set,
+  .lab .lab-list,
+  .lab .actions {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .analysis .an-card,
+  .analysis .an-strip,
+  .analysis .an-nav {
+    margin-left: 0;
+    margin-right: 0;
+  }
+}

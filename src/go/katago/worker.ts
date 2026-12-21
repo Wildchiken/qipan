@@ -4,7 +4,9 @@
 import * as ort from 'onnxruntime-web/wasm';
 import { KOMI } from '../rules.ts';
 import { Net, type RunModel } from './nn.ts';
-import { analyzeStep, chooseMove, estimate, statesOf, type Estimate, type FullLevel, type GoStep } from './engine.ts';
+import type { Color } from '../../game/rules.ts';
+import type { LabResult, Ply } from '../../lab/state.ts';
+import { analyzeLabGo, analyzeStep, chooseMove, estimate, statesOf, type Estimate, type FullLevel, type GoStep } from './engine.ts';
 
 export const MODEL_URL = '/models/kata-b6c96.onnx';
 
@@ -13,6 +15,8 @@ export type KataRequest =
   | { id: number; type: 'estimate'; moves: number[]; size: number }
   /** 复盘：从第 from 手之后的局面一直估到终局，每估完一个送回一个 */
   | { id: number; type: 'analyze'; moves: number[]; size: number; from: number }
+  /** AI 分析：任意局面，轮到 c 下 */
+  | { id: number; type: 'lab'; plies: Ply[]; size: number; c: Color }
   | { id: number; type: 'cancel' };
 
 export type KataResponse =
@@ -20,6 +24,7 @@ export type KataResponse =
   | { id: number; type: 'move'; move: number; resign?: boolean; winProb?: number }
   | { id: number; type: 'estimate'; est: Estimate }
   | { id: number; type: 'step'; step: GoStep }
+  | { id: number; type: 'lab'; result: LabResult }
   | { id: number; type: 'analyzed' }
   | { id: number; type: 'error'; message: string };
 
@@ -78,6 +83,9 @@ function load(id: number): Promise<Net> {
   return net;
 }
 
+/** 让出一下线程，排在后面的消息（取消）才收得到 */
+const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
 scope.onmessage = async (ev: MessageEvent<KataRequest>) => {
   const req = ev.data;
   if (req.type === 'cancel') {
@@ -96,6 +104,18 @@ scope.onmessage = async (ev: MessageEvent<KataRequest>) => {
         const step = await analyzeStep(n, states, req.moves, k);
         scope.postMessage({ id: req.id, type: 'step', step } satisfies KataResponse);
       }
+      scope.postMessage({ id: req.id, type: 'analyzed' } satisfies KataResponse);
+    } else if (req.type === 'lab') {
+      const cancelled = () => cancelledBefore >= req.id;
+      // 第一次载入模型时可能已经换了好几个局面：先收一下取消
+      await breathe();
+      if (!cancelled())
+        await analyzeLabGo(n, req.plies, req.size, req.c, (result) => scope.postMessage({ id: req.id, type: 'lab', result } satisfies KataResponse), {
+          visits: 800,
+          timeMs: 6000,
+          cancelled,
+          breathe,
+        });
       scope.postMessage({ id: req.id, type: 'analyzed' } satisfies KataResponse);
     } else {
       const est = await estimate(n, req.moves, req.size);

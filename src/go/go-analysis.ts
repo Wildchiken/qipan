@@ -14,7 +14,7 @@ import { tabBar } from '../ui/tabbar.ts';
 import { KataClient } from './katago/client.ts';
 import type { GoStep } from './katago/engine.ts';
 import { PASS, cloneGo, isLegal, playGo, type GoState } from './rules.ts';
-import { GoTimeline, goReplayPosition } from './view.ts';
+import { GoTimeline, goReplayPosition, leadText } from './view.ts';
 import { cachedGoAnalysis, moverOf, noteFor, saveGoAnalysis, tallyGo, type GoAnalysis, type GoNote, type GoTag } from './analysis.ts';
 
 const TAG_TEXT: Record<Exclude<GoTag, ''>, () => string> = {
@@ -302,13 +302,6 @@ export class GoAnalysisScreen implements Screen {
     );
   }
 
-  private leadText(lead: number): string {
-    const r = Math.round(Math.abs(lead) * 2) / 2;
-    if (r < 1) return t('goLeadEven');
-    const n = Number.isInteger(r) ? r : r.toFixed(1);
-    return lead > 0 ? t('goLeadB', { n }) : t('goLeadW', { n });
-  }
-
   private renderCard(): void {
     if (this.trial) {
       this.cardEl.className = 'an-card';
@@ -374,7 +367,7 @@ export class GoAnalysisScreen implements Screen {
     if (!nt) body.push(h('p', { class: 'an-text', text: t('analyzing', { n: this.count, total: this.total }) }));
     else {
       body.push(h('p', { class: 'an-text' }, ...richText(this.explain(nt, mv))));
-      body.push(h('p', { class: 'an-sub', text: this.leadText(nt.blackLead) }));
+      body.push(h('p', { class: 'an-sub', text: leadText(nt.blackLead) }));
     }
     this.cardEl.replaceChildren(head, ...body);
   }

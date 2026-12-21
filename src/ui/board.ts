@@ -17,6 +17,8 @@ export interface BoardState {
   turn: Color | null;
   /** 复盘标注：棋子右上角的小印（好/疑/败），或者虚线圈出的推荐点 */
   notes?: BoardNote[] | null;
+  /** 有标注时也照样标出最后一手 */
+  keepLast?: boolean;
   /** 黑棋禁手点：画 ×，本机执黑时不能下 */
   banned?: readonly number[] | null;
   /** 不能下的点（围棋的自杀、打劫），不画记号 */
@@ -38,7 +40,7 @@ export interface BoardState {
 
 export interface BoardNote {
   idx: number;
-  kind: 'good' | 'dubious' | 'bad' | 'ring';
+  kind: 'good' | 'dubious' | 'bad' | 'ring' | 'alt';
   label: string;
 }
 
@@ -334,7 +336,7 @@ export class BoardView {
 
     for (const note of this.state.notes ?? []) {
       const m = document.createElement('span');
-      m.className = note.kind === 'ring' ? 'note-ring' : `note-badge ${note.kind}`;
+      m.className = note.kind === 'ring' ? 'note-ring' : note.kind === 'alt' ? 'note-ring alt' : `note-badge ${note.kind}`;
       m.setAttribute('style', this.pos(note.idx));
       if (note.label) {
         const t = document.createElement('i');
@@ -382,7 +384,7 @@ export class BoardView {
       this.marksEl.append(m);
     }
 
-    if (last >= 0 && stones[last] && !numbers && !winLine?.length && !this.state.notes?.length) {
+    if (last >= 0 && stones[last] && !numbers && !winLine?.length && (this.state.keepLast || !this.state.notes?.length)) {
       const m = document.createElement('span');
       m.className = 'last-mark';
       m.setAttribute('style', this.pos(last));

@@ -379,7 +379,7 @@ export class HomeScreen implements Screen {
 
   private render(): void {
     const zh = getLang() === 'zh';
-    const no = zh ? ['一', '二', '三', '四'] : ['I', 'II', 'III', 'IV'];
+    const no = zh ? ['一', '二', '三', '四', '五'] : ['I', 'II', 'III', 'IV', 'V'];
     this.modes = new ModeList(
       [
         // 副标题写现在的设置：点这一行就按它开始
@@ -408,6 +408,7 @@ export class HomeScreen implements Screen {
             this.nav('/local');
           },
         },
+        { id: 'lab', no: no[4], art: () => modeArt('lab'), title: t('lab'), sub: () => t('labHome'), onGo: () => this.nav('/analyze') },
       ],
       this.open,
       (o) => (this.open = o as Panel),

@@ -20,6 +20,7 @@ import { PuzzleScreen } from './ui/puzzle-screen.ts';
 import { LessonScreen, RulesScreen } from './ui/learn.ts';
 import { ReplayMode } from './modes/replay-mode.ts';
 import { applyTheme } from './store/settings.ts';
+import { LabScreen } from './ui/lab.ts';
 import { SharedMode } from './modes/shared-mode.ts';
 import { AnalysisScreen } from './ui/analysis.ts';
 import { GoAnalysisScreen } from './go/go-analysis.ts';
@@ -78,6 +79,8 @@ function route(back: boolean): void {
   else if (path === '/go/local') current = new GoMode(navigate, 'local');
   else if (path === '/go/full/ai') current = new GoMode(navigate, 'ai', true);
   else if (path === '/go/full/local') current = new GoMode(navigate, 'local', true);
+  else if (path === '/analyze') current = new LabScreen(navigate, 'gomoku');
+  else if (path === '/go/analyze') current = new LabScreen(navigate, 'go');
   else if (path === '/ai') current = new AIMode(navigate);
   else if (path === '/local') current = new LocalMode(navigate);
   else if (path === '/records') current = new RecordsScreen(navigate);

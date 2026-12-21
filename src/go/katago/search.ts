@@ -13,6 +13,19 @@ export interface SearchOptions {
   timeMs: number;
   /** 想到一半要停：返回 true 就停 */
   cancelled?: () => boolean;
+  /** 边想边报进展（AI 分析用），大约每 everyMs 一次 */
+  onUpdate?: (top: Candidate[], visits: number) => void;
+  everyMs?: number;
+  /** 隔一会儿让出线程，好收到"取消" */
+  breathe?: () => Promise<void>;
+}
+
+/** 根节点上的一手：都是轮到下的一方的视角 */
+export interface Candidate {
+  move: number;
+  visits: number;
+  winProb: number;
+  lead: number;
 }
 
 export interface Choice {
@@ -24,6 +37,8 @@ export interface Choice {
   visits: number;
   /** 当前局面网络的估计（数子时用） */
   root: NetEval;
+  /** 想得最多的几手 */
+  top: Candidate[];
 }
 
 const CPUCT = 1.1;
@@ -39,10 +54,20 @@ interface Node {
   n: number;
   /** 轮到这个节点下棋的一方的效用总和 */
   w: number;
+  /** 同一视角的胜负（−1…1）和目差总和：给人看的胜率、领先几目 */
+  v: number;
+  l: number;
   state?: GoState;
   eval?: NetEval;
   children?: Node[];
-  terminal?: number;
+  terminal?: Value;
+}
+
+/** 一次评估：u 是搜索用的效用，v 胜负，l 领先几目 */
+interface Value {
+  u: number;
+  v: number;
+  l: number;
 }
 
 export class Search {
@@ -56,25 +81,25 @@ export class Search {
   async choose(states: readonly GoState[], moves: readonly number[], opt: SearchOptions): Promise<Choice> {
     const s = states[states.length - 1];
     const area = s.size * s.size;
-    const root: Node = { move: NaN, prior: 1, n: 0, w: 0, state: s };
+    const root: Node = { move: NaN, prior: 1, n: 0, w: 0, v: 0, l: 0, state: s };
     const t0 = Date.now();
     // 一条从根到当前节点的局面和着法（网络要看最近几手）
     const baseStates = states.slice(-3);
     const baseMoves = moves.slice(-5);
 
-    const expand = async (node: Node, pathStates: GoState[], pathMoves: number[]): Promise<number> => {
+    const expand = async (node: Node, pathStates: GoState[], pathMoves: number[]): Promise<Value> => {
       const ev = await this.net.evaluate(pathStates, pathMoves);
       node.eval = ev;
       node.children = [];
       for (let i = 0; i <= area; i++) {
         if (ev.policy[i] <= 0) continue;
-        node.children.push({ move: i === area ? PASS : i, prior: ev.policy[i], n: 0, w: 0 });
+        node.children.push({ move: i === area ? PASS : i, prior: ev.policy[i], n: 0, w: 0, v: 0, l: 0 });
       }
       node.children.sort((a, b) => b.prior - a.prior);
-      return utility(ev.value, ev.lead, area);
+      return { u: utility(ev.value, ev.lead, area), v: ev.value, l: ev.lead };
     };
 
-    const terminalValue = (st: GoState, parentEval: NetEval | undefined): number => {
+    const terminalValue = (st: GoState, parentEval: NetEval | undefined): Value => {
       // 终局：按父节点（对方视角）的归属估计数子，换成现在轮到的一方
       let mine = 0;
       const pla = st.toMove;
@@ -85,7 +110,8 @@ export class Search {
         mine += own > 0 ? 1 : own < 0 ? -1 : 0;
       }
       const margin = mine + (pla === 2 ? 7.5 : -7.5);
-      return utility(margin > 0 ? 1 : margin < 0 ? -1 : 0, margin, area);
+      const v = margin > 0 ? 1 : margin < 0 ? -1 : 0;
+      return { u: utility(v, margin, area), v, l: margin };
     };
 
     const select = (node: Node): Node => {
@@ -112,7 +138,7 @@ export class Search {
       const pStates = [...baseStates];
       const pMoves = [...baseMoves];
       let node = root;
-      let value: number;
+      let value: Value;
       for (;;) {
         if (node.terminal !== undefined) {
           value = node.terminal;
@@ -139,14 +165,35 @@ export class Search {
       // 往回传：每往上一层换一次视角
       for (let k = path.length - 1; k >= 0; k--) {
         path[k].n++;
-        path[k].w += value;
-        value = -value;
+        path[k].w += value.u;
+        path[k].v += value.v;
+        path[k].l += value.l;
+        value = { u: -value.u, v: -value.v, l: -value.l };
       }
     };
 
     // 根节点先展开，再按次数和时间搜
     await playout();
-    while (root.n < opt.visits && Date.now() - t0 < opt.timeMs && !opt.cancelled?.()) await playout();
+    const top = (): Candidate[] =>
+      root
+        .children!.filter((c) => c.n)
+        .sort((a, b) => b.n - a.n || b.prior - a.prior)
+        .slice(0, 5)
+        .map((c) => ({ move: c.move, visits: c.n, winProb: (1 - c.v / c.n) / 2, lead: -c.l / c.n }));
+    let told = t0;
+    let breath = t0;
+    while (root.n < opt.visits && Date.now() - t0 < opt.timeMs && !opt.cancelled?.()) {
+      await playout();
+      const now = Date.now();
+      if (opt.breathe && now - breath >= 30) {
+        await opt.breathe();
+        breath = Date.now();
+      }
+      if (opt.onUpdate && now - told >= (opt.everyMs ?? 300) && !opt.cancelled?.()) {
+        told = now;
+        opt.onUpdate(top(), root.n);
+      }
+    }
     // 只有一个子节点被访问过也照样选访问最多的
     let best = root.children![0];
     for (const c of root.children!) if (c.n > best.n || (c.n === best.n && c.prior > best.prior)) best = c;
@@ -157,6 +204,7 @@ export class Search {
       lead: root.eval!.lead,
       visits: root.n,
       root: root.eval!,
+      top: top(),
     };
   }
 }

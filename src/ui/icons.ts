@@ -7,6 +7,8 @@ export const icons = {
   back: wrap('<path d="M15 5l-7 7 7 7"/>').replace('stroke-width="1.6"', 'stroke-width="1.8"'),
   more: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
   undo: wrap('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
+  redo: wrap('<path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>'),
+  own: wrap('<path d="M12 3v18"/><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M6 7h3v3H6zM6 14h3v3H6z" fill="currentColor"/><path d="M15 7h3v3h-3zM15 14h3v3h-3z"/>'),
   hint: wrap('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/>'),
   resign: wrap('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'),
   draw: wrap('<path d="M5 9h14M5 15h14"/>'),

@@ -485,7 +485,8 @@ export class GoMode implements Screen {
   private sideSub(c: Color): string {
     const base = c === BLACK ? t('playsBlack') : t('playsWhite');
     if (!this.full) return base;
-    return `${base} · ${t('goCapturedN', { n: this.tl.last.captures[c] })}`;
+    const n = this.tl.last.captures[c];
+    return n ? `${base} · ${t('goCapturedN', { n })}` : base;
   }
 
   private thinkingText(): string {
@@ -564,6 +565,7 @@ export class GoMode implements Screen {
     const vm: GameViewModel = {
       title,
       subtitle: this.full ? fullSubtitle(this.cfg.size) : goSubtitle(this.cfg.size, this.cfg.target),
+      startTip: this.full ? t('goFullTip') : t('goTip'),
       docTitle: `${title} · ${t('gameGo')}`,
       moves: this.moves,
       result: r,

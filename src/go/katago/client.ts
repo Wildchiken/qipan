@@ -1,6 +1,8 @@
 // 和完整围棋的电脑线程通信。线程一直留着（模型只加载一次），取消只是通知它停下。
 
 import type { Estimate, FullLevel, GoStep } from './engine.ts';
+import type { Color } from '../../game/rules.ts';
+import type { LabResult, Ply } from '../../lab/state.ts';
 import type { KataRequest, KataResponse } from './worker.ts';
 
 export type Progress = (loaded: number, total: number) => void;
@@ -11,7 +13,7 @@ let shared: Worker | null = null;
 
 export class KataClient {
   private seq = 0;
-  private pending = new Map<number, { resolve: (r: KataResponse) => void; progress?: Progress; step?: (s: GoStep) => void }>();
+  private pending = new Map<number, { resolve: (r: KataResponse) => void; progress?: Progress; step?: (s: GoStep) => void; lab?: (r: LabResult) => void }>();
   private onMsg = (e: MessageEvent<KataResponse>) => {
     const p = this.pending.get(e.data.id);
     if (!p) return;
@@ -21,6 +23,10 @@ export class KataClient {
     }
     if (e.data.type === 'step') {
       p.step?.(e.data.step);
+      return;
+    }
+    if (e.data.type === 'lab') {
+      p.lab?.(e.data.result);
       return;
     }
     this.pending.delete(e.data.id);
@@ -33,10 +39,10 @@ export class KataClient {
     return shared;
   }
 
-  private send(req: KataRequest, progress?: Progress, step?: (s: GoStep) => void): Promise<KataResponse> {
+  private send(req: KataRequest, progress?: Progress, step?: (s: GoStep) => void, lab?: (r: LabResult) => void): Promise<KataResponse> {
     const w = this.worker();
     return new Promise((resolve) => {
-      this.pending.set(req.id, { resolve, progress, step });
+      this.pending.set(req.id, { resolve, progress, step, lab });
       w.postMessage(req);
     });
   }
@@ -68,6 +74,17 @@ export class KataClient {
     });
     this.alive.delete(id);
     if (r.type === 'error') throw new Error(r.message);
+  }
+
+  /** AI 分析：任意局面，边算边回调；被取消就不再回调 */
+  async lab(plies: readonly Ply[], size: number, c: Color, onUpdate: (r: LabResult) => void, progress?: Progress): Promise<void> {
+    const id = this.nextId();
+    this.alive.add(id);
+    const ok = () => this.alive.has(id);
+    const r = await this.send({ id, type: 'lab', plies: [...plies], size, c }, (a, b) => ok() && progress?.(a, b), undefined, (x) => ok() && onUpdate(x));
+    const live = ok();
+    this.alive.delete(id);
+    if (live && r.type === 'error') throw new Error(r.message);
   }
 
   /** 还算数的请求（取消后回来的结果作废） */

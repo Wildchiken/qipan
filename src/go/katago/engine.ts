@@ -4,7 +4,8 @@
 import { BLACK, type Color } from '../../game/rules.ts';
 import { PASS, cloneGo, playGo, newGo, type GoState } from '../rules.ts';
 import type { Net, NetEval } from './nn.ts';
-import { Search, samplePolicy } from './search.ts';
+import { Search, samplePolicy, type Candidate } from './search.ts';
+import { goHistory, type LabResult, type Ply } from '../../lab/state.ts';
 
 export type FullLevel = 1 | 2 | 3 | 4;
 export const FULL_LEVELS: readonly FullLevel[] = [1, 2, 3, 4];
@@ -136,4 +137,47 @@ export async function analyzeStep(net: Net, states: readonly GoState[], moves: r
     best: best === area ? PASS : best,
     bestP: pol[best],
   };
+}
+
+
+// ---------- AI 分析（自由摆棋） ----------
+
+/** 对任意局面往下算：先给网络的第一感，再边搜边更新 */
+export async function analyzeLabGo(
+  net: Net,
+  plies: readonly Ply[],
+  size: number,
+  c: Color,
+  onUpdate: (r: LabResult) => void,
+  opt: { visits: number; timeMs: number; cancelled?: () => boolean; breathe?: () => Promise<void> },
+): Promise<void> {
+  const { states, moves } = goHistory(plies, size, c);
+  const sign = c === BLACK ? 1 : -1;
+  // 归属两种对称各看一次取平均，顺便当作第一眼的胜率
+  const own = new Float32Array(size * size);
+  let win = 0;
+  let lead = 0;
+  for (let k = 0; k < 2; k++) {
+    const ev = await net.evaluate(states.slice(-3), moves.slice(-5));
+    for (let i = 0; i < own.length; i++) own[i] += (sign * ev.ownership[i]) / 2;
+    win += ev.winProb / 2;
+    lead += ev.lead / 2;
+  }
+  const result = (top: Candidate[], done: boolean): LabResult => {
+    const best = top[0];
+    // 想得太少的几手，数字不可信，不拿出来
+    const picks = top.filter((x) => x.visits >= Math.max(2, best.visits * 0.08)).slice(0, 3);
+    const w = best ? best.winProb : win;
+    return {
+      black: sign > 0 ? w : 1 - w,
+      blackLead: sign * (best ? best.lead : lead),
+      picks: picks.map((x) => ({ move: x.move, rate: x.winProb, lead: x.lead })),
+      own,
+      done,
+    };
+  };
+  if (opt.cancelled?.()) return;
+  onUpdate(result([], false));
+  const r = await new Search(net).choose(states, moves, { ...opt, everyMs: 350, onUpdate: (top) => onUpdate(result(top, false)) });
+  if (!opt.cancelled?.()) onUpdate(result(r.top, true));
 }

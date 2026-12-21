@@ -26,6 +26,14 @@ export function marginText(n: number): string {
   return t('goMargin', { n: Number.isInteger(n) ? n : n.toFixed(1) });
 }
 
+/** 谁领先几目（四舍五入到半目） */
+export function leadText(lead: number): string {
+  const r = Math.round(Math.abs(lead) * 2) / 2;
+  if (r < 1) return t('goLeadEven');
+  const n = Number.isInteger(r) ? r : r.toFixed(1);
+  return lead > 0 ? t('goLeadB', { n }) : t('goLeadW', { n });
+}
+
 /** 依次摆出每一手之后的局面，按手数取（回看棋谱时来回拖很快） */
 export class GoTimeline {
   private states: GoState[] = [];
