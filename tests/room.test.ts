@@ -298,3 +298,26 @@ describe('吃子围棋房间', () => {
     expect(play(k, G(1, 1))).toBe(true); // 隔一手可以
   });
 });
+
+describe('匹配房间失效', () => {
+  it('匹配房间清掉以后再打开，不会变成约朋友的房间', () => {
+    const s = freshRoom(0);
+    expect(join(s, A, { match: true, name: '甲' }, 0)).toBe(false);
+    expect(s.seats).toEqual({ black: null, white: null });
+    expect(viewFor(s, A, new Set([A]), 0, 0).you).toBe('spectator');
+    // 约朋友照旧坐下
+    expect(join(s, A, {}, 0)).toBe(true);
+    expect(seatOf(s, A)).not.toBeNull();
+  });
+
+  it('正常的匹配房间照常开始，双方座位一开始就是满的', () => {
+    const s = freshRoom(0);
+    initMatch(s, { tc: '5+5', rule: 'renju', rated: true, kind: 'match' }, { pid: A, r: 1500, n: 0 }, { pid: B, r: 1500, n: 0 }, 0);
+    join(s, A, { match: true }, 0);
+    const v = viewFor(s, A, new Set([A]), 0, 0);
+    expect(v.seated).toEqual({ black: true, white: true });
+    expect(v.status).toBe('waiting');
+    join(s, B, { match: true }, 0);
+    expect(s.status).toBe('playing');
+  });
+});

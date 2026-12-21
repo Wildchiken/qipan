@@ -1,7 +1,7 @@
-// 快速匹配等待页 /match?tc=5+5：连上大厅排队，配上了就进房间。
+// 快速匹配等待页 /match?tc=5+5：选时限、看排队情况。排队本身在 modes/matcher.ts，配上了由 main.ts 带进房间。
 
 import { t } from '../i18n.ts';
-import { PING, PROVISIONAL_GAMES, START_RATING, TIME_CONTROLS, isTimeControl, type LobbyServerMsg, type TimeControl } from '../shared/protocol.ts';
+import { PROVISIONAL_GAMES, START_RATING, TIME_CONTROLS, isTimeControl } from '../shared/protocol.ts';
 import type { Navigate, Screen } from '../modes/types.ts';
 import { h } from './dom.ts';
 import { icon } from './icons.ts';
@@ -9,12 +9,10 @@ import { tabBar } from './tabbar.ts';
 import { ensureNickname } from './name-sheet.ts';
 import { NAME_MAX, settings, updateSettings } from '../store/settings.ts';
 import { cleanName } from '../shared/protocol.ts';
-import { loadRating, playerId, saveRating } from '../store/player.ts';
+import { matcher, type MatchTc } from '../modes/matcher.ts';
+import { keepOrNewAIGame } from '../modes/ai-mode.ts';
 
 const TC_KEY = 'qipan.match.tc';
-
-/** 'none' 表示不计时 */
-export type MatchTc = TimeControl | 'none';
 
 export function savedMatchTc(): MatchTc {
   try {
@@ -34,16 +32,8 @@ export const tcLabel = (tc: MatchTc): string => (tc === 'none' ? t('untimed') : 
 
 export class MatchScreen implements Screen {
   readonly el = h('main', { class: 'page match' });
-  private ws: WebSocket | null = null;
-  private since = Date.now();
-  private rating = loadRating();
-  private waiting: number | null = null;
-  private error = '';
-  private retry = 0;
-  private retryTimer = 0;
-  private pingTimer = 0;
-  private clockTimer = 0;
-  private disposed = false;
+  private readonly unsub: () => void;
+  private readonly clockTimer: number;
   private readonly elapsedEl = h('p', { class: 'match-time', role: 'timer' });
   private editingName = false;
 
@@ -51,58 +41,14 @@ export class MatchScreen implements Screen {
     private readonly nav: Navigate,
     private tc: MatchTc,
   ) {
-    this.render();
     ensureNickname();
-    this.connect();
+    matcher.start(this.tc);
+    this.render();
+    this.unsub = matcher.subscribe(() => {
+      // 正在改名字时不重画，免得输入框被换掉
+      if (!this.editingName) this.render();
+    });
     this.clockTimer = window.setInterval(() => this.paintElapsed(), 500);
-  }
-
-  private connect(): void {
-    if (this.disposed) return;
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${proto}://${location.host}/api/lobby/ws`);
-    this.ws = ws;
-    ws.onopen = () => {
-      this.retry = 0;
-      this.error = '';
-      ws.send(JSON.stringify({ t: 'seek', pid: playerId(), tc: this.tc === 'none' ? null : this.tc, name: settings().nickname ?? undefined }));
-      clearInterval(this.pingTimer);
-      this.pingTimer = window.setInterval(() => {
-        if (ws.readyState === WebSocket.OPEN) ws.send(PING);
-      }, 25_000);
-      this.render();
-    };
-    ws.onmessage = (e) => {
-      if (typeof e.data !== 'string' || e.data === 'pong') return;
-      let msg: LobbyServerMsg;
-      try {
-        msg = JSON.parse(e.data) as LobbyServerMsg;
-      } catch {
-        return;
-      }
-      if (msg.t === 'seeking') {
-        this.rating = { r: msg.r, n: msg.n };
-        saveRating(this.rating);
-        this.waiting = msg.waiting;
-        this.render();
-      } else if (msg.t === 'matched') {
-        this.disposed = true;
-        this.ws = null;
-        ws.close();
-        this.nav(`/r/${msg.room}?m=1`);
-      } else if (msg.t === 'error' && msg.code === 'replaced') {
-        this.error = t('replaced');
-        this.disposed = true;
-        this.render();
-      }
-    };
-    ws.onclose = () => {
-      clearInterval(this.pingTimer);
-      if (this.disposed || this.ws !== ws) return;
-      this.error = t('lobbyError');
-      this.render();
-      this.retryTimer = window.setTimeout(() => this.connect(), Math.min(8000, 500 * 2 ** this.retry++));
-    };
   }
 
   /** 等待页上那一行：对手看到的名字 · 改。点"改"原地变成输入框，不挡任何按钮 */
@@ -145,7 +91,7 @@ export class MatchScreen implements Screen {
       const v = cleanName(input.value);
       if (v && v !== name) {
         updateSettings({ nickname: v });
-        this.requeue();
+        matcher.requeue();
       }
       this.render();
     };
@@ -164,16 +110,6 @@ export class MatchScreen implements Screen {
     );
   }
 
-  /** 名字改了：用新名字重新排队，已等的时间照算 */
-  private requeue(): void {
-    const old = this.ws;
-    this.ws = null;
-    old?.close();
-    clearTimeout(this.retryTimer);
-    this.disposed = false;
-    this.connect();
-  }
-
   /** 换时限：重新排队 */
   private pick(tc: MatchTc): void {
     if (tc === this.tc) return;
@@ -184,19 +120,31 @@ export class MatchScreen implements Screen {
       // 无所谓
     }
     history.replaceState(history.state, '', `/match?tc=${encodeURIComponent(tc)}`);
-    this.since = Date.now();
-    this.waiting = null;
-    const old = this.ws;
-    this.ws = null;
-    old?.close();
-    clearTimeout(this.retryTimer);
-    this.disposed = false;
-    this.connect();
-    this.render();
+    matcher.start(tc);
+  }
+
+  /** 边下边等：排队不断，配上了自动进对局 */
+  private playMeanwhile(): void {
+    keepOrNewAIGame();
+    this.nav('/ai');
+  }
+
+  /** 有没有人在等：同一时限、别的时限（点一下就过去） */
+  private crowd(): HTMLElement | null {
+    if (matcher.waiting === null) return null;
+    if (matcher.waiting > 0) return h('p', { class: 'muted', text: t('seekWaiting', { n: matcher.waiting }) });
+    const o = [...matcher.others].sort((a, b) => b.n - a.n)[0];
+    if (!o) return h('p', { class: 'muted', text: t('seekAlone') });
+    return h(
+      'p',
+      { class: 'match-name' },
+      h('span', { text: t('seekOther', { tc: tcLabel(o.tc), n: o.n }) }),
+      h('button', { type: 'button', class: 'text-btn', 'data-action': 'switch-tc', text: t('seekSwitch'), on: { click: () => this.pick(o.tc) } }),
+    );
   }
 
   private paintElapsed(): void {
-    const s = Math.floor((Date.now() - this.since) / 1000);
+    const s = Math.floor((Date.now() - (matcher.since || Date.now())) / 1000);
     this.elapsedEl.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
 
@@ -205,7 +153,7 @@ export class MatchScreen implements Screen {
   }
 
   private render(): void {
-    const r = this.rating ?? { r: START_RATING, n: 0 };
+    const r = matcher.rating ?? { r: START_RATING, n: 0 };
     const ratingLine = `${t('yourRating', { r: r.r })}${r.n < PROVISIONAL_GAMES ? ` · ${t('provisional', { n: PROVISIONAL_GAMES })}` : ''}`;
     const opts: MatchTc[] = [...TIME_CONTROLS, 'none'];
     this.paintElapsed();
@@ -235,7 +183,7 @@ export class MatchScreen implements Screen {
             }),
           ),
         ),
-        h('p', { class: 'muted', text: t('renjuNote') }),
+        h('p', { class: 'muted' }, `${t('renjuNote')} `, h('button', { type: 'button', class: 'text-btn go-rules', text: t('goRulesLink'), on: { click: () => this.nav('/rules/gomoku') } })),
       ),
       h(
         'section',
@@ -249,17 +197,20 @@ export class MatchScreen implements Screen {
       h(
         'section',
         { class: 'match-status', role: 'status' },
-        h('p', { class: 'match-title', text: this.error || t('seeking') }),
+        h('p', { class: 'match-title', text: matcher.error === 'replaced' ? t('replaced') : matcher.error ? t('lobbyError') : t('seeking') }),
         this.elapsedEl,
         h('p', { class: 'muted', text: ratingLine }),
         this.nameLine(),
-        this.waiting !== null ? h('p', { class: 'muted', text: this.waiting > 0 ? t('seekWaiting', { n: this.waiting }) : t('seekAlone') }) : null,
+        this.crowd(),
       ),
       h(
         'div',
         { class: 'match-foot' },
+        matcher.active
+          ? h('button', { type: 'button', class: 'btn seal-btn wide', 'data-action': 'play-meanwhile', text: t('playMeanwhile'), on: { click: () => this.playMeanwhile() } })
+          : h('button', { type: 'button', class: 'btn seal-btn wide', 'data-action': 'search-again', text: t('startMatch'), on: { click: () => matcher.start(this.tc) } }),
         h('button', { type: 'button', class: 'btn line-btn wide', 'data-action': 'cancel-match', text: t('cancel'), on: { click: () => this.nav('/') } }),
-        h('p', { class: 'muted', text: t('ratingDevice') }),
+        h('p', { class: 'muted', text: t(matcher.active ? 'playMeanwhileSub' : 'ratingDevice') }),
       ),
       tabBar('play', this.nav),
     );
@@ -267,11 +218,7 @@ export class MatchScreen implements Screen {
   }
 
   dispose(): void {
-    this.disposed = true;
-    clearTimeout(this.retryTimer);
-    clearInterval(this.pingTimer);
+    this.unsub();
     clearInterval(this.clockTimer);
-    this.ws?.close();
-    this.ws = null;
   }
 }

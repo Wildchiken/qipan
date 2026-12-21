@@ -7,11 +7,13 @@ import {
   PID_RE,
   PING,
   PONG,
+  MATCH_ROOM_LEN,
   cleanName,
   isTimeControl,
   type LobbyClientMsg,
   type LobbyServerMsg,
   type RoomCfg,
+  type TimeControl,
 } from '../src/shared/protocol.ts';
 import { newRating, pickPairs, rate, type Rating, type Seeker } from '../src/shared/rating.ts';
 import type { MatchInit } from './room.ts';
@@ -28,7 +30,7 @@ const MAX_SOCKETS = 2000;
 const ROOM_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
 
 function roomId(): string {
-  const bytes = new Uint8Array(12);
+  const bytes = new Uint8Array(MATCH_ROOM_LEN);
   crypto.getRandomValues(bytes);
   return [...bytes].map((b) => ROOM_ALPHABET[b % ROOM_ALPHABET.length]).join('');
 }
@@ -202,11 +204,12 @@ export class Lobby extends DurableObject<Env> {
   /** 告诉还在等的人：自己的等级分、同一时限有几个人在等；有人在等就定时再配 */
   private async status(exclude?: WebSocket): Promise<void> {
     const list = this.seekers(exclude);
-    const counts = new Map<string, number>();
-    for (const x of list) counts.set(String(x.s.tc), (counts.get(String(x.s.tc)) ?? 0) + 1);
+    const counts = new Map<TimeControl | null, number>();
+    for (const x of list) counts.set(x.s.tc, (counts.get(x.s.tc) ?? 0) + 1);
     for (const x of list) {
       const r = await this.rating(x.s.pid);
-      this.send(x.ws, { t: 'seeking', r: r.r, n: r.n, waiting: (counts.get(String(x.s.tc)) ?? 1) - 1 });
+      const others = [...counts].filter(([tc]) => tc !== x.s.tc).map(([tc, n]) => ({ tc, n }));
+      this.send(x.ws, { t: 'seeking', r: r.r, n: r.n, waiting: (counts.get(x.s.tc) ?? 1) - 1, others });
     }
     if (list.length) await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
   }

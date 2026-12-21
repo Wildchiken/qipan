@@ -41,7 +41,7 @@ export type OpeningStage = 'place3' | 'choose' | 'place2' | 'choose2';
 export type OpeningPick = 'black' | 'white' | 'place2';
 
 export type ClientMsg =
-  | { t: 'hello'; pid: string; want?: 'black' | 'white' | 'random'; name?: string; tc?: TimeControl | null; rule?: Rule; go?: GoCfg | null }
+  | { t: 'hello'; pid: string; want?: 'black' | 'white' | 'random'; name?: string; tc?: TimeControl | null; rule?: Rule; go?: GoCfg | null; /** 从快速匹配来的：房间不是匹配房（已经清掉）时不要坐下 */ match?: boolean }
   | { t: 'move'; idx: number; n: number }
   | { t: 'choose'; pick: OpeningPick }
   | { t: 'undo' }
@@ -96,6 +96,8 @@ export interface SayMsg {
 export type ServerMsg = RoomView | SayMsg | { t: 'error'; code: string };
 
 export const ROOM_ID_RE = /^[a-z0-9]{6,20}$/;
+/** 匹配大厅建的房间号固定 12 位，约朋友的是 10 位：只看地址就知道是哪种 */
+export const MATCH_ROOM_LEN = 12;
 export const PID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 export const NAME_MAX = 12;
 
@@ -118,7 +120,7 @@ export const PONG = 'pong';
 export type LobbyClientMsg = { t: 'seek'; pid: string; tc: TimeControl | null; name?: string };
 
 export type LobbyServerMsg =
-  | { t: 'seeking'; r: number; n: number; waiting: number }
+  | { t: 'seeking'; r: number; n: number; waiting: number; /** 别的时限有几个人在等 */ others?: { tc: TimeControl | null; n: number }[] }
   | { t: 'matched'; room: string }
   | { t: 'error'; code: string };
 

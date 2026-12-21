@@ -7,6 +7,7 @@ import { BLACK, WHITE, colorOfMove, forbiddenPoints, legalFor, replay, type Colo
 import {
   PHRASES,
   PING,
+  MATCH_ROOM_LEN,
   tcMs,
   type ClientMsg,
   type OpeningPick,
@@ -66,6 +67,8 @@ export class OnlineMode implements Screen {
   /** 围棋：按手数算局面 */
   private goTl: GoTimeline | null = null;
   private libs = false;
+  /** 快速匹配的房间：刷新后没有 ?m=1，看房间号长度也认得出 */
+  private readonly isMatch: boolean;
   private readonly pid = playerId();
   private ws: WebSocket | null = null;
   private conn: Conn = 'connecting';
@@ -93,6 +96,7 @@ export class OnlineMode implements Screen {
     private readonly roomId: string,
     private readonly setup: RoomSetup,
   ) {
+    this.isMatch = !!setup.match || roomId.length === MATCH_ROOM_LEN;
     this.useBoard(setup.go?.size ?? SIZE);
     this.render();
     ensureNickname();
@@ -133,6 +137,7 @@ export class OnlineMode implements Screen {
         tc: this.setup.tc,
         rule: this.setup.rule,
         go: this.setup.go ?? null,
+        match: this.isMatch || undefined,
       });
       clearInterval(this.pingTimer);
       this.pingTimer = window.setInterval(() => {
@@ -367,18 +372,22 @@ export class OnlineMode implements Screen {
     const tl = go ? this.goTl : null;
     tl?.setMoves(moves);
 
+    // 匹配房间已经清掉了（隔了几天再打开）：说清楚，给一条重新匹配的路
+    const gone = this.isMatch && !!v && v.cfg.kind !== 'match';
+
     const line = (s: Seat, isMe: boolean): PlayerLine => {
       const color = seatColor(s);
       const seated = v?.seated[s] ?? false;
       let status = '';
       if (v && !v.result) {
-        if (!seated) status = t('waitingFriend');
+        if (!seated) status = this.isMatch ? '' : t('waitingFriend');
+        else if (!v.online[s] && v.status === 'waiting') status = t('entering');
         else if (!v.online[s]) status = t('offline');
         else if (playing && v.actor === s) status = isMe ? t('yourTurn') : t('opponentTurn');
       }
       const name = isMe
         ? (settings().nickname ?? t('you'))
-        : (v?.names?.[s] ?? (seat ? (v?.cfg.kind === 'match' ? t('opponent') : t('friend')) : s === 'black' ? t('blackPlayer') : t('whitePlayer')));
+        : (v?.names?.[s] ?? (seat ? (this.isMatch ? t('opponent') : t('friend')) : s === 'black' ? t('blackPlayer') : t('whitePlayer')));
       let sub = color === BLACK ? t('playsBlack') : t('playsWhite');
       const rt = v?.ratings?.[s];
       if (rt) sub += ` · ${rt.r}`;
@@ -414,6 +423,16 @@ export class OnlineMode implements Screen {
         this.retry > 4
           ? { text: t('roomError'), error: t('errBrushNet'), actions: [{ id: 'retry', label: t('retry'), primary: true, onClick: () => location.reload() }, { id: 'home', label: t('home'), onClick: () => this.nav(this.goCfg ? '/go' : '/') }] }
           : { text: t('reconnecting') };
+    else if (gone)
+      notice = {
+        text: t('matchGone'),
+        error: t('errBrushGone'),
+        actions: [
+          { id: 'match-again', label: t('quickMatch'), primary: true, onClick: () => this.nav('/match', true) },
+          { id: 'home', label: t('home'), onClick: () => this.nav('/') },
+        ],
+      };
+    else if (v && seat && this.isMatch && v.status === 'waiting') notice = { text: t('matchEntering') };
     else if (v && !seat) notice = { text: t('spectating') };
     else if (v && seat && opp && playing) {
       const awayMs = v.away[opp];
@@ -522,7 +541,7 @@ export class OnlineMode implements Screen {
     endActions.push({ id: 'home', label: t('home'), onClick: () => this.nav(go ? '/go' : '/') });
 
     const waiting = !!v && !!seat && !v.seated[otherSeat(seat)];
-    const kind = v?.cfg.kind ?? (this.setup.match ? 'match' : 'friend');
+    const kind = this.isMatch ? 'match' : (v?.cfg.kind ?? 'friend');
     let title = kind === 'match' ? t('quickMatch') : go ? `${t('goTitle')} · ${t('playFriend')}` : t('playFriend');
     if (v && v.game > 1) title += ` · ${t('gameN', { n: v.game })}`;
     const score = v && (v.game > 1 || v.score.black || v.score.white) ? `${v.score[bottomSeat]} : ${v.score[topSeat]}` : undefined;
@@ -530,7 +549,7 @@ export class OnlineMode implements Screen {
 
     const vm: GameViewModel = {
       title,
-      subtitle: go ? goSubtitle(go.size, go.target) : cfgText(rule, v ? v.cfg.tc : (this.setup.tc ?? null)),
+      subtitle: gone ? undefined : go ? goSubtitle(go.size, go.target) : cfgText(rule, v ? v.cfg.tc : (this.setup.tc ?? null)),
       docTitle: go ? `${title} · ${t('gameGo')}` : undefined,
       positionAt: tl ? (n) => tl.position(n, this.libs) : undefined,
       ghostHint: tl && go ? (idx) => ghostHint(tl.last, idx, go.target) : undefined,
@@ -548,7 +567,8 @@ export class OnlineMode implements Screen {
       endActions,
       notice,
       choices,
-      share: (waiting || (!v && this.setup.want)) && !(this.conn === 'retrying' && this.retry > 4) ? this.shareUrl : null,
+      // 二维码只给约朋友：匹配来的对手不用邀请
+      share: kind === 'friend' && (waiting || (!v && this.setup.want)) && !(this.conn === 'retrying' && this.retry > 4) ? this.shareUrl : null,
       banned: v ? this.banned(v) : null,
       legend: rule === 'renju' || score ? { ban: rule === 'renju' && !r, score } : null,
       phrases:

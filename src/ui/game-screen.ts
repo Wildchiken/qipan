@@ -75,6 +75,8 @@ export interface ActionDef {
 export interface Notice {
   text: string;
   actions?: ActionDef[];
+  /** 不打断对局的小提示：文字和按钮排一行 */
+  slim?: boolean;
   /** 出错（链接打不开、连不上）：画成统一的空状态，带一句毛笔字 */
   error?: string;
 }
@@ -624,7 +626,7 @@ export class GameScreen {
       parts.push(
         h(
           'div',
-          { class: 'card notice', role: 'status' },
+          { class: vm.notice.slim ? 'card notice slim' : 'card notice', role: 'status' },
           h('p', { text: vm.notice.text }),
           vm.notice.actions?.length ? this.buttons(vm.notice.actions) : null,
         ),

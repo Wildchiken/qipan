@@ -6,7 +6,14 @@ export interface Screen {
   dispose(): void;
 }
 
-export type Navigate = (path: string) => void;
+/** replace：顶替当前这一页（返回时不再回到它） */
+export type Navigate = (path: string, replace?: boolean) => void;
+
+/** 返回上一页；直接打开链接进来的没有上一页，就去 fallback */
+export function goBack(nav: Navigate, fallback: string): void {
+  if (typeof history.state?.i === 'number' && history.state.i > 0) history.back();
+  else nav(fallback);
+}
 
 export function readJSON<T>(key: string): T | null {
   try {

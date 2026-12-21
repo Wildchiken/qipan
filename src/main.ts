@@ -27,6 +27,8 @@ import { GoAnalysisScreen } from './go/go-analysis.ts';
 import { decodeGame } from './game/share-code.ts';
 import { getRecord } from './store/records.ts';
 import { busy, swap, trackTaps } from './ui/transition.ts';
+import { matcher, queueStays } from './modes/matcher.ts';
+import { playJoin } from './ui/sound.ts';
 import { sourceFromRecord, sourceFromShared } from './modes/game-source.ts';
 
 const app = document.getElementById('app')!;
@@ -41,9 +43,14 @@ history.scrollRestoration = 'manual';
 const trail: string[] = [];
 trail[index] = location.pathname + location.search;
 
-function navigate(path: string): void {
+function navigate(path: string, replace = false): void {
   // 再点一下当前这页：换页动画还没放完就不重建页面（重建会让动画一下子跳到结尾）
   if (path === location.pathname + location.search) return busy() ? undefined : route(false);
+  if (replace) {
+    history.replaceState({ i: index }, '', path);
+    route(false);
+    return;
+  }
   history.replaceState({ ...history.state, i: index, y: window.scrollY }, '');
   if (index > 0 && trail[index - 1] === path) {
     history.back();
@@ -67,6 +74,7 @@ function route(back: boolean): void {
     history.replaceState(history.state, '', '/go');
     path = '/go';
   }
+  if (!queueStays(path)) matcher.stop();
   const room = path.match(/^\/r\/([^/]+)$/);
   const recAnalysis = path.match(/^\/records\/([^/]+)\/analysis$/);
   const shared = path.match(/^\/g\/([A-Za-z0-9_-]+)(\/analysis)?$/);
@@ -99,7 +107,7 @@ function route(back: boolean): void {
   else if (path === '/puzzles') current = new PuzzlesScreen(navigate);
   else if (puzzle) current = new PuzzleScreen(navigate, puzzle[1]);
   else if (learn) current = new LessonScreen(navigate, learn[1] as 'gomoku' | 'go', Number(learn[2]));
-  else if (rules) current = new RulesScreen(navigate, rules[1] as 'gomoku' | 'go');
+  else if (rules) current = new RulesScreen(navigate, rules[1] as 'gomoku' | 'go', new URLSearchParams(location.search).has('full'));
   else if (path === '/match') current = new MatchScreen(navigate, parseMatchTc(new URLSearchParams(location.search).get('tc')?.replace(' ', '+') ?? null));
   else if (room && ROOM_ID_RE.test(room[1])) {
     const q = new URLSearchParams(location.search);
@@ -146,6 +154,11 @@ window.addEventListener('popstate', () => {
   trail[index] = location.pathname + location.search;
   route(back);
 });
+// 配上了：在等待页就顶替它（从对局返回不会又去排队）；在别的页面就另开一页，回来还能接着
+matcher.onMatched = (id) => {
+  playJoin();
+  navigate(`/r/${id}?m=1`, location.pathname === '/match');
+};
 trackTaps();
 route(false);
 

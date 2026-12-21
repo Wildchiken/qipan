@@ -6,6 +6,7 @@ import { levelName, t } from '../i18n.ts';
 import { BLACK, WHITE, canPlay, coordName, colorOfMove, other, replay, type Color, type GameResult } from '../game/rules.ts';
 import { newRecordId, saveRecord } from '../store/records.ts';
 import { finishedGameActions } from './game-source.ts';
+import { matcher } from './matcher.ts';
 import { settings } from '../store/settings.ts';
 import { durationText } from './format.ts';
 import { GameScreen, type ActionDef, type GameViewModel } from '../ui/game-screen.ts';
@@ -52,6 +53,17 @@ export function startNewAIGame(settings: AISettings): void {
   removeKey(GAME_KEY);
 }
 
+/** 排队时先和电脑下：有没下完的就接着下，否则按现在的设置开新的一盘 */
+export function keepOrNewAIGame(): void {
+  const s = readJSON<SavedGame>(GAME_KEY);
+  try {
+    if (s?.moves?.length && !s.resigned && !replay(s.moves).result) return;
+  } catch {
+    // 存档坏了就开新的
+  }
+  removeKey(GAME_KEY);
+}
+
 const pickColor = (choice: ColorChoice): Color =>
   choice === 'black' ? BLACK : choice === 'white' ? WHITE : Math.random() < 0.5 ? BLACK : WHITE;
 
@@ -72,6 +84,14 @@ export class AIMode implements Screen {
   private gameId = newRecordId();
   private startedAt = Date.now();
   private endedAt = 0;
+
+  /** 上次画的时候是不是在排队匹配 */
+  private queued = matcher.active;
+  private readonly unsub = matcher.subscribe(() => {
+    if (this.queued === matcher.active || this.disposed) return;
+    this.queued = matcher.active;
+    this.render();
+  });
 
   private readonly nav: Navigate;
 
@@ -317,7 +337,11 @@ export class AIMode implements Screen {
         fin.share,
         ...(r?.reason === 'resign' ? [] : [{ id: 'undo', label: t('undo'), onClick: () => this.undo() }]),
       ],
-      notice: this.hintMove >= 0 ? { text: t('hintShown') } : null,
+      notice: this.hintMove >= 0 
+        ? { text: t('hintShown') }
+        : matcher.active
+          ? { text: t('queueing'), slim: true, actions: [{ id: 'stop-queue', label: t('stopQueue'), onClick: () => matcher.stop() }] }
+          : null,
       ghost: this.hintMove,
     };
     this.screen.render(vm);
@@ -325,6 +349,7 @@ export class AIMode implements Screen {
 
   dispose(): void {
     this.disposed = true;
+    this.unsub();
     this.token++;
     this.ai.dispose();
     this.screen.dispose();

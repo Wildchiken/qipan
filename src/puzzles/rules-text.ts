@@ -8,6 +8,8 @@ export interface RuleSection {
   body: Text[];
   /** 配图：哪一课的局面 */
   figure?: number;
+  /** 只和吃子玩法有关：从完整围棋点进来时不显示 */
+  kind?: 'capture';
 }
 
 export const RULES: Record<PuzzleGame, { title: Text; intro: Text; sections: RuleSection[] }> = {
@@ -59,16 +61,16 @@ export const RULES: Record<PuzzleGame, { title: Text; intro: Text; sections: Rul
     ],
   },
   go: {
-    title: { zh: '吃子围棋规则', en: 'Capture Go rules' },
+    title: { zh: '围棋规则', en: 'Go rules' },
     intro: {
-      zh: '吃子围棋是学围棋的第一步：规则和围棋一样讲"气"和"提子"，但胜负更简单——先吃够约定数量的子就赢。',
-      en: 'Capture Go is the first step into Go: liberties and captures work exactly as in Go, but winning is simpler — first to capture the agreed number of stones wins.',
+      zh: '本站有两种下法，落子和提子的规矩一样，只是算赢的方式不同：吃子围棋先吃够约定数量的子就赢，适合入门；完整围棋比谁占的地盘大。',
+      en: 'There are two ways to play here. Placing and capturing work the same; only winning differs. Capture Go: first to capture the agreed number of stones wins, great for beginners. Full Go: the larger territory wins.',
     },
     sections: [
       {
         title: { zh: '棋盘和下法', en: 'Board and moves' },
         body: [
-          { zh: '本站用 7 路或 9 路的小棋盘，棋子下在交叉点上。黑棋先下，双方轮流，每次一颗。', en: 'This site uses small 7×7 or 9×9 boards; stones go on intersections. Black first, then alternate, one stone at a time.' },
+          { zh: '棋子下在交叉点上。吃子围棋用 7 路或 9 路的小棋盘，完整围棋可以选 9 路、13 路或 19 路。黑棋先下，双方轮流，每次一颗。', en: 'Stones go on intersections. Capture Go uses small 7×7 or 9×9 boards; full Go can be 9×9, 13×13 or 19×19. Black first, then alternate, one stone at a time.' },
         ],
       },
       {
@@ -87,7 +89,8 @@ export const RULES: Record<PuzzleGame, { title: Text; intro: Text; sections: Rul
         ],
       },
       {
-        title: { zh: '怎么赢', en: 'How to win' },
+        kind: 'capture',
+        title: { zh: '吃子围棋怎么赢', en: 'Winning at Capture Go' },
         body: [
           { zh: '开局前约定吃几颗子赢（1、3 或 5 颗），谁先吃够谁赢。', en: 'Agree on a target before starting — 1, 3 or 5 stones. The first to capture that many wins.' },
           { zh: '如果轮到的一方已经无处可下，吃得多的一方赢，一样多算和棋。', en: 'If the player to move has no legal move, whoever has captured more wins; equal counts are a draw.' },
@@ -95,9 +98,9 @@ export const RULES: Record<PuzzleGame, { title: Text; intro: Text; sections: Rul
         figure: 3,
       },
       {
-        title: { zh: '完整围棋', en: 'Full Go' },
+        title: { zh: '完整围棋怎么赢', en: 'Winning at full Go' },
         body: [
-          { zh: '学会吃子以后，就可以下完整的围棋：不再比吃子，而是比谁围住的地方大。落子、提子、自杀、打劫的规矩和上面一样。', en: 'Once you can capture, move on to full Go: instead of counting captures, the larger area wins. Placing, capturing, suicide and ko work as above.' },
+          { zh: '完整围棋不比吃子多少，比谁围住的地方大。落子、提子、自杀、打劫的规矩和上面一样。', en: 'Full Go is not about captures: the larger area wins. Placing, capturing, suicide and ko work as above.' },
           { zh: '停一手：觉得没有好棋可下时，可以停一手。双方连着各停一手，对局结束。', en: 'Passing: when there is nothing useful left to play, pass. Two passes in a row end the game.' },
           { zh: '死子：终局时明显活不了的子算死子，先拿掉再数。本站会自动标出，双方可以点着改。', en: 'Dead stones: stones that clearly cannot live are removed before counting. The site marks them for you; tap a group to change it.' },
           { zh: '数子：用中国规则，数自己在棋盘上的子加上围住的空点。黑棋先下占便宜，要贴 7.5 目，多的一方赢。', en: 'Counting: Chinese area scoring — your stones on the board plus the empty points you surround. Black moved first, so White gets 7.5 komi; the larger total wins.' },

@@ -246,11 +246,13 @@ export function initMatch(
 export function join(
   s: RoomState,
   pid: string,
-  opts: { want?: 'black' | 'white' | 'random'; name?: string | null; cfg?: Partial<RoomCfg> },
+  opts: { want?: 'black' | 'white' | 'random'; name?: string | null; cfg?: Partial<RoomCfg>; match?: boolean },
   now: number,
   rand: () => number = Math.random,
 ): boolean {
   let changed = false;
+  // 匹配房间已经清掉了：不要当成新的约朋友房间坐下
+  if (opts.match && !s.reserved) return false;
   if (s.reserved) {
     if (s.reserved.includes(pid) && !s.joined.includes(pid)) {
       s.joined.push(pid);

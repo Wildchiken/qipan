@@ -92,7 +92,7 @@ export class Room extends DurableObject<Env> {
       const changed = join(
         this.state,
         msg.pid,
-        { want: msg.want, name: cleanName(msg.name), cfg: { tc: msg.tc, rule: msg.rule, go: msg.go } },
+        { want: msg.want, name: cleanName(msg.name), cfg: { tc: msg.tc, rule: msg.rule, go: msg.go }, match: msg.match === true },
         now,
       );
       const presence = setPresence(this.state, this.onlinePids(), now);

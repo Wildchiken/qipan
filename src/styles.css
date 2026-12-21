@@ -2990,7 +2990,8 @@ a.btn[aria-disabled='true'] {
 
 .match-radar {
   position: relative;
-  height: 260px;
+  flex: 0 0 clamp(130px, 25vh, 260px);
+
   margin-top: 10px;
   display: flex;
   align-items: center;
@@ -5220,4 +5221,76 @@ a.btn[aria-disabled='true'] {
     margin-left: 0;
     margin-right: 0;
   }
+}
+
+/* "我的"：备份、反馈、源代码 */
+.set-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.set-btns .btn {
+  height: 40px;
+  padding: 0 14px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.set-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.match-tc .go-rules {
+  color: var(--seal);
+}
+
+/* 矮屏手机：等待页收紧，"取消"也在第一屏 */
+@media (max-height: 740px) {
+  .match-radar {
+    flex-basis: 96px;
+    margin-top: 4px;
+  }
+
+  .match .ripple {
+    width: 130px;
+    height: 130px;
+  }
+
+  .match-foot {
+    padding-top: 14px;
+  }
+
+  .match-foot .btn {
+    height: 46px;
+  }
+
+  .match-status {
+    gap: 2px;
+  }
+}
+
+/* 小提示：文字和按钮一行，不把下面的按钮挤出屏幕 */
+.notice.slim {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+}
+
+.notice.slim p {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+}
+
+.notice.slim .btn-row {
+  flex: none;
+  margin: 0;
+}
+
+.notice.slim .btn {
+  height: 38px;
+  padding: 0 14px;
+  font-size: 14px;
 }

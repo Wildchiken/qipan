@@ -2,6 +2,8 @@
 
 import { h } from './dom.ts';
 import { selectSeg } from './home.ts';
+import { icon } from './icons.ts';
+import { makeBackup, parseBackup, restoreBackup } from '../store/backup.ts';
 import { tabBar } from './tabbar.ts';
 import { getLang, setLang, t, type Lang } from '../i18n.ts';
 import { cleanName } from '../shared/protocol.ts';
@@ -14,6 +16,7 @@ import { PROVISIONAL_GAMES, START_RATING } from '../shared/protocol.ts';
 export class MeScreen implements Screen {
   readonly el = h('main', { class: 'page me' });
   private editing = false;
+  private backupMsg = '';
   private rating: LocalRating | null = loadRating();
   private disposed = false;
 
@@ -206,6 +209,59 @@ export class MeScreen implements Screen {
     );
   }
 
+  /** 备份成一个文件（只在本机生成，不上传） */
+  private exportBackup(): void {
+    const d = new Date();
+    const day = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    const url = URL.createObjectURL(new Blob([makeBackup(localStorage, Date.now())], { type: 'application/json' }));
+    const a = h('a', { href: url, download: `shoutan-${day}.json` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    this.backupMsg = t('backupSaved');
+    this.render();
+  }
+
+  private async importBackup(file: File): Promise<void> {
+    const data = file.size < 10_000_000 ? parseBackup(await file.text()) : null;
+    if (data) {
+      try {
+        restoreBackup(localStorage, data);
+        location.reload();
+        return;
+      } catch {
+        this.backupMsg = t('backupFull');
+      }
+    } else this.backupMsg = t('backupBad');
+    this.render();
+  }
+
+  private dataSection(): HTMLElement {
+    const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': t('restore') }) as HTMLInputElement;
+    file.addEventListener('change', () => {
+      if (file.files?.[0]) void this.importBackup(file.files[0]);
+    });
+    const link = (label: string, sub: string, href: string) =>
+      h('a', { class: 'set-row set-link', href, target: '_blank', rel: 'noopener' }, h('span', { class: 'set-label' }, h('span', { text: label }), h('span', { class: 'set-sub', text: sub })), icon('arrow'));
+    return h(
+      'section',
+      { class: 'set-list' },
+      h(
+        'div',
+        { class: 'set-row' },
+        h('span', { class: 'set-label' }, h('span', { text: t('backup') }), h('span', { class: 'set-sub', role: 'status', text: this.backupMsg || t('backupSub') })),
+        h(
+          'span',
+          { class: 'set-btns' },
+          h('button', { type: 'button', class: 'btn line-btn', 'data-action': 'backup', text: t('backupDo'), on: { click: () => this.exportBackup() } }),
+          h('button', { type: 'button', class: 'btn line-btn', 'data-action': 'restore', text: t('restore'), on: { click: () => file.click() } }),
+          file,
+        ),
+      ),
+      link(t('feedback'), t('feedbackSub'), 'https://github.com/Wildchiken/qipan/issues'),
+      link(t('source'), t('sourceSub'), 'https://github.com/Wildchiken/qipan'),
+    );
+  }
+
   private render(): void {
     const st = settings();
     this.el.replaceChildren(
@@ -234,6 +290,7 @@ export class MeScreen implements Screen {
           { value: 'en', text: 'English' },
         ], (v) => setLang(v)),
       ),
+      this.dataSection(),
       tabBar('me', this.nav),
     );
     document.title = `${t('tabMe')} · ${t('siteName')}`;

@@ -16,7 +16,8 @@ import { startNewLocalGame } from '../modes/local-mode.ts';
 import { ModeList } from './modes.ts';
 import { newRoomId } from '../modes/online-mode.ts';
 import { readJSON, type Navigate, type Screen } from '../modes/types.ts';
-import { savedMatchTc, tcLabel, type MatchTc } from './match.ts';
+import { savedMatchTc, tcLabel } from './match.ts';
+import type { MatchTc } from '../modes/matcher.ts';
 import { TIME_CONTROLS } from '../shared/protocol.ts';
 import type { Rule } from '../game/rules.ts';
 

@@ -10,7 +10,7 @@ import { LESSONS, at, type Lesson, type Text } from '../puzzles/lessons.ts';
 import { RULES } from '../puzzles/rules-text.ts';
 import { PuzzleSession } from '../puzzles/session.ts';
 import type { PuzzleGame } from '../puzzles/data.ts';
-import type { Navigate, Screen } from '../modes/types.ts';
+import { goBack, type Navigate, type Screen } from '../modes/types.ts';
 
 const tx = (x: Text) => (getLang() === 'zh' ? x.zh : x.en);
 
@@ -196,6 +196,8 @@ export class RulesScreen implements Screen {
   constructor(
     private readonly nav: Navigate,
     private readonly game: PuzzleGame,
+    /** 从完整围棋点进来的：先讲完整围棋怎么算赢 */
+    private readonly full = false,
   ) {
     this.render();
   }
@@ -210,7 +212,8 @@ export class RulesScreen implements Screen {
 
   private render(): void {
     const r = RULES[this.game];
-    const back = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('back'), on: { click: () => this.nav('/puzzles') } }, icon('back'));
+    const sections = this.full ? r.sections.filter((x) => x.kind !== 'capture') : r.sections;
+    const back = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('back'), on: { click: () => goBack(this.nav, '/puzzles') } }, icon('back'));
     const fig = (i: number) => {
       const l = LESSONS[this.game][i];
       if (!l) return null;
@@ -224,7 +227,7 @@ export class RulesScreen implements Screen {
         { class: 'rules-body' },
         h('h1', { text: tx(r.title) }),
         h('p', { class: 'rules-intro', text: tx(r.intro) }),
-        ...r.sections.map((sec) =>
+        ...sections.map((sec) =>
           h('section', null, h('h2', { text: tx(sec.title) }), ...sec.body.map((b) => h('p', { text: tx(b) })), sec.figure !== undefined ? fig(sec.figure) : null),
         ),
         h(
