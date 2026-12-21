@@ -813,7 +813,7 @@ export class GameScreen {
 /** 链接的二维码（SVG，一格一个小方块，深浅色跟着主题走） */
 function qrSvg(text: string): SVGSVGElement {
   const code = makeQr(text);
-  const q = 2;
+  const q = 4;
   const n = code.size + q * 2;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', `0 0 ${n} ${n}`);

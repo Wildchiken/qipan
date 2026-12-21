@@ -13,6 +13,7 @@ import {
   nextDeadline,
   seatOf,
   setPresence,
+  takeSeat,
   tick,
   viewFor,
   type RoomState,
@@ -319,5 +320,52 @@ describe('匹配房间失效', () => {
     expect(v.status).toBe('waiting');
     join(s, B, { match: true }, 0);
     expect(s.status).toBe('playing');
+  });
+});
+
+describe('约朋友：换个浏览器打开也进得去', () => {
+  const C = 'player-cccc';
+  it('先打开的人一步没下就走了，后来的人坐下，重新开局', () => {
+    const s = friendRoom();
+    expect(join(s, C, { online: new Set([A, C]) }, 10)).toBe(true);
+    expect(seatOf(s, C)).toBe('white');
+    expect(seatOf(s, B)).toBeNull();
+    expect(s.status).toBe('playing');
+  });
+  it('房主已经下了一手：棋留着，新来的人接着下', () => {
+    const s = friendRoom({ tc: '3+2' });
+    play(s, at(7, 7), 0);
+    expect(join(s, C, { online: new Set([A, C]) }, 50_000)).toBe(true);
+    expect(s.moves).toEqual([at(7, 7)]);
+    expect(actorPid(s)).toBe(C);
+    expect(s.clock?.left[C]).toBe(180_000);
+    expect(play(s, at(8, 7), 51_000)).toBe(true);
+  });
+  it('还在线的、下过棋的、房主的座位都不会被抢', () => {
+    const s = friendRoom();
+    expect(join(s, C, { online: new Set([A, B, C]) }, 0)).toBe(false);
+    expect(join(s, C, { online: new Set([B, C]) }, 0)).toBe(false);
+    play(s, at(7, 7));
+    play(s, at(8, 7));
+    expect(join(s, C, { online: new Set([A, C]) }, 0)).toBe(false);
+    expect(viewFor(s, C, new Set([A, C]), 1, 0).canSit).toBe(false);
+  });
+  it('计时局因为前一个人掉线判负以后，后来的人还能坐下开新的一盘', () => {
+    const s = friendRoom({ tc: '3+2' });
+    setPresence(s, new Set([A]), 0);
+    tick(s, ABANDON_MS);
+    expect(s.status).toBe('ended');
+    expect(viewFor(s, C, new Set([A, C]), 1, 0).canSit).toBe(true);
+    expect(takeSeat(s, C, new Set([A, C]), ABANDON_MS + 1)).toBe(true);
+    expect(s.status).toBe('playing');
+    expect(s.game).toBe(2);
+    expect(s.score).toEqual({});
+  });
+  it('匹配局的座位不让', () => {
+    const s = freshRoom(0);
+    initMatch(s, { tc: '5+5', rule: 'renju', rated: true, kind: 'match' }, { pid: A, r: 1500, n: 0 }, { pid: B, r: 1500, n: 0 }, 0);
+    join(s, A, {}, 0);
+    join(s, B, {}, 0);
+    expect(join(s, C, { online: new Set([C]) }, 0)).toBe(false);
   });
 });

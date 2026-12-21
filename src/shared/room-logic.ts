@@ -56,6 +56,10 @@ export interface RoomState {
   reported: number;
   /** 上一盘是谁摆的开局（职业规则下再来一局要换人） */
   lastOpener: string | null;
+  /** 约朋友：建房的人（他的座位不会让给别人）；老房间没有记，不让座 */
+  host: string | null;
+  /** 动过手的玩家（落子、选色等）：动过手的座位不让给别人 */
+  acted: string[];
 }
 
 /** 计时局、匹配局里掉线多久判负 */
@@ -90,6 +94,8 @@ export function freshRoom(now: number, cfg: RoomCfg = FREE_CFG): RoomState {
     ratings: {},
     reported: 0,
     lastOpener: null,
+    host: null,
+    acted: [],
   };
 }
 
@@ -115,6 +121,8 @@ export function loadRoom(raw: unknown, now: number): RoomState {
     reserved: old.reserved ?? null,
     reported: old.reported ?? 0,
     lastOpener: old.lastOpener ?? null,
+    host: old.host ?? null,
+    acted: old.acted ?? [],
     createdAt: old.createdAt ?? old.updatedAt ?? now,
   };
 }
@@ -242,11 +250,57 @@ export function initMatch(
   }
 }
 
+/**
+ * 约朋友的房间里可以让出来的座位：坐下的人一步没下就走了。
+ * 常见的是先在微信里扫开、又换到 Safari 打开：系统看是两个人，前一个占着座位，真要下棋的人只能观战。
+ */
+export function openSeat(s: RoomState, online: ReadonlySet<string>): Seat | null {
+  if (s.cfg.kind !== 'friend' || s.reserved || !s.host || s.status === 'waiting') return null;
+  for (const seat of ['black', 'white'] as const) {
+    const pid = s.seats[seat];
+    if (pid && pid !== s.host && !s.acted.includes(pid) && !online.has(pid)) return seat;
+  }
+  return null;
+}
+
+/** 坐进让出来的座位。房主已经下了的棋照留；棋盘还空着、或者已经因为前一个人掉线结束了，就重新开始 */
+export function takeSeat(s: RoomState, pid: string, online: ReadonlySet<string>, now: number): boolean {
+  if (seatOf(s, pid)) return false;
+  const seat = openSeat(s, online);
+  if (!seat) return false;
+  const old = s.seats[seat]!;
+  s.seats[seat] = pid;
+  delete s.names[old];
+  delete s.away[old];
+  if (s.status === 'ended') {
+    s.game += 1;
+    s.score = {};
+    startGame(s, now);
+  } else if (!s.moves.length) {
+    startGame(s, now);
+  } else {
+    if (s.opening?.opener === old) s.opening.opener = pid;
+    if (s.lastOpener === old) s.lastOpener = pid;
+    s.undo = null;
+    s.draw = null;
+    // 前一个人空耗的时间不算在新来的人头上
+    if (s.clock && s.cfg.tc) {
+      delete s.clock.left[old];
+      s.clock.left[pid] = tcMs(s.cfg.tc)[0];
+      if (s.clock.actor === old) {
+        s.clock.actor = pid;
+        s.clock.since = now;
+      }
+    }
+  }
+  return true;
+}
+
 /** 有人连进房间（hello）。返回状态有没有变。 */
 export function join(
   s: RoomState,
   pid: string,
-  opts: { want?: 'black' | 'white' | 'random'; name?: string | null; cfg?: Partial<RoomCfg>; match?: boolean },
+  opts: { want?: 'black' | 'white' | 'random'; name?: string | null; cfg?: Partial<RoomCfg>; match?: boolean; online?: ReadonlySet<string> },
   now: number,
   rand: () => number = Math.random,
 ): boolean {
@@ -266,10 +320,13 @@ export function join(
       const pick = s.cfg.rule === 'renju' ? 'random' : opts.want;
       const want: Seat = pick === 'black' || pick === 'white' ? pick : rand() < 0.5 ? 'black' : 'white';
       s.seats[want] = pid;
+      s.host = pid;
       changed = true;
     } else if (!s.seats.black || !s.seats.white) {
       s.seats[s.seats.black ? 'white' : 'black'] = pid;
       if (s.status === 'waiting') startGame(s, now);
+      changed = true;
+    } else if (opts.online && takeSeat(s, pid, opts.online, now)) {
       changed = true;
     }
   }
@@ -350,6 +407,12 @@ function undoAllowed(s: RoomState, seat: Seat): boolean {
 
 /** 处理玩家的一条操作，返回状态有没有变。（say 由调用方转发，不改状态） */
 export function apply(s: RoomState, pid: string, msg: ClientMsg, now: number): boolean {
+  const ok = act(s, pid, msg, now);
+  if (ok && !s.acted.includes(pid) && seatOf(s, pid)) s.acted.push(pid);
+  return ok;
+}
+
+function act(s: RoomState, pid: string, msg: ClientMsg, now: number): boolean {
   const seat = seatOf(s, pid);
   if (!seat) return false;
   // 先看看是不是已经超时了
@@ -492,6 +555,7 @@ export function viewFor(
     moves: s.moves,
     status: s.status,
     result: s.result,
+    canSit: !seatOf(s, pid) && openSeat(s, onlinePids) !== null,
     seated: by((p) => !!p),
     online: by((p) => !!p && onlinePids.has(p)),
     spectators,

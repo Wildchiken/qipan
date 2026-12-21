@@ -14,6 +14,7 @@ import {
   nextDeadline,
   seatOf,
   setPresence,
+  takeSeat,
   tick,
   viewFor,
   type RoomState,
@@ -92,7 +93,7 @@ export class Room extends DurableObject<Env> {
       const changed = join(
         this.state,
         msg.pid,
-        { want: msg.want, name: cleanName(msg.name), cfg: { tc: msg.tc, rule: msg.rule, go: msg.go }, match: msg.match === true },
+        { want: msg.want, name: cleanName(msg.name), cfg: { tc: msg.tc, rule: msg.rule, go: msg.go }, match: msg.match === true, online: this.onlinePids() },
         now,
       );
       const presence = setPresence(this.state, this.onlinePids(), now);
@@ -117,6 +118,17 @@ export class Room extends DurableObject<Env> {
           // 已断开
         }
       }
+      return;
+    }
+
+    if (msg.t === 'sit') {
+      if (takeSeat(this.state, pid, this.onlinePids(), now)) {
+        const name = cleanName(msg.name);
+        if (name) this.state.names[pid] = name;
+        setPresence(this.state, this.onlinePids(), now);
+        await this.persist();
+        this.broadcast();
+      } else this.sendState(ws, pid);
       return;
     }
 

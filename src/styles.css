@@ -3874,8 +3874,8 @@ a.btn[aria-disabled='true'] {
 
 .share-qr .qr {
   flex: none;
-  width: 104px;
-  height: 104px;
+  width: 148px;
+  height: 148px;
   border-radius: 2px;
   shape-rendering: crispEdges;
 }

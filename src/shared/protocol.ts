@@ -48,6 +48,7 @@ export type ClientMsg =
   | { t: 'undo-reply'; ok: boolean }
   | { t: 'draw' }
   | { t: 'draw-reply'; ok: boolean }
+  | { t: 'sit'; name?: string }
   | { t: 'resign' }
   | { t: 'rematch' }
   | { t: 'say'; k: Phrase };
@@ -59,6 +60,8 @@ export interface RoomView {
   moves: number[];
   status: 'waiting' | 'playing' | 'ended';
   result: GameResult | null;
+  /** 观战的人：有座位空出来了，可以坐下 */
+  canSit?: boolean;
   seated: Record<Seat, boolean>;
   online: Record<Seat, boolean>;
   spectators: number;

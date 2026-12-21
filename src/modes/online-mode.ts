@@ -118,7 +118,9 @@ export class OnlineMode implements Screen {
   }
 
   private get shareUrl(): string {
-    return `${location.origin}/r/${this.roomId}`;
+    // 备用域名在国内手机上常常打不开，给朋友的链接一律用正式网址（同一个房间）
+    const origin = location.hostname.endsWith('.workers.dev') ? 'https://shoutan.mostone.net' : location.origin;
+    return `${origin}/r/${this.roomId}`;
   }
 
   private connect(): void {
@@ -433,7 +435,10 @@ export class OnlineMode implements Screen {
         ],
       };
     else if (v && seat && this.isMatch && v.status === 'waiting') notice = { text: t('matchEntering') };
-    else if (v && !seat) notice = { text: t('spectating') };
+    else if (v && !seat) 
+      notice = v.canSit
+        ? { text: t('seatOpen'), actions: [{ id: 'sit', label: t('sitDown'), primary: true, onClick: () => this.send({ t: 'sit', name: settings().nickname ?? undefined }) }] }
+        : { text: v.cfg.kind === 'friend' && v.status === 'playing' ? t('roomFull') : t('spectating') };
     else if (v && seat && opp && playing) {
       const awayMs = v.away[opp];
       if (v.undo) {
