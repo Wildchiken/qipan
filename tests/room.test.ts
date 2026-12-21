@@ -3,6 +3,7 @@ import { BLACK, WHITE, SIZE } from '../src/game/rules.ts';
 import {
   ABANDON_MS,
   JOIN_MS,
+  SCORE_WAIT_MS,
   actorPid,
   apply,
   freshRoom,
@@ -367,5 +368,92 @@ describe('约朋友：换个浏览器打开也进得去', () => {
     join(s, A, {}, 0);
     join(s, B, {}, 0);
     expect(join(s, C, { online: new Set([C]) }, 0)).toBe(false);
+  });
+});
+
+describe('完整围棋房间：停一手、点死子、数子', () => {
+  const S = 9;
+  const p = (x: number, y: number) => y * S + x;
+  /** 黑白各围一边，再各停一手；白棋在黑空里有一颗死子 */
+  function passed(): RoomState {
+    const s = friendRoom({ go: { size: 9, target: 0 } });
+    for (let y = 0; y < S; y++) {
+      expect(play(s, p(3, y))).toBe(true);
+      expect(play(s, p(5, y))).toBe(true);
+    }
+    expect(play(s, p(4, 0))).toBe(true);
+    expect(play(s, p(1, 1))).toBe(true);
+    expect(play(s, -1)).toBe(true);
+    expect(s.scoring).toBeNull();
+    expect(play(s, -1)).toBe(true);
+    return s;
+  }
+  const agree = (s: RoomState, pid: string, rev = s.scoring!.rev, now = 0) => apply(s, pid, { t: 'agree', rev }, now);
+
+  it('吃子围棋不能停一手，路数不对的设置不收', () => {
+    const s = friendRoom({ go: { size: 9, target: 5 } });
+    expect(play(s, -1)).toBe(false);
+    expect(friendRoom({ go: { size: 7, target: 0 } }).cfg.go).toBeUndefined();
+  });
+
+  it('两边都同意才数，数完存下死子', () => {
+    const s = passed();
+    expect(s.scoring).toMatchObject({ dead: [], rev: 0 });
+    expect(actorPid(s)).toBeNull();
+    expect(apply(s, A, { t: 'move', idx: p(0, 0), n: s.moves.length }, 0)).toBe(false);
+    expect(apply(s, A, { t: 'undo' }, 0)).toBe(false);
+    expect(apply(s, B, { t: 'guess', dead: [p(1, 1), 999, -4] }, 0)).toBe(true);
+    expect(s.scoring!.dead).toEqual([p(1, 1)]);
+    // 已经标过了：第二份估计不算
+    expect(apply(s, A, { t: 'guess', dead: [] }, 0)).toBe(false);
+    expect(agree(s, A)).toBe(true);
+    expect(s.status).toBe('playing');
+    expect(agree(s, B)).toBe(true);
+    expect(s.status).toBe('ended');
+    // 黑 4 列 + 1 子 = 37 + 中间单官不算；白 4 列 = 36，贴 7.5
+    expect(s.result).toMatchObject({ winner: WHITE, reason: 'score', margin: 6.5 });
+    expect(viewFor(s, A, new Set([A, B]), 0, 0).dead).toEqual([p(1, 1)]);
+  });
+
+  it('一方同意以后另一方又改：同意作废，用旧的版本号同意也不算', () => {
+    const s = passed();
+    const old = s.scoring!.rev;
+    agree(s, A);
+    expect(apply(s, B, { t: 'mark', idx: p(1, 1) }, 0)).toBe(true);
+    expect(s.scoring!.agreed).toEqual({ black: false, white: false });
+    expect(agree(s, A, old)).toBe(false);
+    expect(apply(s, B, { t: 'mark', idx: p(0, 0) }, 0)).toBe(false);
+  });
+
+  it('谈不拢就接着下，从先停的一方开始', () => {
+    const s = passed();
+    const n = s.moves.length;
+    expect(apply(s, B, { t: 'resume' }, 0)).toBe(true);
+    expect(s.moves.length).toBe(n - 2);
+    expect(s.scoring).toBeNull();
+    expect(actorPid(s)).toBe(A);
+    expect(play(s, p(0, 0))).toBe(true);
+  });
+
+  it('一方同意后另一方一直不回应，三分钟后照数', () => {
+    const s = passed();
+    expect(nextDeadline(s)).toBeNull();
+    agree(s, A, 0, 1000);
+    expect(nextDeadline(s)).toBe(1000 + SCORE_WAIT_MS);
+    expect(tick(s, SCORE_WAIT_MS)).toBe(false);
+    expect(tick(s, 1000 + SCORE_WAIT_MS)).toBe(true);
+    expect(s.result?.reason).toBe('score');
+  });
+
+  it('再来一局换先后，死子清空；只会停一手的观众动不了', () => {
+    const s = passed();
+    expect(apply(s, 'player-cccc', { t: 'mark', idx: p(1, 1) }, 0)).toBe(false);
+    agree(s, A);
+    agree(s, B);
+    apply(s, A, { t: 'rematch' }, 0);
+    apply(s, B, { t: 'rematch' }, 0);
+    expect(s.dead).toBeNull();
+    expect(seatOf(s, A)).toBe('white');
+    expect(s.moves).toEqual([]);
   });
 });

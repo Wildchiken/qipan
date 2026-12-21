@@ -6,7 +6,7 @@ import { MatchScreen, parseMatchTc } from './ui/match.ts';
 import { HomeScreen, lastGame } from './ui/home.ts';
 import { GoHome } from './go/go-home.ts';
 import { GoMode } from './go/go-mode.ts';
-import { isGoCfg, isGoSize, isGoTarget } from './go/rules.ts';
+import { isGoCfg } from './go/rules.ts';
 import { AIMode, type ColorChoice } from './modes/ai-mode.ts';
 import { LocalMode } from './modes/local-mode.ts';
 import { OnlineMode } from './modes/online-mode.ts';
@@ -119,9 +119,8 @@ function route(back: boolean): void {
     const rule = ruleRaw === 'renju' || ruleRaw === 'free' ? ruleRaw : undefined;
     // 建房参数只用一次，免得把带参数的地址分享出去
     if (location.search) history.replaceState(history.state, '', `/r/${room[1]}`);
-    const size = Number(q.get('size'));
-    const target = Number(q.get('target'));
-    const go = q.get('game') === 'go' && isGoSize(size) && isGoTarget(target) && isGoCfg({ size, target }) ? { size, target } : undefined;
+    const cfg = { size: Number(q.get('size')), target: Number(q.get('target') ?? NaN) };
+    const go = q.get('game') === 'go' && isGoCfg(cfg) ? cfg : undefined;
     current = new OnlineMode(navigate, room[1], { want, tc, rule, match: q.get('m') === '1', go });
   } else {
     document.title = `${t('notFound')} · ${t('siteName')}`;
@@ -159,6 +158,13 @@ matcher.onMatched = (id) => {
   playJoin();
   navigate(`/r/${id}?m=1`, location.pathname === '/match');
 };
+// 网站更新后，还开着的旧页面要按需加载的文件可能已经不在了：刷新一次就是新版（一分钟内只刷一次，免得断网时反复刷）
+window.addEventListener('vite:preloadError', () => {
+  const KEY = 'qipan.reloadedAt';
+  if (Date.now() - Number(sessionStorage.getItem(KEY) ?? 0) < 60_000) return;
+  sessionStorage.setItem(KEY, String(Date.now()));
+  location.reload();
+});
 trackTaps();
 route(false);
 

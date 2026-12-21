@@ -33,9 +33,19 @@ export class KataClient {
     p.resolve(e.data);
   };
 
+  /** 线程没载入（断网，或者网站刚更新、旧文件已经不在了）：都按出错处理，下次用时重开一个 */
+  private onError = () => {
+    shared?.terminate();
+    shared = null;
+    const waiting = [...this.pending];
+    this.pending.clear();
+    for (const [id, p] of waiting) p.resolve({ id, type: 'error', message: 'worker' });
+  };
+
   private worker(): Worker {
     shared ??= new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     shared.addEventListener('message', this.onMsg);
+    shared.addEventListener('error', this.onError);
     return shared;
   }
 
@@ -107,5 +117,6 @@ export class KataClient {
   dispose(): void {
     this.cancel();
     shared?.removeEventListener('message', this.onMsg);
+    shared?.removeEventListener('error', this.onError);
   }
 }

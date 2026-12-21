@@ -29,6 +29,13 @@ export const other = (c: Color): Color => (c === BLACK ? WHITE : BLACK);
 /** 第 n 手（从 0 开始）由谁下：黑先 */
 export const colorOfMove = (n: number): Color => (n % 2 === 0 ? BLACK : WHITE);
 
+/** 悔棋：退到 c 自己上一手之前（对方的应手一起退），返回剩下的棋谱 */
+export function backTo(moves: readonly number[], c: Color): number[] {
+  let n = moves.length;
+  while (n > 0 && colorOfMove(n - 1) !== c) n--;
+  return moves.slice(0, Math.max(0, n - 1));
+}
+
 export const toIndex = (x: number, y: number, size = SIZE): number => y * size + x;
 export const toXY = (i: number, size = SIZE): [number, number] => [i % size, Math.floor(i / size)];
 

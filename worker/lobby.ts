@@ -50,26 +50,30 @@ export class Lobby extends DurableObject<Env> {
     }
   }
 
-  private async rating(pid: string): Promise<Rating> {
-    return (await this.ctx.storage.get<Rating>(`r:${pid}`)) ?? newRating();
+  private async rating(pid: string): Promise<Rating & { /** 最近算过分的那一盘 */ last?: string }> {
+    return (await this.ctx.storage.get<Rating & { last?: string }>(`r:${pid}`)) ?? newRating();
   }
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === 'POST' && url.pathname === '/result') {
       // 房间报结果（只有 Worker 内部能调到）
-      const { a, b, score } = (await request.json()) as { a: string; b: string; score: 1 | 0.5 | 0 };
+      const { a, b, score, key } = (await request.json()) as { a: string; b: string; score: 1 | 0.5 | 0; key: string };
       if (!PID_RE.test(a) || !PID_RE.test(b) || a === b || ![0, 0.5, 1].includes(score)) {
         return new Response('Bad result', { status: 400 });
       }
-      const [ra, rb] = rate(await this.rating(a), await this.rating(b), score);
+      const [oa, ob] = [await this.rating(a), await this.rating(b)];
+      // 房间没收到回信会再报一次：同一盘只算一回
+      if (oa.last === key && ob.last === key) return Response.json({ a: oa, b: ob });
+      const [ra, rb] = rate(oa, ob, score).map((x) => ({ ...x, last: key }));
       await this.ctx.storage.put({ [`r:${a}`]: ra, [`r:${b}`]: rb });
       return Response.json({ a: ra, b: rb });
     }
     if (request.method === 'POST' && url.pathname === '/rating') {
       const { pid } = (await request.json()) as { pid: string };
       if (typeof pid !== 'string' || !PID_RE.test(pid)) return new Response('Bad pid', { status: 400 });
-      return Response.json(await this.rating(pid));
+      const { r, n } = await this.rating(pid);
+      return Response.json({ r, n });
     }
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response('Expected WebSocket', { status: 426 });

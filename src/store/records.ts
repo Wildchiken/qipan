@@ -52,11 +52,17 @@ function valid(r: GameRecord): boolean {
   }
 }
 
+/** 上次读出来的：存档没变就不再逐盘重放检查（几百盘时每次要几十毫秒，落子时也会读） */
+let read: { raw: string | null; list: GameRecord[] } = { raw: null, list: [] };
+
 export function listRecords(): GameRecord[] {
   try {
     const raw = localStorage.getItem(KEY);
-    const list = raw ? (JSON.parse(raw) as GameRecord[]) : [];
-    return Array.isArray(list) ? list.filter(valid).sort((a, b) => b.endedAt - a.endedAt) : [];
+    if (raw !== read.raw) {
+      const list = raw ? (JSON.parse(raw) as GameRecord[]) : [];
+      read = { raw, list: Array.isArray(list) ? list.filter(valid).sort((a, b) => b.endedAt - a.endedAt) : [] };
+    }
+    return [...read.list];
   } catch {
     return [];
   }

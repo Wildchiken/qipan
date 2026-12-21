@@ -26,7 +26,7 @@ export interface RoomCfg {
   rule: Rule;
   rated: boolean;
   kind: 'friend' | 'match';
-  /** 吃子围棋的房间：路数和目标；没有就是五子棋 */
+  /** 围棋的房间：路数和目标（目标 0 是完整围棋）；没有就是五子棋 */
   go?: GoCfg | null;
 }
 
@@ -42,7 +42,16 @@ export type OpeningPick = 'black' | 'white' | 'place2';
 
 export type ClientMsg =
   | { t: 'hello'; pid: string; want?: 'black' | 'white' | 'random'; name?: string; tc?: TimeControl | null; rule?: Rule; go?: GoCfg | null; /** 从快速匹配来的：房间不是匹配房（已经清掉）时不要坐下 */ match?: boolean }
+  /** 完整围棋里 idx 为 -1 是停一手 */
   | { t: 'move'; idx: number; n: number }
+  /** 完整围棋数子：切换一块棋的死活 */
+  | { t: 'mark'; idx: number }
+  /** 完整围棋数子：电脑估计的死子（每块一颗就够），只在还没人动过时有用 */
+  | { t: 'guess'; dead: number[] }
+  /** 同意按现在的死子数；rev 对不上说明对方刚改过，不算 */
+  | { t: 'agree'; rev: number }
+  /** 谈不拢：接着下 */
+  | { t: 'resume' }
   | { t: 'choose'; pick: OpeningPick }
   | { t: 'undo' }
   | { t: 'undo-reply'; ok: boolean }
@@ -52,6 +61,16 @@ export type ClientMsg =
   | { t: 'resign' }
   | { t: 'rematch' }
   | { t: 'say'; k: Phrase };
+
+/** 完整围棋双方都停了一手以后：一起点死子，两边都同意才数 */
+export interface Scoring {
+  dead: number[];
+  /** 每改一次加一；0 是还没标过 */
+  rev: number;
+  agreed: Record<Seat, boolean>;
+  /** 一方先同意的时间：另一方一直不回应，到时间就照现在的数 */
+  since: number | null;
+}
 
 export interface RoomView {
   t: 'state';
@@ -71,6 +90,10 @@ export interface RoomView {
   opening: OpeningStage | null;
   /** 开局摆子到第几手为止（职业规则 Swap2；自由规则是 0） */
   openEnd: number;
+  /** 完整围棋：正在点死子；left 是另一方还有多少毫秒可以改 */
+  scoring?: (Omit<Scoring, 'since'> & { left: number | null }) | null;
+  /** 完整围棋：数子时确认的死子 */
+  dead?: number[] | null;
   /** 谁提出了悔棋 */
   undo: Seat | null;
   /** 谁提出了和棋 */

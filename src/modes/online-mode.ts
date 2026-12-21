@@ -17,9 +17,10 @@ import {
   type Seat,
   type TimeControl,
 } from '../shared/protocol.ts';
+import { otherSeat, seatColor } from '../shared/seats.ts';
 import { GameScreen, type ActionDef, type ChoiceDef, type GameViewModel, type Notice, type PlayerLine } from '../ui/game-screen.ts';
 import type { ColorChoice } from './ai-mode.ts';
-import type { Navigate, Screen } from './types.ts';
+import { delay, type Navigate, type Screen } from './types.ts';
 import { ensureNickname } from '../ui/name-sheet.ts';
 import { settings } from '../store/settings.ts';
 import { saveRecord } from '../store/records.ts';
@@ -28,16 +29,15 @@ import { durationText } from './format.ts';
 import { playerId, randomId, saveRating } from '../store/player.ts';
 import { h } from '../ui/dom.ts';
 import { SIZE } from '../game/rules.ts';
-import { isLegal, type GoCfg } from '../go/rules.ts';
-import { GoTimeline, ghostHint, goSubtitle, takeStampText } from '../go/view.ts';
+import { KOMI, PASS, groupAt, countArea, isFull, isLegal, type GoCfg } from '../go/rules.ts';
+import { GoTimeline, ghostHint, goSubtitle, marginText, takeStampText } from '../go/view.ts';
+import { KataClient } from '../go/katago/client.ts';
+import { playJoin } from '../ui/sound.ts';
 
 /** 给朋友的房间号：去掉容易看错的字符 */
 export function newRoomId(): string {
   return randomId(10, 'abcdefghijkmnpqrstuvwxyz23456789');
 }
-
-const seatColor = (seat: Seat): Color => (seat === 'black' ? BLACK : WHITE);
-const otherSeat = (seat: Seat): Seat => (seat === 'black' ? 'white' : 'black');
 
 /** 规则和时限的一行说明 */
 export function cfgText(rule: Rule, tc: TimeControl | null): string {
@@ -55,7 +55,7 @@ export interface RoomSetup {
   rule?: Rule;
   /** 从快速匹配进来的（房间状态到之前标题就显示"快速匹配"） */
   match?: boolean;
-  /** 建吃子围棋的房间 */
+  /** 建围棋的房间（目标 0 是完整围棋） */
   go?: GoCfg;
 }
 
@@ -67,6 +67,14 @@ export class OnlineMode implements Screen {
   /** 围棋：按手数算局面 */
   private goTl: GoTimeline | null = null;
   private libs = false;
+  /** 完整围棋数子：估计死子用的电脑，第一次数子时才开 */
+  private kata: KataClient | null = null;
+  /** 正在估计的是哪一次数子；loading 是模型下载进度 */
+  private judging = '';
+  private loading: number | null = null;
+  /** 人不在这个页面时叫他回来：写在标签标题最前面 */
+  private call = '';
+  private callKey = '';
   /** 快速匹配的房间：刷新后没有 ?m=1，看房间号长度也认得出 */
   private readonly isMatch: boolean;
   private readonly pid = playerId();
@@ -101,6 +109,76 @@ export class OnlineMode implements Screen {
     this.render();
     ensureNickname();
     this.connect();
+    for (const [target, ev] of this.backEvents) target.addEventListener(ev, this.onBack);
+  }
+
+  private readonly backEvents = [
+    [window, 'focus'],
+    [window, 'pointerdown'],
+    [document, 'visibilitychange'],
+  ] as const;
+
+  private readonly onBack = (): void => {
+    if (!this.call || document.hidden) return;
+    this.call = '';
+    this.render();
+  };
+
+  /** 轮到我、对方在等我答复，而我在看别的窗口：响一声，标签标题写上 */
+  private callBack(v: RoomView): void {
+    const seat = this.mySeat;
+    let key = '';
+    if (seat && v.status === 'playing') {
+      const asked = (v.undo && v.undo !== seat) || (v.draw && v.draw !== seat);
+      if (asked) key = `ask:${v.game}:${v.moves.length}`;
+      else if (v.scoring) key = v.scoring.agreed[seat] ? '' : `score:${v.game}:${v.scoring.rev}`;
+      else if (v.actor === seat) key = `turn:${v.game}:${v.moves.length}:${v.opening ?? ''}`;
+    }
+    if (key === this.callKey) return;
+    this.callKey = key;
+    this.call = '';
+    if (!key || (!document.hidden && document.hasFocus())) return;
+    this.call = t(key.startsWith('turn') ? 'callTurn' : 'callAsk');
+    playJoin();
+  }
+
+  /** 完整围棋双方都停了一手：由最后停的那一方的电脑估计死子，发给两边（只要一边下载模型） */
+  private async judge(v: RoomView): Promise<void> {
+    const seat = this.mySeat;
+    const key = v.scoring && !v.scoring.rev ? `${v.game}:${v.moves.length}` : '';
+    if (key === this.judging) return;
+    this.judging = '';
+    this.loading = null;
+    this.kata?.cancel();
+    if (!key || !v.cfg.go || !seat) return;
+    this.judging = key;
+    // 对方那边迟迟没有结果（断网、关了页面）：换我来算
+    if (colorOfMove(v.moves.length - 1) !== seatColor(seat)) await delay(12_000);
+    if (this.judging !== key || this.disposed) return;
+    this.kata ??= new KataClient();
+    let dead: number[] = [];
+    try {
+      const est = await this.kata.estimate(v.moves, v.cfg.go.size, (a, b) => {
+        if (this.judging !== key) return;
+        this.loading = Math.min(1, a / b);
+        this.render();
+      });
+      dead = est.dead;
+    } catch {
+      // 模型没下载下来：从空的开始，两个人自己点
+    }
+    if (this.judging !== key || this.disposed) return;
+    this.loading = null;
+    // 每块棋报一颗就够，服务器会补成整块
+    const rest = new Set(dead);
+    const board = this.goTl!.last.board;
+    const heads: number[] = [];
+    for (const i of dead) {
+      if (!rest.has(i) || !board[i]) continue;
+      heads.push(i);
+      for (const q of groupAt(board, v.cfg.go.size, i).stones) rest.delete(q);
+    }
+    this.send({ t: 'guess', dead: heads });
   }
 
   /** 换一块指定路数的棋盘（第一次，或者进了别人建的围棋房间） */
@@ -162,8 +240,11 @@ export class OnlineMode implements Screen {
         this.useBoard(go?.size ?? SIZE);
         this.receivedAt = Date.now();
         this.pendingMove = false;
+        this.goTl?.setMoves(this.view.moves);
         this.track(this.view);
         this.syncTick();
+        this.callBack(this.view);
+        void this.judge(this.view);
         this.render();
       } else if (msg.t === 'say') {
         this.showBubble(msg as SayMsg);
@@ -174,6 +255,8 @@ export class OnlineMode implements Screen {
       if (this.disposed || this.ws !== ws) return;
       this.conn = 'retrying';
       this.pendingMove = false;
+      // 估计结果可能没送出去：重新连上以后再算一次
+      this.judging = '';
       this.render();
       const wait = Math.min(8000, 500 * 2 ** this.retry++);
       this.retryTimer = window.setTimeout(() => this.connect(), wait);
@@ -192,10 +275,10 @@ export class OnlineMode implements Screen {
     this.render();
   }
 
-  /** 对方掉线时每秒刷新倒计时 */
+  /** 对方掉线、数子等回应时每秒刷新倒计时 */
   private syncTick(): void {
     const v = this.view;
-    const need = !!v && v.status === 'playing' && Object.keys(v.away).length > 0;
+    const need = !!v && v.status === 'playing' && (Object.keys(v.away).length > 0 || v.scoring?.left != null);
     if (need && !this.tickTimer) this.tickTimer = window.setInterval(() => this.render(), 1000);
     if (!need && this.tickTimer) {
       clearInterval(this.tickTimer);
@@ -222,6 +305,7 @@ export class OnlineMode implements Screen {
       rule: v.cfg.go ? undefined : v.cfg.rule,
       game: v.cfg.go ? 'go' : undefined,
       go: v.cfg.go ?? undefined,
+      dead: v.dead ?? undefined,
       tc: v.cfg.tc,
       openEnd: v.openEnd || undefined,
       rated: v.cfg.rated || undefined,
@@ -281,6 +365,33 @@ export class OnlineMode implements Screen {
     this.view = { ...v, moves: [...v.moves, idx] };
     this.render();
     this.send({ t: 'move', idx, n: v.moves.length });
+  }
+
+  private pass(): void {
+    const v = this.view;
+    if (!v || !this.canMove()) return;
+    this.pendingMove = true;
+    this.send({ t: 'move', idx: PASS, n: v.moves.length });
+    this.render();
+  }
+
+  /** 数子时下面那张卡片：现在的比数、谁同意了、两个按钮 */
+  private scoringNotice(v: RoomView, seat: Seat): Notice {
+    const sc = v.scoring!;
+    const c = countArea(this.goTl!.last.board, this.boardSize, sc.dead, KOMI);
+    const lead = c.margin > 0 ? t('goBlackAhead', { n: marginText(c.margin) }) : c.margin < 0 ? t('goWhiteAhead', { n: marginText(-c.margin) }) : t('draw');
+    const line = `${t('goAreaLine', { b: c.black, w: c.white, k: KOMI })} · ${lead}`;
+    const resume: ActionDef = { id: 'resume', label: t('goResume'), onClick: () => this.send({ t: 'resume' }) };
+    if (!sc.rev) {
+      const p = this.loading;
+      return { text: `${p === null ? t('goJudging') : t('kataLoading', { p: Math.round(p * 100) })} ${t('goPickHelp')}`, actions: [resume] };
+    }
+    const s = sc.left === null ? 0 : Math.max(0, Math.ceil((sc.left - (Date.now() - this.receivedAt)) / 1000));
+    if (sc.agreed[seat]) return { text: `${line}。${t('goAgreedMe', { s })}`, actions: [resume] };
+    return {
+      text: `${sc.agreed[otherSeat(seat)] ? t('goAgreedThem', { s }) : t('goPickHelp')} ${line}`,
+      actions: [{ id: 'confirm-score', label: t('goConfirmScore'), primary: true, onClick: () => this.send({ t: 'agree', rev: sc.rev }) }, resume],
+    };
   }
 
   private say(k: string): void {
@@ -347,10 +458,16 @@ export class OnlineMode implements Screen {
       case 'noMoves':
         sub = t('goNoMoves');
         break;
+      case 'score': {
+        const c = countArea(this.goTl!.last.board, this.boardSize, v.dead ?? [], KOMI);
+        sub = t('goAreaLine', { b: c.black, w: c.white, k: KOMI });
+        if (r.margin) text += ` ${marginText(r.margin)}`;
+        break;
+      }
       default:
         sub = t('boardFull');
     }
-    if (v.cfg.go && this.goTl) {
+    if (v.cfg.go && !isFull(v.cfg.go) && this.goTl) {
       const cap = this.goTl.last.captures;
       sub += ` · ${t('blackStones')} ${cap[BLACK]} : ${cap[WHITE]} ${t('whiteStones')}`;
     }
@@ -371,6 +488,7 @@ export class OnlineMode implements Screen {
     const turn = colorOfMove(moves.length);
     const playing = v?.status === 'playing';
     const go = this.goCfg;
+    const full = !!go && isFull(go);
     const tl = go ? this.goTl : null;
     tl?.setMoves(moves);
 
@@ -407,7 +525,7 @@ export class OnlineMode implements Screen {
         clock: c ? { ms: c.left[s], at: this.receivedAt, running: playing && c.running === s } : null,
         bubble: this.bubbles[s]?.text ?? null,
         tally:
-          go && tl && !c
+          go && !full && tl && !c
             ? { n: Math.min(tl.last.captures[color], go.target), of: go.target, stone: color === BLACK ? WHITE : BLACK, near: !v?.result && go.target - tl.last.captures[color] === 1 }
             : null,
       };
@@ -479,11 +597,15 @@ export class OnlineMode implements Screen {
                 : 'swapWaitPick';
           notice = { text: t(key) };
         }
+      } else if (v.scoring) {
+        notice = this.scoringNotice(v, seat);
       } else if (awayMs !== undefined) {
         const left = Math.max(0, Math.ceil((awayMs - (Date.now() - this.receivedAt)) / 1000));
         notice = { text: t('awayCountdown', { s: left }) };
       } else if (v.seated[opp] && !v.online[opp]) {
         notice = { text: t('opponentOffline') };
+      } else if (full && v.actor === seat && moves[moves.length - 1] === PASS) {
+        notice = { text: t('goOtherPassed') };
       }
     } else if (v && seat && v.status === 'ended' && v.result?.reason !== 'aborted') {
       if (v.rematch[seat]) notice = { text: t('rematchOffered') };
@@ -500,7 +622,14 @@ export class OnlineMode implements Screen {
     const rt = v && r ? this.resultTexts(v, seat) : null;
 
     const actions: ActionDef[] = [];
-    if (seat && playing && v) {
+    const resign: ActionDef = {
+      id: 'resign',
+      label: t('resign'),
+      icon: 'resign',
+      onClick: () => this.screen.ask(t('confirmResign'), t('resign'), () => this.send({ t: 'resign' })),
+    };
+    if (seat && v?.scoring) actions.push(resign);
+    else if (seat && playing && v) {
       if (!v.cfg.tc && !v.cfg.rated) {
         actions.push({
           id: 'undo',
@@ -510,7 +639,8 @@ export class OnlineMode implements Screen {
           disabled: !!v.undo || !!v.opening || !moves.some((_, i) => colorOfMove(i) === seatColor(seat)),
         });
       }
-      if (go) actions.push({ id: 'libs', label: t('seeLibs'), icon: 'libs', pressed: this.libs, onClick: () => ((this.libs = !this.libs), this.render()) });
+      if (full) actions.push({ id: 'pass', label: t('goPass'), icon: 'pass', onClick: () => this.pass(), disabled: !this.canMove() });
+      else if (go) actions.push({ id: 'libs', label: t('seeLibs'), icon: 'libs', pressed: this.libs, onClick: () => ((this.libs = !this.libs), this.render()) });
       actions.push(
         {
           id: 'draw',
@@ -519,12 +649,7 @@ export class OnlineMode implements Screen {
           onClick: () => this.screen.ask(t('offerDraw'), t('offerDraw'), () => this.send({ t: 'draw' })),
           disabled: !!v.draw || !!v.opening,
         },
-        {
-          id: 'resign',
-          label: t('resign'),
-          icon: 'resign',
-          onClick: () => this.screen.ask(t('confirmResign'), t('resign'), () => this.send({ t: 'resign' })),
-        },
+        resign,
       );
     }
     const endActions: ActionDef[] = [];
@@ -534,7 +659,7 @@ export class OnlineMode implements Screen {
     }
     if (seat && v && this.saved.has(v.game)) {
       const fin = finishedGameActions(`${this.roomId}-${v.game}`, () => this.el, this.nav);
-      if (!go) endActions.push({ ...fin.analysis, primary: endActions.length === 0 });
+      if (!go || full) endActions.push({ ...fin.analysis, primary: endActions.length === 0 });
       endActions.push(fin.share);
     } else if (!aborted) {
       endActions.push({ id: 'review', label: t('review'), primary: endActions.length === 0, onClick: () => this.screen.showMove(0) });
@@ -547,7 +672,7 @@ export class OnlineMode implements Screen {
 
     const waiting = !!v && !!seat && !v.seated[otherSeat(seat)];
     const kind = this.isMatch ? 'match' : (v?.cfg.kind ?? 'friend');
-    let title = kind === 'match' ? t('quickMatch') : go ? `${t('goTitle')} · ${t('playFriend')}` : t('playFriend');
+    let title = kind === 'match' ? t('quickMatch') : go ? `${t(full ? 'goFullTitle' : 'goTitle')} · ${t('playFriend')}` : t('playFriend');
     if (v && v.game > 1) title += ` · ${t('gameN', { n: v.game })}`;
     const score = v && (v.game > 1 || v.score.black || v.score.white) ? `${v.score[bottomSeat]} : ${v.score[topSeat]}` : undefined;
     const rule = v?.cfg.rule ?? this.setup.rule ?? 'free';
@@ -555,8 +680,16 @@ export class OnlineMode implements Screen {
     const vm: GameViewModel = {
       title,
       subtitle: gone ? undefined : go ? goSubtitle(go.size, go.target) : cfgText(rule, v ? v.cfg.tc : (this.setup.tc ?? null)),
-      docTitle: go ? `${title} · ${t('gameGo')}` : undefined,
-      positionAt: tl ? (n) => tl.position(n, this.libs) : undefined,
+      docTitle: `${this.call ? `【${this.call}】` : ''}${title} · ${t(go ? 'gameGo' : 'siteName')}`,
+      startTip: go ? t(full ? 'goFullTip' : 'goTip') : undefined,
+      positionAt: tl
+        ? (n) => {
+            const p = tl.position(n, this.libs);
+            const dead = n === moves.length ? (v?.scoring?.dead ?? v?.dead) : null;
+            return dead ? { ...p, dead, territory: countArea(tl.last.board, this.boardSize, dead, KOMI).owner } : p;
+          }
+        : undefined,
+      onPick: seat && v?.scoring && this.conn === 'open' ? (idx) => this.send({ t: 'mark', idx }) : null,
       ghostHint: tl && go ? (idx) => ghostHint(tl.last, idx, go.target) : undefined,
       stamp: tl && tl.last.lastTaken.length ? { key: moves.length, text: takeStampText(tl.last.lastTaken.length) } : null,
       moves,
@@ -593,6 +726,8 @@ export class OnlineMode implements Screen {
     clearTimeout(this.retryTimer);
     clearInterval(this.pingTimer);
     clearInterval(this.tickTimer);
+    for (const [target, ev] of this.backEvents) target.removeEventListener(ev, this.onBack);
+    this.kata?.dispose();
     for (const b of Object.values(this.bubbles)) if (b) clearTimeout(b.timer);
     this.ws?.close();
     this.ws = null;

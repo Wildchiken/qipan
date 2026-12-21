@@ -74,7 +74,7 @@ export class GoHome implements Screen {
 
   private go(kind: Kind): void {
     if (kind === 'friend') {
-      const q = new URLSearchParams({ game: 'go', size: String(this.st.size), target: String(this.st.target), c: 'random' });
+      const q = new URLSearchParams({ game: 'go', size: String(this.full ? this.st.fullSize : this.st.size), target: String(this.full ? 0 : this.st.target), c: 'random' });
       this.nav(`/r/${newRoomId()}?${q.toString()}`);
       return;
     }
@@ -211,8 +211,7 @@ export class GoHome implements Screen {
 
   private makeModes(): ModeList {
     const no = getLang() === 'zh' ? ['一', '二', '三', '四'] : ['I', 'II', 'III', 'IV'];
-    // 约朋友下目前只有吃子围棋
-    const kinds: Kind[] = this.full ? ['ai', 'local'] : ['ai', 'friend', 'local'];
+    const kinds: Kind[] = ['ai', 'friend', 'local'];
     const title: Record<Kind, string> = { ai: t('playAI'), friend: t('playFriend'), local: t('playLocal') };
     return new ModeList(
       [

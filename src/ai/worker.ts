@@ -11,22 +11,13 @@ export interface AIRequest {
   hint?: boolean;
 }
 
-export interface AIResponse {
-  id: number;
-  move: number;
-  ms: number;
-  cancelled?: boolean;
-}
-
 const engine = new Engine(SIZE);
 const scope = self as unknown as Worker;
 
 scope.onmessage = (ev: MessageEvent<AIRequest>) => {
   const { id, moves, level, hint } = ev.data;
-  const t0 = performance.now();
   engine.setPosition(moves);
   const cfg = hint ? HINT_LEVEL : levelConfig(level);
   const move = engine.choose(colorOfMove(moves.length), cfg);
-  const reply: AIResponse = { id, move, ms: performance.now() - t0 };
-  scope.postMessage(reply);
+  scope.postMessage({ id, move });
 };

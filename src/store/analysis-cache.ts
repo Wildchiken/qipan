@@ -1,40 +1,42 @@
-// 分析结果按棋谱存在本机，同一盘棋再打开不用重算。最多留 40 盘。
+// 分析结果按棋谱存在本机，同一盘棋再打开不用重算。五子棋和围棋各存一份，各留最近几十盘。
 
 import type { GameAnalysis } from '../ai/analysis.ts';
+import { readJSON, writeJSON } from '../modes/types.ts';
 
-const KEY = 'qipan.analysis';
-const MAX = 40;
-
-interface Entry {
+interface Entry<A> {
   k: string;
-  a: GameAnalysis;
+  a: A;
 }
 
+export class AnalysisCache<A extends { v: number; notes: readonly unknown[] }> {
+  constructor(
+    private readonly key: string,
+    private readonly max: number,
+  ) {}
+
+  private load(): Entry<A>[] {
+    const raw = readJSON<Entry<A>[]>(this.key);
+    return Array.isArray(raw) ? raw.filter((e) => e && typeof e.k === 'string' && e.a?.v === 1 && Array.isArray(e.a.notes)) : [];
+  }
+
+  /** prefix 区分规则、路数；每一手都算完了的才算数 */
+  get(prefix: string, moves: readonly number[]): A | null {
+    const k = prefix + movesKey(moves);
+    const a = this.load().find((e) => e.k === k)?.a;
+    return a && a.notes.length === moves.length && a.notes.every(Boolean) ? a : null;
+  }
+
+  set(prefix: string, moves: readonly number[], a: A): void {
+    const k = prefix + movesKey(moves);
+    writeJSON(this.key, [{ k, a }, ...this.load().filter((e) => e.k !== k)].slice(0, this.max));
+  }
+}
+
+const movesKey = (moves: readonly number[]) => moves.map((m) => (m < 0 ? 'p' : m.toString(36))).join('.');
+
+const gomoku = new AnalysisCache<GameAnalysis>('qipan.analysis', 40);
 // 职业规则的分析不一样（避开禁手、开局不评），键前面加上规则
-const movesKey = (moves: readonly number[], rule = 'free') =>
-  (rule === 'renju' ? 'r:' : '') + moves.map((m) => m.toString(36)).join('.');
+const prefixOf = (rule?: string) => (rule === 'renju' ? 'r:' : '');
 
-function load(): Entry[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-    return Array.isArray(raw) ? raw.filter((e) => e && typeof e.k === 'string' && e.a?.v === 1) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function cachedAnalysis(moves: readonly number[], rule?: string): GameAnalysis | null {
-  const k = movesKey(moves, rule);
-  const hit = load().find((e) => e.k === k);
-  return hit && hit.a.notes.length === moves.length ? hit.a : null;
-}
-
-export function saveAnalysis(moves: readonly number[], a: GameAnalysis, rule?: string): void {
-  const k = movesKey(moves, rule);
-  const list = [{ k, a }, ...load().filter((e) => e.k !== k)].slice(0, MAX);
-  try {
-    localStorage.setItem(KEY, JSON.stringify(list));
-  } catch {
-    // 存不下就算了，下次重算
-  }
-}
+export const cachedAnalysis = (moves: readonly number[], rule?: string): GameAnalysis | null => gomoku.get(prefixOf(rule), moves);
+export const saveAnalysis = (moves: readonly number[], a: GameAnalysis, rule?: string): void => gomoku.set(prefixOf(rule), moves, a);

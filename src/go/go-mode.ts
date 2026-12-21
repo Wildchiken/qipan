@@ -2,7 +2,7 @@
 // 对局存在本机，刷新或关掉再打开都能接着下。
 
 import { t } from '../i18n.ts';
-import { BLACK, WHITE, coordName, type Color, type GameResult } from '../game/rules.ts';
+import { BLACK, WHITE, backTo, colorOfMove, coordName, other, type Color, type GameResult } from '../game/rules.ts';
 import { newRecordId, saveRecord } from '../store/records.ts';
 import { settings } from '../store/settings.ts';
 import { durationText } from '../modes/format.ts';
@@ -10,7 +10,8 @@ import { finishedGameActions } from '../modes/game-source.ts';
 import { Coach, levelStep, recordLine, retryNotice, type Retry } from '../modes/coach.ts';
 import { delay, readJSON, removeKey, writeJSON, type Navigate, type Screen } from '../modes/types.ts';
 import { GameScreen, type ActionDef, type GameViewModel, type PlayerLine } from '../ui/game-screen.ts';
-import { GoAIClient } from './ai-client.ts';
+import { WorkerClient } from '../ai/worker-client.ts';
+import type { GoAIRequest } from './ai-worker.ts';
 import { GO_LEVELS, isGoLevel, type GoLevel } from './ai.ts';
 import { KataClient } from './katago/client.ts';
 import { FULL_LEVELS, isFullLevel, type FullLevel } from './katago/engine.ts';
@@ -108,7 +109,7 @@ export function unfinishedGo(kind: GoKind, full: boolean): { moves: number[]; si
 export class GoMode implements Screen {
   readonly el: HTMLElement;
   private readonly screen: GameScreen;
-  private readonly ai: GoAIClient | null;
+  private readonly ai: WorkerClient<GoAIRequest> | null;
   /** 完整围棋：KataGo（人机想棋；同屏也用来估计死子） */
   private readonly kata: KataClient | null;
   private readonly tl: GoTimeline;
@@ -177,7 +178,7 @@ export class GoMode implements Screen {
     this.tl = new GoTimeline(this.cfg.size);
     this.tl.setMoves(this.moves);
     this.result = this.computeResult();
-    this.ai = kind === 'ai' && !full ? new GoAIClient() : null;
+    this.ai = kind === 'ai' && !full ? new WorkerClient<GoAIRequest>(() => new Worker(new URL('./ai-worker.ts', import.meta.url), { type: 'module' })) : null;
     this.kata = full ? new KataClient() : null;
     this.screen = new GameScreen({ onPlay: (i) => this.play(i), onBack: () => nav('/go'), nav, size: this.cfg.size });
     this.el = this.screen.el;
@@ -190,7 +191,7 @@ export class GoMode implements Screen {
   }
 
   private computeResult(): GameResult | null {
-    if (this.resigned) return { winner: (3 - this.resigned) as Color, reason: 'resign' };
+    if (this.resigned) return { winner: other(this.resigned), reason: 'resign' };
     if (this.full) return this.dead ? scoreResult(countArea(this.tl.last.board, this.cfg.size, this.dead, KOMI)) : null;
     return captureResult(this.tl.last, this.cfg.target);
   }
@@ -219,7 +220,7 @@ export class GoMode implements Screen {
   }
 
   private get aiColor(): Color {
-    return (3 - this.human) as Color;
+    return other(this.human);
   }
 
   private canPlayNow(): boolean {
@@ -258,7 +259,7 @@ export class GoMode implements Screen {
         move = r.move;
         lost = !!r.resign;
       } else {
-        const r = await this.ai!.ask(this.moves, this.cfg.size, this.cfg.target, 3);
+        const r = await this.ai!.ask({ moves: this.moves, size: this.cfg.size, target: this.cfg.target, level: 3 });
         if (r.cancelled) return;
         if (r.move >= 0) move = r.move;
       }
@@ -346,7 +347,7 @@ export class GoMode implements Screen {
     this.loading = null;
     // 退掉最后一个停一手；人机时退到轮到本人下
     this.moves.pop();
-    if (this.kind === 'ai' && (this.moves.length % 2 === 0 ? BLACK : WHITE) !== this.human && this.moves[this.moves.length - 1] === PASS) this.moves.pop();
+    if (this.kind === 'ai' && colorOfMove(this.moves.length) !== this.human && this.moves[this.moves.length - 1] === PASS) this.moves.pop();
     this.tl.setMoves(this.moves);
     this.save();
     this.render();
@@ -390,16 +391,12 @@ export class GoMode implements Screen {
         move = r.move;
         resign = !!r.resign;
       } catch {
-        if (my !== this.token || this.disposed) return;
-        this.thinking = false;
-        this.loading = null;
-        this.aiError = true;
-        this.render();
-        return;
+        return this.thinkFailed(my);
       }
     } else {
-      const res = await this.ai!.ask(this.moves, this.cfg.size, this.cfg.target, this.level as GoLevel);
+      const res = await this.ai!.ask({ moves: this.moves, size: this.cfg.size, target: this.cfg.target, level: this.level as GoLevel });
       if (res.cancelled) return;
+      if (res.failed) return this.thinkFailed(my);
       move = res.move;
     }
     if (my !== this.token || this.disposed) return;
@@ -420,6 +417,14 @@ export class GoMode implements Screen {
     else this.render();
   }
 
+  private thinkFailed(my: number): void {
+    if (my !== this.token || this.disposed) return;
+    this.thinking = false;
+    this.loading = null;
+    this.aiError = true;
+    this.render();
+  }
+
   private stopThinking(): void {
     this.token++;
     this.ai?.cancel();
@@ -434,7 +439,7 @@ export class GoMode implements Screen {
   private canUndo(): boolean {
     if (this.resigned) return false;
     if (this.kind === 'local') return this.moves.length > 0;
-    return this.moves.some((_, i) => (i % 2 === 0 ? BLACK : WHITE) === this.human);
+    return this.moves.some((_, i) => colorOfMove(i) === this.human);
   }
 
   private undo(): void {
@@ -442,16 +447,7 @@ export class GoMode implements Screen {
     this.stopThinking();
     if (this.result && this.kind === 'ai') this.branch({ n: -1, was: null });
     if (this.kind === 'local') this.moves.pop();
-    else {
-      // 退回到自己上一手之前（连同电脑的应手一起退）
-      let removedHuman = false;
-      while (this.moves.length) {
-        const c = (this.moves.length - 1) % 2 === 0 ? BLACK : WHITE;
-        this.moves.pop();
-        if (c === this.human) removedHuman = true;
-        if (removedHuman && (this.moves.length % 2 === 0 ? BLACK : WHITE) === this.human) break;
-      }
-    }
+    else this.moves = backTo(this.moves, this.human);
     this.tl.setMoves(this.moves);
     this.picking = null;
     this.dead = undefined;
@@ -646,7 +642,7 @@ export class GoMode implements Screen {
             ],
       };
     } else if (this.aiError && !r) {
-      notice = { text: t('kataFailedHelp'), actions: [{ id: 'retry', label: t('retry'), primary: true, onClick: () => void this.maybeThink() }] };
+      notice = { text: t(this.full ? 'kataFailedHelp' : 'aiFailedHelp'), actions: [{ id: 'retry', label: t('retry'), primary: true, onClick: () => void this.maybeThink() }] };
     } else if (this.hinting && this.loading !== null) {
       notice = { text: this.thinkingText() };
     } else if (this.hintMove >= 0 || this.hintText) {

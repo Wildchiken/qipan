@@ -11,12 +11,6 @@ export interface GoAIRequest {
   level: GoLevel;
 }
 
-export interface GoAIResponse {
-  id: number;
-  move: number;
-  cancelled?: boolean;
-}
-
 const scope = self as unknown as Worker;
 
 scope.onmessage = (ev: MessageEvent<GoAIRequest>) => {
@@ -27,6 +21,5 @@ scope.onmessage = (ev: MessageEvent<GoAIRequest>) => {
   } catch {
     move = -1;
   }
-  const reply: GoAIResponse = { id, move };
-  scope.postMessage(reply);
+  scope.postMessage({ id, move });
 };

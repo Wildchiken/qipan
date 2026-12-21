@@ -3,11 +3,14 @@
 // 职业规则下会走 Swap2 开局，不下禁手。
 //   node scripts/room-bot.ts <房间号> [档位 1-5] [http://127.0.0.1:8787]
 //   node scripts/room-bot.ts --match <3+2|5+5|10+10|none> [档位] [地址]   先去快速匹配排队
+// 围棋房间也能陪练：吃子围棋用自带的电脑；完整围棋随便下几手，对方停一手它就跟着停，对方同意数子它就同意。
 // 环境变量 BOT_PICK=black|white|place2 决定 Swap2 时选什么（默认 white）。
 
 import { Engine } from '../src/ai/engine.ts';
 import { levelConfig } from '../src/ai/levels.ts';
 import { SIZE, colorOfMove, legalFor, replay } from '../src/game/rules.ts';
+import { chooseGoMove } from '../src/go/ai.ts';
+import { PASS, isLegal, replayGo } from '../src/go/rules.ts';
 import type { ClientMsg, LobbyServerMsg, OpeningPick, RoomView } from '../src/shared/protocol.ts';
 
 const argv = process.argv.slice(2);
@@ -101,6 +104,14 @@ function onMessage(data: unknown): void {
     }
     return;
   }
+  if (v.scoring) {
+    const other = v.you === 'black' ? 'white' : 'black';
+    if (v.scoring.agreed[other] && !v.scoring.agreed[v.you]) {
+      console.log(`对方同意数子（死子 ${v.scoring.dead.length} 颗）：同意`);
+      send({ t: 'agree', rev: v.scoring.rev });
+    }
+    return;
+  }
   if (v.status !== 'playing' || v.actor !== v.you || v.undo) return;
   if (!greeted) {
     greeted = true;
@@ -120,6 +131,13 @@ function onMessage(data: unknown): void {
     }
     if (v.opening === 'place3' || v.opening === 'place2') {
       send({ t: 'move', idx: openingStone(v), n });
+      return;
+    }
+    const { go } = v.cfg;
+    if (go) {
+      const s = replayGo(v.moves, go.size);
+      const idx = go.target === 0 && v.moves[n - 1] === PASS ? PASS : chooseGoMove(s, go.target || 5, level > 2 ? 3 : level > 1 ? 2 : 1);
+      send({ t: 'move', idx: idx >= 0 && isLegal(s, idx) ? idx : PASS, n });
       return;
     }
     const mine = colorOfMove(n);

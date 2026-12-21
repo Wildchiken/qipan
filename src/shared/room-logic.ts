@@ -2,8 +2,8 @@
 // 这里只有纯函数，不碰网络和存储：服务器（Durable Object）调用它，单元测试也直接测它。
 // 所有时间都由调用方传入 now（毫秒）。
 
-import { BLACK, WHITE, colorOfMove, legalFor, replay, type Color, type GameResult } from '../game/rules.ts';
-import { captureResult, isGoCfg, isGoTarget, isLegal, replayGo } from '../go/rules.ts';
+import { BLACK, colorOfMove, legalFor, replay, type GameResult } from '../game/rules.ts';
+import { KOMI, PASS, bothPassed, captureResult, countArea, groupAt, isFull, isGoCfg, isLegal, replayGo, scoreResult, toggleDead, type GoState } from '../go/rules.ts';
 import {
   isTimeControl,
   tcMs,
@@ -11,8 +11,11 @@ import {
   type OpeningStage,
   type RoomCfg,
   type RoomView,
+  type Scoring,
   type Seat,
 } from './protocol.ts';
+
+import { otherSeat, seatColor } from './seats.ts';
 
 export interface RatingInfo {
   r: number;
@@ -32,6 +35,10 @@ export interface RoomState {
   moves: number[];
   status: 'waiting' | 'playing' | 'ended';
   result: GameResult | null;
+  /** 完整围棋：双方都停了一手，正在点死子 */
+  scoring: Scoring | null;
+  /** 完整围棋：数子时确认的死子 */
+  dead: number[] | null;
   undo: Seat | null;
   draw: Seat | null;
   rematch: Record<Seat, boolean>;
@@ -64,6 +71,8 @@ export interface RoomState {
 
 /** 计时局、匹配局里掉线多久判负 */
 export const ABANDON_MS = 60_000;
+/** 数子时一方同意了，另一方多久不回应就照现在的数 */
+export const SCORE_WAIT_MS = 3 * 60_000;
 /** 匹配成功后多久没进房间就取消这盘 */
 export const JOIN_MS = 30_000;
 
@@ -79,6 +88,8 @@ export function freshRoom(now: number, cfg: RoomCfg = FREE_CFG): RoomState {
     moves: [],
     status: 'waiting',
     result: null,
+    scoring: null,
+    dead: null,
     undo: null,
     draw: null,
     rematch: { black: false, white: false },
@@ -115,6 +126,8 @@ export function loadRoom(raw: unknown, now: number): RoomState {
     away: old.away ?? {},
     ratings: old.ratings ?? {},
     draw: old.draw ?? null,
+    scoring: old.scoring ?? null,
+    dead: old.dead ?? null,
     opening: old.opening ?? null,
     openEnd: old.openEnd ?? 0,
     clock: old.clock ?? null,
@@ -127,9 +140,6 @@ export function loadRoom(raw: unknown, now: number): RoomState {
   };
 }
 
-export const seatColor = (seat: Seat): Color => (seat === 'black' ? BLACK : WHITE);
-export const otherSeat = (seat: Seat): Seat => (seat === 'black' ? 'white' : 'black');
-
 export function seatOf(s: RoomState, pid: string): Seat | null {
   if (s.seats.black === pid) return 'black';
   if (s.seats.white === pid) return 'white';
@@ -138,7 +148,7 @@ export function seatOf(s: RoomState, pid: string): Seat | null {
 
 /** 现在该谁动：开局阶段按 Swap2，之后按黑白轮流 */
 export function actorPid(s: RoomState): string | null {
-  if (s.status !== 'playing') return null;
+  if (s.status !== 'playing' || s.scoring) return null;
   const o = s.opening;
   if (o) {
     const other = s.seats.black === o.opener ? s.seats.white : s.seats.black;
@@ -160,6 +170,8 @@ function startGame(s: RoomState, now: number): void {
   s.status = 'playing';
   s.moves = [];
   s.result = null;
+  s.scoring = null;
+  s.dead = null;
   s.undo = null;
   s.draw = null;
   s.rematch = { black: false, white: false };
@@ -198,6 +210,7 @@ export function endGame(s: RoomState, result: GameResult, now: number): void {
   }
   s.result = result;
   s.status = 'ended';
+  s.scoring = null;
   s.undo = null;
   s.draw = null;
   s.opening = null;
@@ -219,18 +232,30 @@ export function configure(s: RoomState, cfg: Partial<RoomCfg>): void {
   if (s.seats.black || s.seats.white) return;
   if (cfg.tc === null || isTimeControl(cfg.tc)) s.cfg.tc = cfg.tc;
   if (cfg.rule === 'free' || cfg.rule === 'renju') s.cfg.rule = cfg.rule;
-  // 吃子围棋：没有禁手和 Swap2
-  if (cfg.go && isGoCfg(cfg.go) && isGoTarget(cfg.go.target)) {
+  // 围棋：没有禁手和 Swap2
+  if (isGoCfg(cfg.go)) {
     s.cfg.go = { size: cfg.go.size, target: cfg.go.target };
     s.cfg.rule = 'free';
   }
 }
 
-/** 这一盘下完了没有（五子棋或吃子围棋） */
+/** 这一盘下完了没有（完整围棋要双方点完死子才算完） */
 function boardResult(s: RoomState): GameResult | null {
   const go = s.cfg.go;
-  if (go) return captureResult(replayGo(s.moves, go.size), go.target);
+  if (go) return isFull(go) ? null : captureResult(replayGo(s.moves, go.size), go.target);
   return replay(s.moves, undefined, s.cfg.rule).result;
+}
+
+/** 死子改过：之前的同意都不算了 */
+function setDead(s: RoomState, sc: Scoring, dead: Iterable<number>): void {
+  s.scoring = { dead: [...dead].sort((a, b) => a - b), rev: sc.rev + 1, agreed: { black: false, white: false }, since: null };
+}
+
+/** 按现在点的死子数子，终局 */
+function countUp(s: RoomState, sc: Scoring, now: number): void {
+  const go = s.cfg.go!;
+  s.dead = sc.dead;
+  endGame(s, scoreResult(countArea(replayGo(s.moves, go.size).board, go.size, sc.dead, KOMI)), now);
 }
 
 /** 匹配大厅建房：两个座位已定，等双方进来 */
@@ -363,6 +388,11 @@ export function tick(s: RoomState, now: number): boolean {
     return true;
   }
   if (s.status !== 'playing') return false;
+  const sc = s.scoring;
+  if (sc?.since != null && now - sc.since >= SCORE_WAIT_MS) {
+    countUp(s, sc, now);
+    return true;
+  }
   const actor = s.clock?.actor;
   if (actor && leftNow(s, actor, now) <= 0) {
     const seat = seatOf(s, actor);
@@ -391,6 +421,7 @@ export function nextDeadline(s: RoomState): number | null {
   if (s.status === 'waiting' && s.reserved) times.push(s.createdAt + JOIN_MS);
   if (s.status === 'playing') {
     const c = s.clock;
+    if (s.scoring?.since != null) times.push(s.scoring.since + SCORE_WAIT_MS);
     if (c?.actor) times.push(c.since + (c.left[c.actor] ?? 0));
     for (const at of Object.values(s.away)) times.push(at + ABANDON_MS);
   }
@@ -399,7 +430,7 @@ export function nextDeadline(s: RoomState): number | null {
 
 /** 能不能悔棋：只在不计时、不计分的局里，而且不能退进 Swap2 开局 */
 function undoAllowed(s: RoomState, seat: Seat): boolean {
-  if (s.cfg.tc || s.cfg.rated || s.opening) return false;
+  if (s.cfg.tc || s.cfg.rated || s.opening || s.scoring) return false;
   const mine = seatColor(seat);
   for (let i = s.openEnd; i < s.moves.length; i++) if (colorOfMove(i) === mine) return true;
   return false;
@@ -424,8 +455,10 @@ function act(s: RoomState, pid: string, msg: ClientMsg, now: number): boolean {
       if (msg.n !== s.moves.length) return false;
       const o = s.opening;
       if (o && o.stage !== 'place3' && o.stage !== 'place2') return false;
-      if (s.cfg.go) {
-        if (!Number.isInteger(msg.idx) || !isLegal(replayGo(s.moves, s.cfg.go.size), msg.idx)) return false;
+      const { go } = s.cfg;
+      if (go) {
+        const pass = msg.idx === PASS && isFull(go);
+        if (!pass && (!Number.isInteger(msg.idx) || !isLegal(replayGo(s.moves, go.size), msg.idx))) return false;
       } else {
         const board = replay(s.moves, undefined, s.cfg.rule).board;
         const color = colorOfMove(s.moves.length);
@@ -442,7 +475,38 @@ function act(s: RoomState, pid: string, msg: ClientMsg, now: number): boolean {
         endGame(s, result, now);
         return true;
       }
+      if (go && isFull(go) && bothPassed(replayGo(s.moves, go.size))) s.scoring = { dead: [], rev: 0, agreed: { black: false, white: false }, since: null };
       passTurn(s, pid, now, true);
+      return true;
+    }
+    case 'mark': {
+      const board = scoringBoard(s);
+      if (!board || !Number.isInteger(msg.idx) || !board.board[msg.idx]) return false;
+      setDead(s, s.scoring!, toggleDead(board.board, board.size, new Set(s.scoring!.dead), msg.idx));
+      return true;
+    }
+    case 'guess': {
+      const board = scoringBoard(s);
+      if (!board || s.scoring!.rev !== 0 || !Array.isArray(msg.dead)) return false;
+      const dead = new Set<number>();
+      for (const i of msg.dead) if (Number.isInteger(i) && board.board[i] && !dead.has(i)) for (const p of groupAt(board.board, board.size, i).stones) dead.add(p);
+      setDead(s, s.scoring!, dead);
+      return true;
+    }
+    case 'agree': {
+      const sc = s.scoring;
+      if (!sc || msg.rev !== sc.rev || sc.agreed[seat]) return false;
+      sc.agreed[seat] = true;
+      sc.since ??= now;
+      if (sc.agreed.black && sc.agreed.white) countUp(s, sc, now);
+      return true;
+    }
+    case 'resume': {
+      if (!s.scoring) return false;
+      // 两个停一手都退掉，从先停的那一方接着下
+      s.moves = s.moves.slice(0, -2);
+      s.scoring = null;
+      passTurn(s, pid, now, false);
       return true;
     }
     case 'choose': {
@@ -487,7 +551,7 @@ function act(s: RoomState, pid: string, msg: ClientMsg, now: number): boolean {
       return true;
     }
     case 'draw': {
-      if (s.status !== 'playing' || s.draw || s.opening) return false;
+      if (s.status !== 'playing' || s.draw || s.opening || s.scoring) return false;
       s.draw = seat;
       return true;
     }
@@ -522,6 +586,9 @@ function act(s: RoomState, pid: string, msg: ClientMsg, now: number): boolean {
       return false;
   }
 }
+
+/** 正在点死子时的棋盘；不在点死子就是 null */
+const scoringBoard = (s: RoomState): GoState | null => (s.scoring && s.cfg.go ? replayGo(s.moves, s.cfg.go.size) : null);
 
 /** 这盘要不要报等级分：匹配局、已结束、正常结束（不是取消）、还没报过 */
 export function needsRating(s: RoomState): boolean {
@@ -562,6 +629,8 @@ export function viewFor(
     actor: actor ? seatOf(s, actor) : null,
     opening: s.opening?.stage ?? null,
     openEnd: s.openEnd,
+    scoring: s.scoring ? { dead: s.scoring.dead, rev: s.scoring.rev, agreed: s.scoring.agreed, left: s.scoring.since === null ? null : Math.max(0, s.scoring.since + SCORE_WAIT_MS - now) } : null,
+    dead: s.dead,
     undo: s.undo,
     draw: s.draw,
     rematch: s.rematch,

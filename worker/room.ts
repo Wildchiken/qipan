@@ -31,6 +31,9 @@ interface Attachment {
 const IDLE_MS = 3 * 24 * 60 * 60 * 1000;
 const MAX_SOCKETS = 64;
 const SAY_GAP_MS = 2000;
+/** 等级分没报成：隔多久再报、多久以后放弃 */
+const RATING_RETRY_MS = 15_000;
+const RATING_GIVE_UP_MS = 10 * 60_000;
 
 export interface MatchInit {
   cfg: RoomCfg;
@@ -40,6 +43,7 @@ export interface MatchInit {
 
 export class Room extends DurableObject<Env> {
   private state: RoomState = loadRoom(null, Date.now());
+  private reporting = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -167,6 +171,15 @@ export class Room extends DurableObject<Env> {
       await this.reportRating();
       return;
     }
+    if (needsRating(this.state)) {
+      // 上次没报成
+      if (now - this.state.updatedAt < RATING_GIVE_UP_MS) await this.reportRating();
+      else {
+        this.state.reported = this.state.game;
+        await this.persist();
+      }
+      return;
+    }
     const idle = now - this.state.updatedAt;
     if (idle >= IDLE_MS - 60_000 && this.ctx.getWebSockets().length === 0) {
       await this.ctx.storage.deleteAll();
@@ -176,34 +189,38 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  /** 匹配局终局：把结果报给大厅算等级分，再把新等级分告诉双方 */
+  /** 匹配局终局：把结果报给大厅算等级分，再把新等级分告诉双方。没报成就过一会儿再报（大厅按盘去重） */
   private async reportRating(): Promise<void> {
     const s = this.state;
-    if (!needsRating(s) || !s.result || !s.seats.black || !s.seats.white) return;
-    s.reported = s.game;
-    await this.persist();
+    if (this.reporting || !needsRating(s) || !s.result || !s.seats.black || !s.seats.white) return;
+    this.reporting = true;
+    const { game } = s;
+    const { black, white } = s.seats;
     const score = s.result.winner === 0 ? 0.5 : s.result.winner === BLACK ? 1 : 0;
     try {
       const stub = this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby'));
       const res = await stub.fetch('https://lobby/result', {
         method: 'POST',
-        body: JSON.stringify({ a: s.seats.black, b: s.seats.white, score }),
+        body: JSON.stringify({ a: black, b: white, score, key: `${this.ctx.id.toString()}:${game}` }),
       });
-      if (!res.ok) return;
+      if (!res.ok) throw new Error(`lobby ${res.status}`);
       const out = (await res.json()) as { a: { r: number; n: number }; b: { r: number; n: number } };
-      const prevA = s.ratings[s.seats.black]?.r ?? out.a.r;
-      const prevB = s.ratings[s.seats.white]?.r ?? out.b.r;
-      s.ratings[s.seats.black] = { ...out.a, d: out.a.r - prevA };
-      s.ratings[s.seats.white] = { ...out.b, d: out.b.r - prevB };
+      const put = (pid: string, v: { r: number; n: number }) => (s.ratings[pid] = { r: v.r, n: v.n, d: v.r - (s.ratings[pid]?.r ?? v.r) });
+      put(black, out.a);
+      put(white, out.b);
+      s.reported = game;
       await this.persist();
       this.broadcast();
     } catch {
-      // 大厅暂时不可用：这盘不计分
+      // 大厅暂时不可用：定时再报
+      await this.scheduleAlarm();
+    } finally {
+      this.reporting = false;
     }
   }
 
   private async scheduleAlarm(): Promise<void> {
-    const deadline = nextDeadline(this.state);
+    const deadline = needsRating(this.state) ? Date.now() + RATING_RETRY_MS : nextDeadline(this.state);
     const idle = this.state.updatedAt + IDLE_MS;
     await this.ctx.storage.setAlarm(deadline !== null ? Math.min(deadline + 50, idle) : idle);
   }

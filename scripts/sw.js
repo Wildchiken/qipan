@@ -35,6 +35,9 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// 找不到的地址服务器会回首页（单页应用），刚更新时新文件也可能还没同步到：别把这张网页当成脚本、模型存下来
+const isFile = (res) => res.ok && !(res.headers.get('content-type') ?? '').includes('text/html');
+
 async function fromCache(req) {
   const hit = await caches.match(req, { ignoreSearch: true });
   return hit ?? null;
@@ -64,7 +67,7 @@ async function asset(req) {
   const hit = await fromCache(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok) {
+  if (isFile(res)) {
     const copy = res.clone();
     caches.open(RUNTIME).then((c) => c.put(req, copy));
   }
@@ -77,7 +80,7 @@ async function engine(event, path) {
   const hit = await cache.match(req, { ignoreSearch: true });
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok) {
+  if (isFile(res)) {
     // 边下边交给页面（显示进度），下完再存；同类的旧文件（换过指纹的引擎）删掉，只留这一份
     const copy = res.clone();
     const model = path.startsWith('/models/');

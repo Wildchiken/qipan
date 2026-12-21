@@ -1,9 +1,10 @@
 // 人机对局。对局存在本机，刷新或关掉再打开都能接着下。
 
-import { AIClient } from '../ai/client.ts';
+import type { AIRequest } from '../ai/worker.ts';
+import { WorkerClient } from '../ai/worker-client.ts';
 import { LEVELS, levelConfig } from '../ai/levels.ts';
 import { levelName, t } from '../i18n.ts';
-import { BLACK, SIZE, WHITE, canPlay, coordName, colorOfMove, other, replay, type Color, type GameResult } from '../game/rules.ts';
+import { BLACK, SIZE, WHITE, backTo, canPlay, coordName, colorOfMove, other, replay, type Color, type GameResult } from '../game/rules.ts';
 import { newRecordId, saveRecord } from '../store/records.ts';
 import { finishedGameActions } from './game-source.ts';
 import { Coach, levelStep, recordLine, retryNotice, type Retry } from './coach.ts';
@@ -72,7 +73,7 @@ const pickColor = (choice: ColorChoice): Color =>
 export class AIMode implements Screen {
   readonly el: HTMLElement;
   private readonly screen: GameScreen;
-  private readonly ai = new AIClient();
+  private readonly ai = new WorkerClient<AIRequest>(() => new Worker(new URL('../ai/worker.ts', import.meta.url), { type: 'module' }));
   private moves: number[] = [];
   private result: GameResult | null = null;
   private human: Color = BLACK;
@@ -81,6 +82,8 @@ export class AIMode implements Screen {
   private thinking = false;
   private hinting = false;
   private hintMove = -1;
+  /** 电脑线程没载入 */
+  private aiError = false;
   /** 从中间某一手重新下的（不算战绩） */
   private retry: Retry | null = null;
   private readonly coach = new Coach({ show: (n) => this.screen.lookAt(n), retry: (n, was) => this.retryFrom(n, was) });
@@ -166,6 +169,8 @@ export class AIMode implements Screen {
 
   private play(idx: number): void {
     if (!this.humanToMove() || !canPlay(stonesOf(this.moves), idx)) return;
+    // 不等提示算完：直接让电脑应这一手
+    if (this.hinting) this.stopThinking();
     this.hintMove = -1;
     this.push(idx);
     this.maybeThink();
@@ -200,10 +205,17 @@ export class AIMode implements Screen {
     if (this.result || this.disposed || colorOfMove(this.moves.length) !== this.aiColor) return;
     const my = ++this.token;
     this.thinking = true;
+    this.aiError = false;
     this.render();
     const t0 = performance.now();
-    const res = await this.ai.ask(this.moves, this.level);
+    const res = await this.ai.ask({ moves: this.moves, level: this.level });
     if (my !== this.token || this.disposed || res.cancelled) return;
+    if (res.failed) {
+      this.thinking = false;
+      this.aiError = true;
+      this.render();
+      return;
+    }
     const wait = levelConfig(this.level).minDelayMs - (performance.now() - t0);
     if (wait > 0) await delay(wait);
     if (my !== this.token || this.disposed) return;
@@ -217,20 +229,14 @@ export class AIMode implements Screen {
     this.ai.cancel();
     this.thinking = false;
     this.hinting = false;
+    this.aiError = false;
   }
 
   private undo(): void {
     if (!this.hasHumanMove()) return;
     this.stopThinking();
     if (this.result) this.branch({ n: -1, was: null });
-    // 退回到自己上一手之前（连同电脑的应手一起退）
-    let removedHuman = false;
-    while (this.moves.length) {
-      const c = colorOfMove(this.moves.length - 1);
-      this.moves.pop();
-      if (c === this.human) removedHuman = true;
-      if (removedHuman && colorOfMove(this.moves.length) === this.human) break;
-    }
+    this.moves = backTo(this.moves, this.human);
     this.hintMove = -1;
     this.result = replay(this.moves).result;
     this.save();
@@ -241,11 +247,13 @@ export class AIMode implements Screen {
   private async hint(): Promise<void> {
     if (!this.humanToMove() || this.hinting) return;
     this.hinting = true;
+    this.aiError = false;
     this.render();
     const my = this.token;
-    const res = await this.ai.ask(this.moves, 4, true);
+    const res = await this.ai.ask({ moves: this.moves, level: 4, hint: true });
+    if (my !== this.token || this.disposed || res.cancelled) return;
     this.hinting = false;
-    if (my !== this.token || this.disposed || res.cancelled || !this.humanToMove()) return;
+    this.aiError = !!res.failed;
     this.hintMove = res.move;
     this.render();
   }
@@ -381,7 +389,9 @@ export class AIMode implements Screen {
       record: r ? recordLine('gomoku', this.level, LEVELS.length, levelName(this.level), !!this.retry) : undefined,
       coach,
       notesAt: (n) => this.coach.notesAt(n),
-      notice: this.hintMove >= 0
+      notice: this.aiError && !r
+        ? { text: t('aiFailedHelp'), actions: [{ id: 'retry', label: t('retry'), primary: true, onClick: () => (this.humanToMove() ? void this.hint() : void this.maybeThink()) }] }
+        : this.hintMove >= 0
         ? { text: t('hintShown') }
         : again
         ? { text: again }

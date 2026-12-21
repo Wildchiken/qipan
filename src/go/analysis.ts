@@ -2,6 +2,7 @@
 // 并按棋谱存在本机，同一盘再打开不用重算。
 
 import { BLACK, WHITE, type Color } from '../game/rules.ts';
+import { AnalysisCache } from '../store/analysis-cache.ts';
 import { PASS } from './rules.ts';
 import type { GoStep } from './katago/engine.ts';
 
@@ -66,37 +67,7 @@ export function tallyGo(a: GoAnalysis, c: Color): { good: number; dubious: numbe
 
 // ---------- 存在本机 ----------
 
-const KEY = 'qipan.goAnalysis';
-const MAX = 30;
+const cache = new AnalysisCache<GoAnalysis>('qipan.goAnalysis', 30);
 
-interface Entry {
-  k: string;
-  a: GoAnalysis;
-}
-
-const keyOf = (moves: readonly number[], size: number) => `${size}:` + moves.map((m) => (m < 0 ? 'p' : m.toString(36))).join('.');
-
-function load(): Entry[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-    return Array.isArray(raw) ? raw.filter((e) => e && typeof e.k === 'string' && e.a?.v === 1) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function cachedGoAnalysis(moves: readonly number[], size: number): GoAnalysis | null {
-  const k = keyOf(moves, size);
-  const hit = load().find((e) => e.k === k);
-  return hit && hit.a.notes.length === moves.length && hit.a.notes.every(Boolean) ? hit.a : null;
-}
-
-export function saveGoAnalysis(moves: readonly number[], a: GoAnalysis): void {
-  const k = keyOf(moves, a.size);
-  const list = [{ k, a }, ...load().filter((e) => e.k !== k)].slice(0, MAX);
-  try {
-    localStorage.setItem(KEY, JSON.stringify(list));
-  } catch {
-    // 存不下就算了，下次重算
-  }
-}
+export const cachedGoAnalysis = (moves: readonly number[], size: number): GoAnalysis | null => cache.get(`${size}:`, moves);
+export const saveGoAnalysis = (moves: readonly number[], a: GoAnalysis): void => cache.set(`${a.size}:`, moves, a);
