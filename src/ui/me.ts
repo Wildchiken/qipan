@@ -5,10 +5,12 @@ import { selectSeg } from './home.ts';
 import { icon } from './icons.ts';
 import { makeBackup, parseBackup, restoreBackup } from '../store/backup.ts';
 import { tabBar } from './tabbar.ts';
-import { getLang, setLang, t, type Lang } from '../i18n.ts';
+import { getLang, levelName, setLang, t, type Lang } from '../i18n.ts';
 import { cleanName } from '../shared/protocol.ts';
 import { NAME_MAX, settings, updateSettings, type BoardStyle, type Settings } from '../store/settings.ts';
 import { listRecords, outcome } from '../store/records.ts';
+import { levelStat, type AIGame } from '../modes/turning.ts';
+import { fullLevelName, goLevelName } from '../go/view.ts';
 import type { Navigate, Screen } from '../modes/types.ts';
 import { fetchRating, loadRating, type LocalRating } from '../store/player.ts';
 import { PROVISIONAL_GAMES, START_RATING } from '../shared/protocol.ts';
@@ -176,6 +178,30 @@ export class MeScreen implements Screen {
     );
   }
 
+  /** 和电脑下的分档战绩：只列下过的档 */
+  private levels(): HTMLElement | null {
+    const recs = listRecords();
+    const games: [AIGame, string, number, (l: number) => string][] = [
+      ['gomoku', t('gameGomoku'), 5, levelName],
+      ['capture', t('goTitle'), 3, goLevelName],
+      ['full', t('goFullTitle'), 4, fullLevelName],
+    ];
+    const rows = games.flatMap(([game, title, max, name]) =>
+      Array.from({ length: max }, (_, i) => ({ i: i + 1, s: levelStat(recs, game, i + 1) }))
+        .filter(({ s }) => s.w + s.l + s.d > 0)
+        .map(({ i, s }) =>
+          h(
+            'div',
+            { class: 'lv-row', 'data-level': `${game}-${i}` },
+            h('span', { text: `${title} · ${name(i)}` }),
+            h('span', { class: 'lv-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.round((s.w / (s.w + s.l + s.d)) * 100)}%` })),
+            h('span', { class: 'lv-num', text: t('meLevelLine', { w: s.w, x: s.l }) + (s.d ? t('recDraws', { d: s.d }) : '') }),
+          ),
+        ),
+    );
+    return rows.length ? h('section', { class: 'me-sec' }, h('p', { class: 'sec-title', text: t('meLevels') }), ...rows) : null;
+  }
+
   private boards(): HTMLElement {
     const cur = settings().board;
     const card = (v: BoardStyle, label: string) =>
@@ -264,9 +290,11 @@ export class MeScreen implements Screen {
 
   private render(): void {
     const st = settings();
+    const levels = this.levels();
     this.el.replaceChildren(
       this.header(),
       this.ratingCard(),
+      ...(levels ? [levels] : []),
       h('p', { class: 'me-note', text: t('meNote') }),
       this.boards(),
       h(

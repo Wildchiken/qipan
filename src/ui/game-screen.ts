@@ -1,7 +1,7 @@
 // 对局页面的通用外壳：人机、同屏、联机三种模式和棋谱回放都用它，
 // 各模式只负责提供"现在是什么状态、有哪些按钮"（GameViewModel）。
 
-import { BoardView, numbersFromMoves, stonesFromMoves } from './board.ts';
+import { BoardView, type BoardNote, numbersFromMoves, stonesFromMoves } from './board.ts';
 import { h } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 import { tabBar, type Tab } from './tabbar.ts';
@@ -97,6 +97,12 @@ export interface GameViewModel {
   bottom: PlayerLine;
   actions: ActionDef[];
   endActions?: ActionDef[];
+  /** 终局结果下面一行：和这一档电脑的战绩 */
+  record?: string;
+  /** 终局卡片（指出转折点）：元素由外面自己更新 */
+  coach?: HTMLElement | null;
+  /** 回看第 n 手时棋盘上的标注（败、荐） */
+  notesAt?: (n: number) => BoardNote[] | null;
   notice?: Notice | null;
   share?: string | null;
   /** 外部要求放一个预览子（例如提示） */
@@ -363,6 +369,13 @@ export class GameScreen {
     this.renderStrip();
   }
 
+  /** 跳到第 n 手，并把棋盘滚回眼前（矮屏手机上终局时棋盘会被卷上去） */
+  lookAt(n: number): void {
+    this.showMove(n);
+    const top = this.boardWrap.getBoundingClientRect().top;
+    if (top < 0) window.scrollBy({ top: top - 12, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
   private renderMenu(): void {
     this.menuEl.hidden = !this.menuOpen;
     this.menuBtn.setAttribute('aria-expanded', this.menuOpen ? 'true' : 'false');
@@ -457,6 +470,7 @@ export class GameScreen {
       territory: pos?.territory ?? null,
       dead: pos?.dead ?? null,
       pick: !!vm.onPick && !this.reviewing,
+      notes: vm.result ? vm.notesAt?.(at) ?? null : null,
     });
     const st = vm.stamp;
     if (st && st.key !== this.takeKey && !this.reviewing) {
@@ -670,8 +684,10 @@ export class GameScreen {
               null,
               h('p', { class: 'result-title', text: vm.resultText ?? '' }),
               vm.resultSub ? h('p', { class: 'result-sub', text: vm.resultSub }) : null,
+              vm.record ? h('p', { class: 'result-sub result-record', text: vm.record }) : null,
             ),
           ),
+          vm.coach ?? null,
           vm.endActions?.length ? this.endButtons(vm.endActions) : null,
         ),
       );

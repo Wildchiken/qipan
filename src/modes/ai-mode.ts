@@ -1,11 +1,12 @@
 // 人机对局。对局存在本机，刷新或关掉再打开都能接着下。
 
 import { AIClient } from '../ai/client.ts';
-import { levelConfig } from '../ai/levels.ts';
+import { LEVELS, levelConfig } from '../ai/levels.ts';
 import { levelName, t } from '../i18n.ts';
-import { BLACK, WHITE, canPlay, coordName, colorOfMove, other, replay, type Color, type GameResult } from '../game/rules.ts';
+import { BLACK, SIZE, WHITE, canPlay, coordName, colorOfMove, other, replay, type Color, type GameResult } from '../game/rules.ts';
 import { newRecordId, saveRecord } from '../store/records.ts';
 import { finishedGameActions } from './game-source.ts';
+import { Coach, levelStep, recordLine, retryNotice, type Retry } from './coach.ts';
 import { matcher } from './matcher.ts';
 import { settings } from '../store/settings.ts';
 import { durationText } from './format.ts';
@@ -29,6 +30,7 @@ interface SavedGame {
   choice: ColorChoice;
   moves: number[];
   resigned: boolean;
+  retry?: Retry;
   id?: string;
   startedAt?: number;
   endedAt?: number;
@@ -79,6 +81,9 @@ export class AIMode implements Screen {
   private thinking = false;
   private hinting = false;
   private hintMove = -1;
+  /** 从中间某一手重新下的（不算战绩） */
+  private retry: Retry | null = null;
+  private readonly coach = new Coach({ show: (n) => this.screen.lookAt(n), retry: (n, was) => this.retryFrom(n, was) });
   private token = 0;
   private disposed = false;
   private gameId = newRecordId();
@@ -120,6 +125,7 @@ export class AIMode implements Screen {
       this.level = Math.min(5, Math.max(1, saved.level));
       this.human = saved.human === WHITE ? WHITE : BLACK;
       this.choice = saved.choice ?? 'black';
+      this.retry = saved.retry ?? null;
       this.result = r.result ?? (saved.resigned ? { winner: other(this.human), reason: 'resign' } : null);
       if (saved.id) this.gameId = saved.id;
       if (saved.startedAt) this.startedAt = saved.startedAt;
@@ -138,6 +144,7 @@ export class AIMode implements Screen {
       choice: this.choice,
       moves: this.moves,
       resigned: this.result?.reason === 'resign',
+      retry: this.retry ?? undefined,
       id: this.gameId,
       startedAt: this.startedAt,
       endedAt: this.endedAt || undefined,
@@ -183,6 +190,7 @@ export class AIMode implements Screen {
       result: this.result,
       me: this.human,
       level: this.level,
+      retry: this.retry ? true : undefined,
       startedAt: this.startedAt,
       endedAt: this.endedAt,
     });
@@ -214,6 +222,7 @@ export class AIMode implements Screen {
   private undo(): void {
     if (!this.hasHumanMove()) return;
     this.stopThinking();
+    if (this.result) this.branch({ n: -1, was: null });
     // 退回到自己上一手之前（连同电脑的应手一起退）
     let removedHuman = false;
     while (this.moves.length) {
@@ -258,8 +267,35 @@ export class AIMode implements Screen {
     else this.screen.ask(t('confirmNewGame'), t('newGame'), () => this.newGame());
   }
 
-  private newGame(): void {
+  /** 下完的一盘留在棋谱里，接下来的另算一盘 */
+  private branch(retry: Retry): void {
+    this.coach.stop();
+    this.retry = retry;
+    this.gameId = newRecordId();
+    this.startedAt = Date.now();
+    this.endedAt = 0;
+  }
+
+  /** 回到转折点那一手之前，换个下法 */
+  private retryFrom(n: number, was: number): void {
     this.stopThinking();
+    this.branch({ n, was });
+    this.moves = this.moves.slice(0, n);
+    this.result = null;
+    this.hintMove = -1;
+    this.save();
+    this.render();
+    window.scrollTo({ top: 0 });
+  }
+
+  private newGame(level = this.level): void {
+    this.stopThinking();
+    this.coach.stop();
+    this.retry = null;
+    if (level !== this.level) {
+      this.level = level;
+      saveAISettings({ level, color: this.choice });
+    }
     this.moves = [];
     this.result = null;
     this.hintMove = -1;
@@ -303,6 +339,9 @@ export class AIMode implements Screen {
     const lastAI = [...this.moves].reverse().find((_, k) => colorOfMove(this.moves.length - 1 - k) === this.aiColor);
     const me = settings().nickname;
     const fin = finishedGameActions(this.gameId, () => this.el, this.nav);
+    const step = r ? levelStep(r.winner === this.human, r.winner === this.aiColor, this.level, LEVELS.length) : null;
+    const again = r ? null : retryNotice(this.retry, this.moves.length, SIZE);
+    const coach = r && r.winner === this.aiColor ? this.coach.card('gomoku', this.moves, SIZE, this.human) : null;
     const vm: GameViewModel = {
       title: `${t('playAI')} · ${levelName(this.level)}`,
       moves: this.moves,
@@ -332,13 +371,20 @@ export class AIMode implements Screen {
       },
       actions: r ? [] : actions,
       endActions: [
-        fin.analysis,
-        { id: 'again', label: t('rematch'), onClick: () => this.newGame() },
+        { id: 'again', label: t('rematch'), primary: true, onClick: () => this.newGame() },
+        ...(step ? [{ id: 'level-step', label: t(step > this.level ? 'levelUpTo' : 'levelDownTo', { l: levelName(step) }), onClick: () => this.newGame(step) }] : []),
+        { ...fin.analysis, primary: false },
         fin.share,
-        ...(r?.reason === 'resign' ? [] : [{ id: 'undo', label: t('undo'), onClick: () => this.undo() }]),
+        // 有"从这里重下"或升降档时不再放悔棋
+        ...(r?.reason === 'resign' || coach || step ? [] : [{ id: 'undo', label: t('undo'), onClick: () => this.undo() }]),
       ],
-      notice: this.hintMove >= 0 
+      record: r ? recordLine('gomoku', this.level, LEVELS.length, levelName(this.level), !!this.retry) : undefined,
+      coach,
+      notesAt: (n) => this.coach.notesAt(n),
+      notice: this.hintMove >= 0
         ? { text: t('hintShown') }
+        : again
+        ? { text: again }
         : matcher.active
           ? { text: t('queueing'), slim: true, actions: [{ id: 'stop-queue', label: t('stopQueue'), onClick: () => matcher.stop() }] }
           : null,
@@ -350,6 +396,7 @@ export class AIMode implements Screen {
   dispose(): void {
     this.disposed = true;
     this.unsub();
+    this.coach.stop();
     this.token++;
     this.ai.dispose();
     this.screen.dispose();

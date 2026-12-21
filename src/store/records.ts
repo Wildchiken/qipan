@@ -24,6 +24,8 @@ export interface GameRecord {
   openEnd?: number;
   /** 快速匹配局 */
   rated?: boolean;
+  /** 从中间某一手重新下的：不算进和电脑的战绩 */
+  retry?: boolean;
   /** 棋种：没有就是五子棋 */
   game?: 'go';
   /** 围棋：路数和目标（目标 0 是完整围棋） */

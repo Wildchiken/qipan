@@ -82,7 +82,7 @@ export class RecordsScreen implements Screen {
       const seal = recordSeal(r);
       const side = r.me === undefined ? '' : r.me === BLACK ? t('playsBlack') : t('playsWhite');
       const kind = r.mode === 'online' ? (r.rated ? t('matchShort') : t('onlineShort')) : '';
-      const meta = [kind, recordRuleText(r), side, t('movesCount', { n: r.moves.length }), whenText(r.endedAt)].filter(Boolean).join(' · ');
+      const meta = [kind, r.retry ? t('retryTag') : '', recordRuleText(r), side, t('movesCount', { n: r.moves.length }), whenText(r.endedAt)].filter(Boolean).join(' · ');
       return h(
         'a',
         {

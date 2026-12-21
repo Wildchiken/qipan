@@ -39,7 +39,7 @@ function evaluate(s: GoState, p: Color, target: number): number {
 }
 
 /** 征子：块 idx（只剩一口气，轮到它的主人下）跑得掉吗 */
-function ladderEscapes(s: GoState, idx: number, depth = 0, budget = { n: 400 }): boolean {
+export function ladderEscapes(s: GoState, idx: number, depth = 0, budget = { n: 400 }): boolean {
   // 每一步追的一方有两种叫吃，层数一深会成倍增长：限定总步数，算不清就当跑得掉
   if (depth > 20 || --budget.n < 0) return true;
   const g = groupAt(s.board, s.size, idx);

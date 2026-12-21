@@ -100,6 +100,8 @@ scope.onmessage = async (ev: MessageEvent<KataRequest>) => {
     } else if (req.type === 'analyze') {
       const states = statesOf(req.moves, req.size);
       for (let k = req.from; k < states.length; k++) {
+        // 每个局面之间收一下消息：不然取消（再来一局）要等整盘看完才生效
+        await breathe();
         if (cancelledBefore >= req.id) return;
         const step = await analyzeStep(n, states, req.moves, k);
         scope.postMessage({ id: req.id, type: 'step', step } satisfies KataResponse);

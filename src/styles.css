@@ -5294,3 +5294,54 @@ a.btn[aria-disabled='true'] {
   padding: 0 14px;
   font-size: 14px;
 }
+
+/* 终局：战绩一行、转折点卡片 */
+.result-record {
+  margin-top: 2px;
+}
+
+/* 高度先占好：找到转折点时下面的按钮不会挪位置 */
+.coach {
+  margin-top: 16px;
+  min-height: 128px;
+}
+
+.coach-title {
+  margin-bottom: 4px;
+  font-family: var(--serif);
+  font-weight: 600;
+}
+
+.card.coach > .coach-title {
+  font-size: 16px;
+}
+
+.result.anim .coach {
+  animation: rise 0.38s ease-out 1.12s both;
+}
+
+.lv-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px minmax(84px, auto);
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
+}
+
+.lv-bar {
+  height: 4px;
+  background: var(--rule-2);
+}
+
+.lv-bar i {
+  display: block;
+  height: 100%;
+  background: var(--seal);
+}
+
+.lv-num {
+  text-align: right;
+  color: var(--ink-2);
+}

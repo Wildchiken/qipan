@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { addDays, dailyPuzzle, loadPuzzles, type Puzzle } from '../src/puzzles/data.ts';
+import { addDays, dayKey, dailyPuzzle, loadPuzzles, type Puzzle } from '../src/puzzles/data.ts';
 import { DEFEND_DEPTH, ESCAPE_DEPTH, PuzzleSession } from '../src/puzzles/session.ts';
 import { LESSONS, at } from '../src/puzzles/lessons.ts';
 import { Engine } from '../src/ai/engine.ts';
@@ -136,7 +136,7 @@ describe('连续天数', () => {
   });
 
   it('今天还没做不算断', () => {
-    const today = addDays(new Date().toISOString().slice(0, 10), 0);
+    const today = dayKey();
     expect(streak()).toBe(0);
     markSolved('g1', true);
     expect(streak()).toBe(1);

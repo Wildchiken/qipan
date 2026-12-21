@@ -7,12 +7,13 @@ import { newRecordId, saveRecord } from '../store/records.ts';
 import { settings } from '../store/settings.ts';
 import { durationText } from '../modes/format.ts';
 import { finishedGameActions } from '../modes/game-source.ts';
+import { Coach, levelStep, recordLine, retryNotice, type Retry } from '../modes/coach.ts';
 import { delay, readJSON, removeKey, writeJSON, type Navigate, type Screen } from '../modes/types.ts';
 import { GameScreen, type ActionDef, type GameViewModel, type PlayerLine } from '../ui/game-screen.ts';
 import { GoAIClient } from './ai-client.ts';
-import { isGoLevel, type GoLevel } from './ai.ts';
+import { GO_LEVELS, isGoLevel, type GoLevel } from './ai.ts';
 import { KataClient } from './katago/client.ts';
-import { isFullLevel, type FullLevel } from './katago/engine.ts';
+import { FULL_LEVELS, isFullLevel, type FullLevel } from './katago/engine.ts';
 import {
   DEFAULT_GO,
   KOMI,
@@ -29,6 +30,8 @@ import {
   type GoSize,
 } from './rules.ts';
 import { GoTimeline, fullLevelName, fullSubtitle, ghostHint, goLevelName, goSubtitle, marginText, takeStampText } from './view.ts';
+
+const NO_HINT = -2;
 
 export type GoKind = 'ai' | 'local';
 export type GoRule = 'capture' | 'full';
@@ -58,6 +61,7 @@ interface SavedGoGame {
   dead?: number[];
   /** 完整围棋：正在点的死子 */
   picking?: number[];
+  retry?: Retry;
   id: string;
   startedAt: number;
   endedAt?: number;
@@ -124,6 +128,13 @@ export class GoMode implements Screen {
   private picking: Set<number> | null = null;
   private estimating = false;
   private dead: number[] | undefined;
+  private hinting = false;
+  private hintMove = -1;
+  /** 提示不是一个点的时候（该停一手了、算不出来）说的话 */
+  private hintText = '';
+  /** 从中间某一手重新下的（不算战绩） */
+  private retry: Retry | null = null;
+  private readonly coach = new Coach({ show: (n) => this.screen.lookAt(n), retry: (n, was) => this.retryFrom(n, was) });
   private token = 0;
   private disposed = false;
   private id = newRecordId();
@@ -151,6 +162,7 @@ export class GoMode implements Screen {
         this.human = saved.human === WHITE ? WHITE : BLACK;
         this.moves = [...saved.moves];
         this.resigned = saved.resigned;
+        this.retry = saved.retry ?? null;
         this.libs = !!saved.libs;
         this.dead = saved.dead;
         this.picking = saved.picking && !saved.dead ? new Set(saved.picking) : null;
@@ -194,6 +206,7 @@ export class GoMode implements Screen {
       libs: this.libs,
       dead: this.dead,
       picking: this.picking ? [...this.picking] : undefined,
+      retry: this.retry ?? undefined,
       id: this.id,
       startedAt: this.startedAt,
       endedAt: this.endedAt || undefined,
@@ -216,17 +229,57 @@ export class GoMode implements Screen {
 
   private play(idx: number): void {
     if (!this.canPlayNow() || !isLegal(this.tl.last, idx)) return;
+    if (this.hinting) this.stopThinking();
     this.push(idx);
     void this.maybeThink();
   }
 
   private pass(): void {
     if (!this.full || !this.canPlayNow()) return;
+    if (this.hinting) this.stopThinking();
     this.push(PASS);
     void this.maybeThink();
   }
 
+  /** 提示：让最强的一档看一眼，标在棋盘上 */
+  private async hint(): Promise<void> {
+    if (this.kind !== 'ai' || this.hinting || !this.canPlayNow()) return;
+    this.clearHint();
+    this.hinting = true;
+    this.aiError = false;
+    const my = ++this.token;
+    this.render();
+    let move = NO_HINT;
+    let lost = false;
+    try {
+      if (this.kata) {
+        const r = await this.kata.move(this.moves, this.cfg.size, 3, (a, b) => this.onProgress(my, a, b));
+        if (!r) return;
+        move = r.move;
+        lost = !!r.resign;
+      } else {
+        const r = await this.ai!.ask(this.moves, this.cfg.size, this.cfg.target, 3);
+        if (r.cancelled) return;
+        if (r.move >= 0) move = r.move;
+      }
+    } catch {
+      // 模型没下载下来：下面说一句
+    }
+    if (my !== this.token || this.disposed) return;
+    this.hinting = false;
+    this.loading = null;
+    if (move >= 0 && isLegal(this.tl.last, move)) this.hintMove = move;
+    else this.hintText = lost ? t('hintLost') : move === PASS ? t('hintPass') : t('hintFailed');
+    this.render();
+  }
+
+  private clearHint(): void {
+    this.hintMove = -1;
+    this.hintText = '';
+  }
+
   private push(idx: number): void {
+    this.clearHint();
     this.moves.push(idx);
     this.tl.setMoves(this.moves);
     this.result = this.computeResult();
@@ -315,6 +368,7 @@ export class GoMode implements Screen {
       dead: this.dead,
       me: this.kind === 'ai' ? this.human : undefined,
       level: this.kind === 'ai' ? this.level : undefined,
+      retry: this.kind === 'ai' && this.retry ? true : undefined,
       startedAt: this.startedAt,
       endedAt: this.endedAt,
     });
@@ -371,6 +425,8 @@ export class GoMode implements Screen {
     this.ai?.cancel();
     this.kata?.cancel();
     this.thinking = false;
+    this.hinting = false;
+    this.clearHint();
     this.loading = null;
     this.estimating = false;
   }
@@ -384,6 +440,7 @@ export class GoMode implements Screen {
   private undo(): void {
     if (!this.canUndo()) return;
     this.stopThinking();
+    if (this.result && this.kind === 'ai') this.branch({ n: -1, was: null });
     if (this.kind === 'local') this.moves.pop();
     else {
       // 退回到自己上一手之前（连同电脑的应手一起退）
@@ -424,8 +481,41 @@ export class GoMode implements Screen {
     else this.screen.ask(t('confirmNewGame'), t('newGame'), () => this.newGame());
   }
 
-  private newGame(): void {
+  /** 下完的一盘留在棋谱里，接下来的另算一盘 */
+  private branch(retry: Retry): void {
+    this.coach.stop();
+    this.retry = retry;
+    this.id = newRecordId();
+    this.startedAt = Date.now();
+    this.endedAt = 0;
+  }
+
+  /** 回到转折点那一手之前，换个下法 */
+  private retryFrom(n: number, was: number): void {
     this.stopThinking();
+    this.branch({ n, was });
+    this.moves = this.moves.slice(0, n);
+    this.resigned = undefined;
+    this.picking = null;
+    this.dead = undefined;
+    this.tl.setMoves(this.moves);
+    this.result = null;
+    this.save();
+    this.render();
+    window.scrollTo({ top: 0 });
+  }
+
+  private newGame(level = this.level): void {
+    this.stopThinking();
+    this.coach.stop();
+    this.retry = null;
+    if (level !== this.level) {
+      this.level = level;
+      const st = loadGoSettings();
+      saveGoSettings(this.full ? { ...st, fullLevel: level as FullLevel } : { ...st, level: level as GoLevel });
+      // 看气只在入门档默认打开
+      if (!this.full) this.libs = level === 1;
+    }
     // 人机再来一局换先后手
     if (this.kind === 'ai' && this.moves.length) this.human = this.aiColor;
     this.moves = [];
@@ -507,6 +597,7 @@ export class GoMode implements Screen {
     const actions: ActionDef[] = [{ id: 'undo', label: t('undo'), icon: 'undo', onClick: () => this.undo(), disabled: !this.canUndo() }];
     if (this.full) actions.push({ id: 'pass', label: t('goPass'), icon: 'pass', onClick: () => this.pass(), disabled: !this.canPlayNow() });
     else actions.push({ id: 'libs', label: t('seeLibs'), icon: 'libs', onClick: () => this.toggleLibs(), pressed: this.libs });
+    if (ai) actions.push({ id: 'hint', label: this.hinting ? t('thinking') : t('hint'), icon: 'hint', onClick: () => void this.hint(), disabled: this.hinting || !this.canPlayNow() });
     actions.push({ id: 'resign', label: t('resign'), icon: 'resign', onClick: () => this.resign() }, { id: 'new', label: t('newGame'), icon: 'newGame', onClick: () => this.askNewGame() });
     let resultText: string | undefined;
     if (r) {
@@ -556,12 +647,24 @@ export class GoMode implements Screen {
       };
     } else if (this.aiError && !r) {
       notice = { text: t('kataFailedHelp'), actions: [{ id: 'retry', label: t('retry'), primary: true, onClick: () => void this.maybeThink() }] };
+    } else if (this.hinting && this.loading !== null) {
+      notice = { text: this.thinkingText() };
+    } else if (this.hintMove >= 0 || this.hintText) {
+      notice = { text: this.hintText || t('hintShown') };
     } else if (this.full && !r && this.moves[this.moves.length - 1] === PASS) {
       notice = { text: t('goOtherPassed') };
+    } else if (!r) {
+      const again = retryNotice(this.retry, this.moves.length, this.cfg.size);
+      if (again) notice = { text: again };
     }
 
     const title = ai ? `${this.full ? t('goFullTitle') : t('goTitle')} · ${this.levelName()}` : `${this.full ? t('goFullTitle') : t('goTitle')} · ${t('playLocal')}`;
     const final = !!(r && this.dead);
+    const game = this.full ? 'full' : 'capture';
+    const max = this.full ? FULL_LEVELS.length : GO_LEVELS.length;
+    const step = r && ai ? levelStep(r.winner === this.human, r.winner === this.aiColor, this.level, max) : null;
+    const nameOf = this.full ? fullLevelName : goLevelName;
+    const coach = r && ai && r.winner === this.aiColor ? this.coach.card(game, this.moves, this.cfg.size, this.human) : null;
     const vm: GameViewModel = {
       title,
       subtitle: this.full ? fullSubtitle(this.cfg.size) : goSubtitle(this.cfg.size, this.cfg.target),
@@ -580,10 +683,11 @@ export class GoMode implements Screen {
       actions: r || picking ? [] : actions,
       endActions: [
         { id: 'again', label: t('rematch'), primary: true, onClick: () => this.newGame() },
+        ...(step ? [{ id: 'level-step', label: t(step > this.level ? 'levelUpTo' : 'levelDownTo', { l: nameOf(step) }), onClick: () => this.newGame(step) }] : []),
         // 完整围棋下完可以复盘（吃子围棋没有）
         ...(this.full && r ? [{ ...fin.analysis, primary: false }] : []),
         fin.share,
-        ...(r?.reason === 'resign' ? [] : [{ id: 'undo', label: t('undo'), onClick: () => this.undo() }]),
+        ...(r?.reason === 'resign' || coach || step ? [] : [{ id: 'undo', label: t('undo'), onClick: () => this.undo() }]),
       ],
       positionAt: (n) => {
         const p = this.tl.position(n, this.libs);
@@ -592,6 +696,10 @@ export class GoMode implements Screen {
         if (!dead) return p;
         return { ...p, dead, territory: countArea(s.board, this.cfg.size, dead, KOMI).owner };
       },
+      ghost: this.hintMove,
+      record: r && ai ? recordLine(game, this.level, max, this.levelName(), !!this.retry) : undefined,
+      coach,
+      notesAt: (n) => this.coach.notesAt(n),
       onPick: picking && !this.estimating ? (idx) => this.pick(idx) : null,
       ghostHint: (idx) => ghostHint(s, idx, this.cfg.target),
       stamp: s.lastTaken.length ? { key: this.moves.length, text: takeStampText(s.lastTaken.length) } : null,
@@ -602,6 +710,7 @@ export class GoMode implements Screen {
   dispose(): void {
     this.disposed = true;
     this.token++;
+    this.coach.stop();
     this.ai?.dispose();
     this.kata?.dispose();
     this.screen.dispose();
