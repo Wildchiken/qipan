@@ -367,7 +367,8 @@ export class OnlineMode implements Screen {
     }
     this.pendingMove = true;
     // 先在本地显示，服务器确认后以服务器为准
-    this.view = { ...v, moves: [...v.moves, idx] };
+    // 开局摆子时一方会连着摆几颗，轮到谁由服务器说；平时落完就轮到对方
+    this.view = { ...v, moves: [...v.moves, idx], actor: v.opening ? v.actor : otherSeat(v.actor!) };
     this.render();
     this.send({ t: 'move', idx, n: v.moves.length });
   }
