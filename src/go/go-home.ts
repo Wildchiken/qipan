@@ -172,7 +172,7 @@ export class GoHome implements Screen {
       'section',
       { class: 'go-which' },
       pick,
-      h('p', { class: 'go-how' }, this.howEl, ' ', h('button', { type: 'button', class: 'text-btn go-rules', text: t('goRulesLink'), on: { click: () => this.nav(this.full ? '/rules/go?full' : '/rules/go') } })),
+      h('p', { class: 'go-how' }, this.howEl, ' ', h('button', { type: 'button', class: 'text-btn go-rules', text: t('goRulesLink'), on: { click: () => this.nav(this.full ? '/rules/go?full' : '/rules/go') } }), ' ', h('button', { type: 'button', class: 'text-btn go-rules', text: t('lessonsLink'), on: { click: () => this.nav('/learn/go/1') } })),
     );
   }
 

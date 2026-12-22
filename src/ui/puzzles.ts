@@ -168,9 +168,11 @@ export class PuzzlesScreen implements Screen {
       dailyCard,
       streakRow,
       ...(mistakes ? [mistakes] : []),
+      // 一道题都没解过的多半是新手：学棋放前面，不埋在几十章题目下面
+      ...(solved.size ? [] : [learn]),
       group('gomoku', t('pzLibGomoku'), t('pzLibGomokuSub')),
       group('go', t('pzLibGo'), t('pzLibGoSub')),
-      learn,
+      ...(solved.size ? [learn] : []),
       tabBar('puzzles', this.nav),
     );
     document.title = `${t('tabPuzzles')} · ${t('siteName')}`;

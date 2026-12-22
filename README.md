@@ -55,6 +55,7 @@
 - 前端：Vite + 原生 TypeScript，没有用界面框架。
 - 后端：一个 Cloudflare Worker，联机房间和匹配大厅是 Durable Object（SQLite 存储），免费计划就能跑。
 - 测试：Vitest 单元测试，外加联机冒烟测试脚本。
+- 字体是自己托管的裁剪版。文案用了新字就跑 `python3 scripts/build-fonts.py` 补上（测试会提醒）；首页用的字单独一个小包，字表在 `scripts/home-chars.json`。
 - README 里的截图和动图由 `scripts/readme-shots.mjs` 用无头浏览器自动拍摄，横幅源文件是 `docs/门面/banner.html`。
 
 ## 本机运行

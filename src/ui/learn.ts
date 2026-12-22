@@ -3,6 +3,7 @@
 import { h } from './dom.ts';
 import { icon } from './icons.ts';
 import { BoardView, miniBoard, type BoardNote } from './board.ts';
+import { goHome } from './home.ts';
 import { tabBar } from './tabbar.ts';
 import { playCapture, playResult } from './sound.ts';
 import { getLang, t } from '../i18n.ts';
@@ -159,12 +160,13 @@ export class LessonScreen implements Screen {
       ...this.lessons.map((_, i) => h('i', { class: i < k ? 'past' : i === k ? (this.ok ? 'past' : 'cur') : '' })),
     );
     const prev = k > 0 ? h('button', { type: 'button', class: 'btn line-btn', text: t('learnPrev'), on: { click: () => this.nav(`/learn/${this.game}/${k}`) } }) : null;
-    const nextLabel = k + 1 < count ? t('learnNext') : t('learnToPuzzles');
+    const nextLabel = k + 1 < count ? t('learnNext') : t('learnToPlay');
     const next = h('button', {
       type: 'button',
       class: this.ok ? 'btn seal-btn' : 'btn line-btn',
       text: nextLabel,
-      on: { click: () => this.nav(k + 1 < count ? `/learn/${this.game}/${k + 2}` : '/puzzles') },
+      // 学完了：回这种棋的首页，默认就是最容易的电脑
+      on: { click: () => (k + 1 < count ? this.nav(`/learn/${this.game}/${k + 2}`) : goHome(this.game, this.nav)) },
     });
     const card = this.ok
       ? h('section', { class: 'learn-task done' }, h('p', { class: 'learn-task-title', text: t('learnDone') }), h('p', { text: tx(l.done) }))

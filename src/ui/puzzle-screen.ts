@@ -410,7 +410,7 @@ export class PuzzleScreen implements Screen {
     const back = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('back'), on: { click: () => this.nav('/puzzles') } }, icon('back'));
     const today = new Date();
     const kicker = this.missed
-      ? t('pzMissedKicker', { n: this.missedPuzzles().length })
+      ? this.missedPuzzles().length ? t('pzMissedKicker', { n: this.missedPuzzles().length }) : t('pzMissedEmpty')
       : this.daily
       ? t('pzDailyKicker', { m: today.getMonth() + 1, d: today.getDate() })
       : `${p.game === 'gomoku' ? t('gameGomoku') : t('pzGameGo')} · ${t('pzChapter', { n: p.chapter + 1 })} · ${t('pzInChapter', { a: p.order - chapter[0].order + 1, b: chapter.length })}`;

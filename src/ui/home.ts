@@ -150,6 +150,12 @@ export function lastGame(): 'gomoku' | 'go' {
   }
 }
 
+/** 去某个棋种的首页，并记住这个选择 */
+export function goHome(g: 'gomoku' | 'go', nav: Navigate): void {
+  store(LAST_GAME_KEY, g);
+  nav(g === 'go' ? '/go' : '/');
+}
+
 /** 首页顶部"五子棋 | 围棋"切换 */
 export function gameSwitch(current: 'gomoku' | 'go', nav: Navigate): HTMLElement {
   const item = (g: 'gomoku' | 'go', text: string, path: string) =>
@@ -187,7 +193,7 @@ export function lastGameCard(game: 'gomoku' | 'go', nav: Navigate): HTMLElement 
 }
 
 /** 第一次来：一句话规则加一张小图 */
-function introCard(): HTMLElement {
+function introCard(nav: Navigate): HTMLElement {
   const b = new BoardView(7, { still: true });
   const stones = new Uint8Array(49);
   const row = [22, 23, 24, 25, 26];
@@ -200,7 +206,7 @@ function introCard(): HTMLElement {
     'div',
     { class: 'go-intro' },
     h('span', { class: 'go-intro-art', 'aria-hidden': 'true' }, b.el),
-    h('span', { class: 'go-intro-text' }, h('b', { text: t('introTitle') }), h('span', { text: t('introText') })),
+    h('span', { class: 'go-intro-text' }, h('b', { text: t('introTitle') }), h('span', null, t('introText'), ' ', h('button', { type: 'button', class: 'text-btn go-rules', text: t('lessonsLink'), on: { click: () => nav('/learn/gomoku/1') } }))),
   );
 }
 
@@ -385,7 +391,7 @@ export class HomeScreen implements Screen {
       [
         // 副标题写现在的设置：点这一行就按它开始
         { id: 'ai', no: no[0], art: () => modeArt('ai', this.ai.color === 'white' ? 'w' : 'b'), title: t('playAI'), sub: () => `${levelName(this.ai.level)} · ${this.colorShort(this.ai.color)}`, panel: () => this.aiPanel(), onGo: () => this.startAI() },
-        { id: 'match', no: no[1], art: () => modeArt('match'), title: t('quickMatch'), sub: () => `${tcLabel(this.matchTc)} · ${t('ruleRenju')}`, panel: () => this.matchPanel(), onGo: () => this.startMatch() },
+        { id: 'match', no: no[1], art: () => modeArt('match'), title: t('quickMatch'), sub: () => t('matchSub', { tc: this.matchTc === 'none' ? tcLabel('none') : t('tcEach', { m: this.matchTc.split('+')[0] }) }), panel: () => this.matchPanel(), onGo: () => this.startMatch() },
         {
           id: 'friend',
           no: no[2],
@@ -429,7 +435,7 @@ export class HomeScreen implements Screen {
         }),
       ),
       h('section', { class: 'hero' }, h('h1', { class: zh ? 'brush' : 'brush en', text: t('appName') }), h('p', { class: 'tagline', text: t('taglineShort') })),
-      this.resumeCard() ?? lastGameCard('gomoku', this.nav) ?? introCard(),
+      this.resumeCard() ?? lastGameCard('gomoku', this.nav) ?? introCard(this.nav),
       this.modes.el,
       tabBar('play', this.nav),
     );

@@ -5363,3 +5363,21 @@ a.btn[aria-disabled='true'] {
 .pz-explain .review-bar {
   margin-top: 8px;
 }
+
+/* 手机做题页：步骤、讲解和按钮紧跟在棋盘下面，不沉到屏幕底、不贴边 */
+@media (max-width: 767px) {
+  .puzzle .game-body > .side-col {
+    justify-content: flex-start;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+}
+
+/* 说明文字后面的"看规则""五课学会"：两个挨着时隔开，手指点得准 */
+.go-rules {
+  margin-left: 4px;
+  padding: 4px 2px;
+}
+
+.go-rules + .go-rules {
+  margin-left: 8px;
+}
