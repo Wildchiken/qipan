@@ -5454,3 +5454,8 @@ a.btn[aria-disabled='true'] {
   font-size: 20px;
   letter-spacing: 0;
 }
+
+/* 数地盘那一课：卡片里的按钮 */
+.learn-task .btn-row {
+  margin-top: 12px;
+}

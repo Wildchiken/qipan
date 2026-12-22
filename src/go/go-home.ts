@@ -193,7 +193,8 @@ export class GoHome implements Screen {
           'div',
           { class: 'go-first-row' },
           h('button', { type: 'button', class: 'btn seal-btn', 'data-action': knows ? 'first-go' : 'first-capture', text: t(knows ? 'goNextPlay' : 'goFirstPlay'), on: { click: () => this.playFirst(knows) } }),
-          this.link(t('lessonsLink'), '/learn/go/1'),
+          // 会提子的人直接从围地学起
+          knows ? this.link(t('goAreaLessons'), '/learn/go/6') : this.link(t('goLessonsLink'), '/learn/go/1'),
         ),
       ),
     );
@@ -208,7 +209,7 @@ export class GoHome implements Screen {
   /** 吃子小页：一句话写清怎么算赢 */
   private captureHow(): HTMLElement {
     this.howEl.textContent = t('goHowCapture', { n: this.st.target });
-    return h('section', { class: 'go-which' }, h('p', { class: 'go-how' }, this.howEl, ' ', this.link(t('goRulesLink'), '/rules/go'), ' ', this.link(t('lessonsLink'), '/learn/go/1')));
+    return h('section', { class: 'go-which' }, h('p', { class: 'go-how' }, this.howEl, ' ', this.link(t('goRulesLink'), '/rules/go'), ' ', this.link(t('goLessonsLink'), '/learn/go/1')));
   }
 
   /** 列表下面一行：吃子的入口和规则 */

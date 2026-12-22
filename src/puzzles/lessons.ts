@@ -1,5 +1,5 @@
-// 新手教程：五子棋、吃子围棋各五课。每课一段说明，加一个动手的局面。
-// 局面都用测试验证过（tests/lessons.test.ts）：答案唯一，或者列出的点都对。
+// 新手教程：五子棋五课，围棋八课（前五课提子，后三课围地、做活、数地盘）。每课一段说明，加一个动手的局面。
+// 局面都用测试验证过（tests/puzzles.test.ts）：答案唯一，或者列出的点都对。
 // 坐标写法和棋谱一致：列字母跳过 I，行从下往上数。
 
 import type { PuzzleGame } from './data.ts';
@@ -23,14 +23,21 @@ export interface Lesson {
   /**
    * point：点对一个点就算过（accept 里任意一个）；做对后白棋可以应一手 reply 给你看
    * puzzle：一道小题，按题目页的规则走（五子棋连续冲四 / 吃掉 target 那块棋），steps 手之内
+   * count：数地盘。先点"停一手"，电脑数好以后选谁赢
    */
-  mode: 'point' | 'puzzle';
+  mode: 'point' | 'puzzle' | 'count';
   accept?: string[];
   reply?: string;
   steps?: number;
   target?: string;
   /** 局面上先圈出来的点（虚线圈） */
   ring?: string[];
+  /** 做对以后圈出来的点 */
+  after?: string[];
+  /** 做对以后标出双方的地盘 */
+  territory?: boolean;
+  /** 数地盘时的死子 */
+  dead?: string[];
 }
 
 const LETTERS = 'ABCDEFGHJKLMNOPQRST';
@@ -130,7 +137,7 @@ export const LESSONS: Record<PuzzleGame, Lesson[]> = {
         en: 'The empty points right next to a stone (up, down, left, right) are its "liberties". Fill all of them and the stone is captured and removed.',
       },
       task: { zh: '标红的白子只剩一口气了，下在那里把它提掉。', en: 'The marked white stone has one liberty left. Play there to capture it.' },
-      done: { zh: '提掉了。吃子棋里先吃够约定子数的一方赢。', en: 'Captured. In capture Go, the first to capture the agreed number wins.' },
+      done: { zh: '提掉了。下"吃子"时，先吃够约定子数的一方赢。', en: 'Captured. In capture Go, the first to capture the agreed number wins.' },
       size: 9,
       b: ['D5', 'F5', 'E6'],
       w: ['E5'],
@@ -201,6 +208,53 @@ export const LESSONS: Record<PuzzleGame, Lesson[]> = {
       mode: 'puzzle',
       steps: 4,
       target: 'D5',
+    },
+    {
+      kicker: { zh: '第六课 · 围地', en: 'Lesson 6 · Territory' },
+      title: { zh: '围住的地方大，就赢', en: 'The bigger area wins' },
+      body: {
+        zh: '下围棋不是比谁吃得多，是比谁占的地方大。用自己的子圈住一片空点，这片就是你的地，圈的时候别留口子。',
+        en: 'Go is not about who captures more, but who holds more of the board. Fence off empty points with your stones and they are yours — as long as the fence has no gap.',
+      },
+      task: { zh: '左边快圈好了，还差一个口子。下在那里堵上，不然白棋会钻进来。', en: 'The left side is almost fenced off. Close the last gap before White slips in.' },
+      done: { zh: '堵上了。黑色小方块的地方都归黑棋，白色小方块的地方归白棋。边界定了，就去别处围更大的。', en: 'Closed. Points with black squares belong to Black, white squares to White. Once a border is settled, look for a bigger area elsewhere.' },
+      size: 9,
+      b: ['E9', 'E8', 'E7', 'E6', 'E5', 'E4', 'E3', 'E2'],
+      w: ['F9', 'F8', 'F7', 'F6', 'F5', 'F4', 'F3', 'F2', 'F1'],
+      mode: 'point',
+      accept: ['E1'],
+      territory: true,
+    },
+    {
+      kicker: { zh: '第七课 · 两只眼', en: 'Lesson 7 · Two eyes' },
+      title: { zh: '两只眼就是活棋', en: 'Two eyes live' },
+      body: {
+        zh: '被围住的棋，里面留着的空点叫"眼"。有两只分开的眼就是活棋：对方一次只能下一只，下进去自己没有气，所以两只都下不了。只有一只眼，最后会被提掉。',
+        en: 'An empty point kept inside a surrounded group is an "eye". Two separate eyes make it alive: the opponent can only fill one at a time, and a stone played there has no liberties. With one eye it is captured in the end.',
+      },
+      task: { zh: '黑棋被围在边上，里面有三个空点。下在哪里，能分成两只眼？', en: 'Black is surrounded on the edge with three empty points inside. Where do you play to split them into two eyes?' },
+      done: { zh: '圈出来的两点就是两只眼，白棋哪个都下不进去，这块棋活了。要是让白棋先占到中间，它就死了。', en: 'The two circled points are eyes. White cannot play in either, so the group lives. If White had taken the middle first, it would be dead.' },
+      size: 9,
+      b: ['D2', 'E2', 'F2', 'C2', 'G2', 'C1', 'G1'],
+      w: ['B1', 'B2', 'B3', 'C3', 'D3', 'E3', 'F3', 'G3', 'H3', 'H2', 'H1'],
+      mode: 'point',
+      accept: ['E1'],
+      after: ['D1', 'F1'],
+    },
+    {
+      kicker: { zh: '第八课 · 数地盘', en: 'Lesson 8 · Counting' },
+      title: { zh: '没处可争就停一手', en: 'Nothing left? Pass' },
+      body: {
+        zh: '边界都定了，再下也多不出地，就点"停一手"。两边连着各停一手，这盘就下完了，电脑会帮你数：自己的子加上围住的空点，谁多谁赢。黑棋先下占便宜，所以白棋要多算 7.5。',
+        en: 'When every border is settled and no move gains anything, pass. Two passes in a row end the game and the board is counted for you: stones plus surrounded points, more wins. Black moved first, so White gets an extra 7.5.',
+      },
+      task: { zh: '这盘的边界都定了。点"停一手"。', en: 'Every border here is settled. Tap "Pass".' },
+      done: { zh: '黑棋赢。C4 那颗白子跑不出去也做不出两只眼，算死子，那个点归黑棋。可以去下一盘真的了。', en: 'Black wins. The white stone at C4 can neither escape nor make two eyes, so it is dead and the point is Black’s. Time for a real game.' },
+      size: 9,
+      b: ['D9', 'D8', 'D7', 'E7', 'E6', 'F6', 'F5', 'E4', 'F4', 'E3', 'E2', 'E1', 'B5', 'C6', 'B3'],
+      w: ['E9', 'E8', 'F8', 'F7', 'G7', 'G6', 'G5', 'G4', 'F3', 'G3', 'F2', 'F1', 'C4'],
+      mode: 'count',
+      dead: ['C4'],
     },
   ],
 };

@@ -1,9 +1,9 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { addDays, dayKey, dailyPuzzle, loadPuzzles, type Puzzle } from '../src/puzzles/data.ts';
 import { DEFEND_DEPTH, ESCAPE_DEPTH, PuzzleSession } from '../src/puzzles/session.ts';
+import { KOMI, countArea, groupAt, isLegal, newGo, playGo } from '../src/go/rules.ts';
 import { LESSONS, at } from '../src/puzzles/lessons.ts';
 import { Engine } from '../src/ai/engine.ts';
-import { newGo } from '../src/go/rules.ts';
 import { captureFirstMoves, captureSteps } from '../src/go/capture-search.ts';
 import altTable from '../src/puzzles/gomoku-alt.json';
 import { lastWeek, markSolved, streak } from '../src/store/puzzles.ts';
@@ -152,9 +152,47 @@ describe('连续天数', () => {
 });
 
 describe('教程', () => {
-  it('两种棋各五课', () => {
+  it('五子棋五课，围棋八课', () => {
     expect(LESSONS.gomoku).toHaveLength(5);
-    expect(LESSONS.go).toHaveLength(5);
+    expect(LESSONS.go).toHaveLength(8);
+  });
+
+  const goBoard = (l: (typeof LESSONS.go)[number], extra: string[] = []) => {
+    const s = newGo(l.size);
+    for (const x of [...l.b, ...extra]) s.board[at(x, l.size)] = 1;
+    for (const x of l.w) s.board[at(x, l.size)] = 2;
+    return s;
+  };
+
+  it('围地：堵上口子以后没有公共点，两边的地都算得清', () => {
+    const l = LESSONS.go[5];
+    const open = countArea(goBoard(l).board, l.size, [], KOMI);
+    const shut = countArea(goBoard(l, l.accept).board, l.size, [], KOMI);
+    expect(shut.black + shut.white).toBe(81);
+    expect(shut.black).toBeGreaterThan(open.black);
+  });
+
+  it('两只眼：答案下完白棋两只眼都下不进去；下别处就被点死', () => {
+    const l = LESSONS.go[6];
+    const eyes = l.after!.map((x) => at(x, l.size));
+    const alive = goBoard(l, l.accept);
+    alive.toMove = 2;
+    for (const e of eyes) expect(isLegal(alive, e)).toBe(false);
+    // 黑棋下在旁边，白棋占中间：黑棋提不掉它、自己也只剩一只眼
+    for (const e of l.after!) {
+      const s = goBoard(l, [e]);
+      s.toMove = 2;
+      playGo(s, at(l.accept![0], l.size));
+      expect(s.board[at(l.accept![0], l.size)]).toBe(2);
+      const g = groupAt(s.board, l.size, at(e, l.size));
+      expect(g.libs).toHaveLength(1);
+    }
+  });
+
+  it('数地盘：没有公共点，死子去掉以后黑棋赢', () => {
+    const l = LESSONS.go[7];
+    const c = countArea(goBoard(l).board, l.size, l.dead!.map((x) => at(x, l.size)), KOMI);
+    expect([c.black, c.white, c.margin]).toEqual([46, 35, 3.5]);
   });
 
   it('点一个点的课：答案点是空的', () => {

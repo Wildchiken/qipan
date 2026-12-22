@@ -11,6 +11,7 @@ import { LESSONS, at, type Lesson, type Text } from '../puzzles/lessons.ts';
 import { RULES } from '../puzzles/rules-text.ts';
 import { PuzzleSession } from '../puzzles/session.ts';
 import type { PuzzleGame } from '../puzzles/data.ts';
+import { KOMI, countArea, type AreaCount } from '../go/rules.ts';
 import { goBack, type Navigate, type Screen } from '../modes/types.ts';
 
 const tx = (x: Text) => (getLang() === 'zh' ? x.zh : x.en);
@@ -56,6 +57,8 @@ export class LessonScreen implements Screen {
   private msg = '';
   private wrongAt = -1;
   private taken: { idx: number; color: 1 | 2 }[] = [];
+  /** 数地盘的课：已经停了一手，电脑数好了 */
+  private counted = false;
   private timers: number[] = [];
 
   constructor(
@@ -86,6 +89,7 @@ export class LessonScreen implements Screen {
     this.ok = false;
     this.msg = '';
     this.taken = [];
+    this.counted = false;
     this.render();
   }
 
@@ -110,6 +114,11 @@ export class LessonScreen implements Screen {
     // 下错的那颗子还没收：直接收掉，不让人等
     this.wrongAt = -1;
     const l = this.lesson;
+    if (l.mode === 'count') {
+      this.msg = t('learnNoGain');
+      this.render();
+      return;
+    }
     if (l.mode === 'point') {
       if (this.stones[idx]) return;
       if (!(l.accept ?? []).some((x) => at(x, l.size) === idx)) return this.wrong(idx);
@@ -137,19 +146,58 @@ export class LessonScreen implements Screen {
     this.render();
   }
 
+  private area(): AreaCount {
+    const l = this.lesson;
+    return countArea(this.stones, l.size, (l.dead ?? []).map((x) => at(x, l.size)), KOMI);
+  }
+
+  private pass(): void {
+    this.counted = true;
+    this.msg = '';
+    this.render();
+  }
+
+  /** 看着数好的地盘说谁赢 */
+  private judge(black: boolean): void {
+    if (black !== this.area().margin > 0) {
+      this.msg = t('learnRecount');
+      this.render();
+      return;
+    }
+    this.ok = true;
+    this.msg = '';
+    this.render();
+    playResult('win');
+  }
+
+  /** 数地盘的课：说明下面的按钮 */
+  private countButtons(): HTMLElement {
+    const btn = (action: string, text: string, go: () => void, cls = 'line-btn') => h('button', { type: 'button', class: `btn ${cls}`, 'data-action': action, text, on: { click: go } });
+    return h(
+      'div',
+      { class: 'btn-row' },
+      ...(this.counted ? [btn('black-wins', t('blackWins'), () => this.judge(true)), btn('white-wins', t('whiteWins'), () => this.judge(false))] : [btn('pass', t('goPass'), () => this.pass(), 'seal-btn')]),
+    );
+  }
+
   private render(): void {
     const l = this.lesson;
+    const counting = l.mode === 'count';
+    const area = (l.territory && this.ok) || this.counted ? this.area() : null;
     const count = this.lessons.length;
     const k = this.lessons.indexOf(l);
-    const notes: BoardNote[] = this.ok || this.session?.moves.length ? [] : (l.ring ?? []).map((x) => ({ idx: at(x, l.size), kind: 'ring', label: '' }));
+    const rings = this.ok ? l.after : this.session?.moves.length ? [] : l.ring;
+    const notes: BoardNote[] = (rings ?? []).map((x) => ({ idx: at(x, l.size), kind: 'ring', label: '' }));
     const stones = this.stones.slice();
     if (this.wrongAt >= 0) stones[this.wrongAt] = 1;
     this.board.update({
       stones,
       last: this.wrongAt >= 0 ? this.wrongAt : this.last,
       fresh: this.wrongAt >= 0 ? this.wrongAt : this.last,
-      turn: this.ok ? null : 1,
+      turn: this.ok || this.counted ? null : 1,
       notes,
+      territory: area?.owner ?? null,
+      dead: this.counted ? (l.dead ?? []).map((x) => at(x, l.size)) : null,
       atari: this.session && this.game === 'go' ? this.session.targetStones() : null,
       taken: this.taken,
     });
@@ -174,8 +222,9 @@ export class LessonScreen implements Screen {
           'section',
           { class: 'learn-task' },
           h('p', { class: 'learn-task-title', text: t('learnTry') }),
-          h('p', { text: tx(l.task) }),
+          h('p', { text: this.counted && area ? t('learnCounted', { b: area.black, w: area.white, k: KOMI, s: area.white + KOMI }) : tx(l.task) }),
           this.msg ? h('p', { class: 'learn-msg', role: 'status', text: this.msg }) : null,
+          counting ? this.countButtons() : null,
         );
     this.el.replaceChildren(
       h('header', { class: 'learn-head' }, close, bar, h('span', { class: 'learn-count', text: `${k + 1} / ${count}` })),
