@@ -262,7 +262,7 @@ export async function drawShareImage(src: GameSource, url: string): Promise<HTML
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
   ctx.font = `${zh ? 148 : 96}px ${zh ? BRUSH : SERIF}`;
-  ctx.fillText(src.go ? (src.go.target === 0 ? t('goFullTitle') : t('goTitle')) : t('imgTitle'), 96, 214);
+  ctx.fillText(src.go ? (src.go.target === 0 ? t('gameGo') : t('goTitle')) : t('imgTitle'), 96, 214);
 
   // 黑方 执黑 对 白方 执白
   const b = sideName(src, BLACK);

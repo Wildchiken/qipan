@@ -63,7 +63,7 @@ export class SharedMode implements Screen {
       title: `${t('sharedGame')} · ${sideName(src, BLACK)} ${t('imgVs')} ${sideName(src, WHITE)}`,
       subtitle: go ? goSubtitle(go.size, go.target) : src.rule === 'renju' ? t('ruleRenju') : undefined,
       positionAt: go ? goReplayPosition(src.moves, go.size, src.dead) : undefined,
-      docTitle: go ? `${t('sharedGame')} · ${go.target === 0 ? t('goFullTitle') : t('goTitle')}` : undefined,
+      docTitle: go ? `${t('sharedGame')} · ${go.target === 0 ? t('gameGo') : t('goTitle')}` : undefined,
       moves: src.moves,
       result: r ?? { winner: 0, reason: 'draw' },
       resultText: text || t('sharedGame'),

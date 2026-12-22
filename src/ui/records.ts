@@ -22,7 +22,7 @@ export function recordTitle(r: GameRecord): string {
 
 /** 联机棋谱的规则和时限：职业规则 · 3+2；自由规则不计时的老棋谱返回空 */
 export function recordRuleText(r: GameRecord): string {
-  if (r.game === 'go' && r.go) return `${r.go.target === 0 ? t('goFullTitle') : t('goTitle')} · ${t('goSizeName', { n: r.go.size })}`;
+  if (r.game === 'go' && r.go) return `${r.go.target === 0 ? t('gameGo') : t('goTitle')} · ${t('goSizeName', { n: r.go.size })}`;
   if (r.mode !== 'online') return '';
   const parts: string[] = [];
   if (r.rule === 'renju') parts.push(t('ruleRenju'));

@@ -2,6 +2,7 @@
 // 所以关掉页面再打开同一个链接，还是原来的座位。
 // 规则、计时、Swap2 都由服务器判定（src/shared/room-logic.ts），这里只负责显示和发操作。
 
+import { goHomePath } from '../go/go-mode.ts';
 import { t, type Key } from '../i18n.ts';
 import { BLACK, WHITE, colorOfMove, forbiddenPoints, legalFor, replay, type Color, type Rule } from '../game/rules.ts';
 import {
@@ -30,7 +31,7 @@ import { playerId, randomId, saveRating } from '../store/player.ts';
 import { h } from '../ui/dom.ts';
 import { SIZE } from '../game/rules.ts';
 import { KOMI, PASS, groupAt, countArea, isFull, isLegal, type GoCfg } from '../go/rules.ts';
-import { GoTimeline, ghostHint, goSubtitle, marginText, takeStampText } from '../go/view.ts';
+import { GoTimeline, ghostHint, goGameTitle, goWinText, marginText, takeStampText } from '../go/view.ts';
 import { KataClient } from '../go/katago/client.ts';
 import { playJoin } from '../ui/sound.ts';
 
@@ -186,9 +187,13 @@ export class OnlineMode implements Screen {
     if (size === this.boardSize) return;
     this.screen?.dispose();
     this.boardSize = size;
-    this.screen = new GameScreen({ onPlay: (i) => this.play(i), onBack: () => this.nav(this.goCfg ? '/go' : '/'), nav: this.nav, size });
+    this.screen = new GameScreen({ onPlay: (i) => this.play(i), onBack: () => this.nav(this.homePath), nav: this.nav, size });
     if (size !== SIZE) this.screen.el.classList.add('go');
     this.el.replaceChildren(this.screen.el);
+  }
+
+  private get homePath(): string {
+    return this.goCfg ? goHomePath(this.goCfg.target) : '/';
   }
 
   private get goCfg(): GoCfg | null {
@@ -541,7 +546,7 @@ export class OnlineMode implements Screen {
     else if (this.conn === 'retrying')
       notice =
         this.retry > 4
-          ? { text: t('roomError'), error: t('errBrushNet'), actions: [{ id: 'retry', label: t('retry'), primary: true, onClick: () => location.reload() }, { id: 'home', label: t('home'), onClick: () => this.nav(this.goCfg ? '/go' : '/') }] }
+          ? { text: t('roomError'), error: t('errBrushNet'), actions: [{ id: 'retry', label: t('retry'), primary: true, onClick: () => location.reload() }, { id: 'home', label: t('home'), onClick: () => this.nav(this.homePath) }] }
           : { text: t('reconnecting') };
     else if (gone)
       notice = {
@@ -668,19 +673,19 @@ export class OnlineMode implements Screen {
       const tc = v.cfg.tc ?? 'none';
       endActions.push({ id: 'match-again', label: t('quickMatch'), primary: endActions.length === 0, onClick: () => this.nav(`/match?tc=${encodeURIComponent(tc)}`) });
     }
-    endActions.push({ id: 'home', label: t('home'), onClick: () => this.nav(go ? '/go' : '/') });
+    endActions.push({ id: 'home', label: t('home'), onClick: () => this.nav(this.homePath) });
 
     const waiting = !!v && !!seat && !v.seated[otherSeat(seat)];
     const kind = this.isMatch ? 'match' : (v?.cfg.kind ?? 'friend');
-    let title = kind === 'match' ? t('quickMatch') : go ? `${t(full ? 'goFullTitle' : 'goTitle')} · ${t('playFriend')}` : t('playFriend');
+    let title = kind === 'match' ? t('quickMatch') : go ? goGameTitle(go.size, go.target) : t('playFriend');
     if (v && v.game > 1) title += ` · ${t('gameN', { n: v.game })}`;
     const score = v && (v.game > 1 || v.score.black || v.score.white) ? `${v.score[bottomSeat]} : ${v.score[topSeat]}` : undefined;
     const rule = v?.cfg.rule ?? this.setup.rule ?? 'free';
 
     const vm: GameViewModel = {
       title,
-      subtitle: gone ? undefined : go ? goSubtitle(go.size, go.target) : cfgText(rule, v ? v.cfg.tc : (this.setup.tc ?? null)),
-      docTitle: `${this.call ? `【${this.call}】` : ''}${title} · ${t(go ? 'gameGo' : 'siteName')}`,
+      subtitle: gone ? undefined : go ? goWinText(go.target) : cfgText(rule, v ? v.cfg.tc : (this.setup.tc ?? null)),
+      docTitle: `${this.call ? `【${this.call}】` : ''}${title} · ${t('siteName')}`,
       startTip: go ? t(full ? 'goFullTip' : 'goTip') : undefined,
       positionAt: tl
         ? (n) => {

@@ -10,15 +10,21 @@ export function goLevelName(level: number): string {
 }
 
 export function goSubtitle(size: number, target: number): string {
-  return target ? t('goSub', { size, n: target }) : fullSubtitle(size);
+  return `${t('goSizeName', { n: size })} · ${goWinText(target)}`;
+}
+
+/** 对局页、列表里的名字："围棋 · 9 路"、"吃子 · 9 路" */
+export function goGameTitle(size: number, target: number): string {
+  return `${t(target ? 'goTitle' : 'gameGo')} · ${t('goSizeName', { n: size })}`;
+}
+
+/** 怎么算赢（名字里已经写了几路） */
+export function goWinText(target: number): string {
+  return target ? t('goWin', { n: target }) : t('fullWin');
 }
 
 export function fullLevelName(level: number): string {
   return t(`fullLevel${level}` as Key);
-}
-
-export function fullSubtitle(size: number): string {
-  return t('fullSub', { size });
 }
 
 /** 数子赢了几目：3.5 → "3.5 目" */

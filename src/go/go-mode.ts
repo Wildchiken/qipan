@@ -30,17 +30,16 @@ import {
   type GoCfg,
   type GoSize,
 } from './rules.ts';
-import { GoTimeline, fullLevelName, fullSubtitle, ghostHint, goLevelName, goSubtitle, marginText, takeStampText } from './view.ts';
+import { GoTimeline, fullLevelName, ghostHint, goGameTitle, goLevelName, goWinText, marginText, takeStampText } from './view.ts';
 
 const NO_HINT = -2;
 
 export type GoKind = 'ai' | 'local';
-export type GoRule = 'capture' | 'full';
 
 export interface GoSettings extends GoCfg {
   level: GoLevel;
-  /** 首页选的是吃子还是完整围棋 */
-  rule: GoRule;
+  /** 下过正式的围棋：首页不再把吃子放在最上面 */
+  played: boolean;
   fullSize: GoSize;
   fullLevel: FullLevel;
 }
@@ -71,14 +70,15 @@ interface SavedGoGame {
 const FULL_SIZES_OK = (v: unknown): v is GoSize => v === 9 || v === 13 || v === 19;
 
 export function loadGoSettings(): GoSettings {
-  const s = readJSON<Partial<GoSettings>>(SETTINGS_KEY);
+  // rule 是旧版存的：选过"完整围棋"
+  const s = readJSON<Partial<GoSettings> & { rule?: string }>(SETTINGS_KEY);
   return {
     size: s?.size === 7 || s?.size === 9 ? s.size : DEFAULT_GO.size,
     target: isGoTarget(s?.target) ? s.target : DEFAULT_GO.target,
     level: isGoLevel(s?.level) ? s.level : 1,
-    rule: s?.rule === 'full' ? 'full' : 'capture',
+    played: s?.played === true || s?.rule === 'full',
     fullSize: FULL_SIZES_OK(s?.fullSize) ? s.fullSize : 9,
-    fullLevel: isFullLevel(s?.fullLevel) ? s.fullLevel : 2,
+    fullLevel: isFullLevel(s?.fullLevel) ? s.fullLevel : 1,
   };
 }
 
@@ -86,9 +86,14 @@ export function saveGoSettings(s: GoSettings): void {
   writeJSON(SETTINGS_KEY, s);
 }
 
+/** 从对局页返回到哪：下过正式围棋的人，吃子有自己的小页 */
+export function goHomePath(target: number): string {
+  return target && loadGoSettings().played ? '/go/capture' : '/go';
+}
+
 /** 从首页开始新的一盘：记住选项，丢掉旧对局 */
 export function startNewGoGame(kind: GoKind, s: GoSettings, full: boolean): void {
-  saveGoSettings({ ...s, rule: full ? 'full' : 'capture' });
+  saveGoSettings({ ...s, played: s.played || full });
   removeKey(gameKey(kind, full));
 }
 
@@ -180,7 +185,7 @@ export class GoMode implements Screen {
     this.result = this.computeResult();
     this.ai = kind === 'ai' && !full ? new WorkerClient<GoAIRequest>(() => new Worker(new URL('./ai-worker.ts', import.meta.url), { type: 'module' })) : null;
     this.kata = full ? new KataClient() : null;
-    this.screen = new GameScreen({ onPlay: (i) => this.play(i), onBack: () => nav('/go'), nav, size: this.cfg.size });
+    this.screen = new GameScreen({ onPlay: (i) => this.play(i), onBack: () => nav(goHomePath(this.cfg.target)), nav, size: this.cfg.size });
     this.el = this.screen.el;
     this.el.classList.add('go');
     // 存档停在"双方都停了一手"但还没开始点死子：现在开始
@@ -654,7 +659,7 @@ export class GoMode implements Screen {
       if (again) notice = { text: again };
     }
 
-    const title = ai ? `${this.full ? t('goFullTitle') : t('goTitle')} · ${this.levelName()}` : `${this.full ? t('goFullTitle') : t('goTitle')} · ${t('playLocal')}`;
+    const title = goGameTitle(this.cfg.size, this.cfg.target);
     const final = !!(r && this.dead);
     const game = this.full ? 'full' : 'capture';
     const max = this.full ? FULL_LEVELS.length : GO_LEVELS.length;
@@ -663,9 +668,9 @@ export class GoMode implements Screen {
     const coach = r && ai && r.winner === this.aiColor ? this.coach.card(game, this.moves, this.cfg.size, this.human) : null;
     const vm: GameViewModel = {
       title,
-      subtitle: this.full ? fullSubtitle(this.cfg.size) : goSubtitle(this.cfg.size, this.cfg.target),
+      subtitle: goWinText(this.cfg.target),
       startTip: this.full ? t('goFullTip') : t('goTip'),
-      docTitle: `${title} · ${t('gameGo')}`,
+      docTitle: `${title} · ${t('siteName')}`,
       moves: this.moves,
       result: r,
       resultText,

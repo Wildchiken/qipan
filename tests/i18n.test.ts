@@ -8,7 +8,7 @@ describe('文字', () => {
   it('同一个占位符出现多次都替换', () => {
     setLang('en');
     expect(t('goSizeName', { n: 9 })).toBe('9×9');
-    expect(t('goSub', { size: 7, n: 3 })).toBe('7×7 · first to capture 3 wins');
+    expect(t('goWin', { n: 3 })).toBe('first to capture 3 wins');
     setLang('zh');
     expect(t('goSizeName', { n: 9 })).toBe('9 路');
   });

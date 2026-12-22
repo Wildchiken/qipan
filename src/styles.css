@@ -5381,3 +5381,70 @@ a.btn[aria-disabled='true'] {
 .go-rules + .go-rules {
   margin-left: 8px;
 }
+
+/* ---------- 围棋首页：新手卡片、底部一行 ---------- */
+
+.go-first {
+  align-items: flex-start;
+  padding: 12px 14px 12px 15px;
+  box-shadow: inset 3px 0 0 var(--seal);
+}
+
+.go-first-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.go-first-row .btn {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 15px;
+}
+
+.go-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 10px 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+/* 路数选择条盖在斜放的棋盘上时不透底 */
+.go-which .segmented {
+  background: var(--paper);
+}
+
+/* 吃子小页的返回箭头和正文左边对齐 */
+.go-home .home-top > .icon-btn {
+  margin-left: -10px;
+}
+
+.go-first-row {
+  flex-wrap: wrap;
+}
+
+.go-first-row .text-btn,
+.go-foot .text-btn {
+  white-space: nowrap;
+}
+
+/* 吃子小页的返回箭头和别的页一样在左边 */
+.go-home .home-top:has(> .icon-btn) {
+  justify-content: space-between;
+}
+
+@media (min-width: 1024px) {
+  .go-home .home-top:has(> .icon-btn) {
+    left: 44px;
+  }
+
+  .go-home .home-top > .icon-btn {
+    margin-left: 0;
+    transform: translateX(-54px);
+  }
+}

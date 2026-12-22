@@ -187,7 +187,7 @@ export class MeScreen implements Screen {
     const games: [AIGame, string, number, (l: number) => string][] = [
       ['gomoku', t('gameGomoku'), 5, levelName],
       ['capture', t('goTitle'), 3, goLevelName],
-      ['full', t('goFullTitle'), 4, fullLevelName],
+      ['full', t('gameGo'), 4, fullLevelName],
     ];
     const rows = games.flatMap(([game, title, max, name]) =>
       Array.from({ length: max }, (_, i) => ({ i: i + 1, s: levelStat(recs, game, i + 1) }))

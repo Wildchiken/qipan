@@ -86,6 +86,7 @@ function route(back: boolean): void {
   const rules = path.match(/^\/rules\/(gomoku|go)$/);
   if (path === '/') current = new HomeScreen(navigate);
   else if (path === '/go') current = new GoHome(navigate);
+  else if (path === '/go/capture') current = new GoHome(navigate, false);
   else if (path === '/go/ai') current = new GoMode(navigate, 'ai');
   else if (path === '/go/local') current = new GoMode(navigate, 'local');
   else if (path === '/go/full/ai') current = new GoMode(navigate, 'ai', true);
