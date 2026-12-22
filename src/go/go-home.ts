@@ -175,8 +175,9 @@ export class GoHome implements Screen {
     return h('button', { type: 'button', class: 'text-btn go-rules', text, on: { click: () => this.nav(path) } });
   }
 
-  /** 没下过围棋的人：先玩一盘吃子 */
+  /** 没下过围棋的人：先玩一盘吃子；玩过吃子的，下一步是 9 路围棋 */
   private firstCard(): HTMLElement {
+    const knows = listRecords().some((r) => r.go?.target);
     const b = new BoardView(5, { still: true });
     b.update({ stones: place(5, 'b3 c4 d3', 'c3'), last: -1, turn: null, atari: [12], libs: [17] });
     return h(
@@ -186,17 +187,22 @@ export class GoHome implements Screen {
       h(
         'div',
         { class: 'go-intro-text' },
-        h('b', { text: t('goFirst') }),
-        h('span', { text: t('goFirstSub') }),
-        h('div', { class: 'go-first-row' }, h('button', { type: 'button', class: 'btn seal-btn', 'data-action': 'first-capture', text: t('goFirstPlay'), on: { click: () => this.playFirst() } }), this.link(t('lessonsLink'), '/learn/go/1')),
+        h('b', { text: t(knows ? 'goNext' : 'goFirst') }),
+        h('span', { text: t(knows ? 'goNextSub' : 'goFirstSub') }),
+        h(
+          'div',
+          { class: 'go-first-row' },
+          h('button', { type: 'button', class: 'btn seal-btn', 'data-action': knows ? 'first-go' : 'first-capture', text: t(knows ? 'goNextPlay' : 'goFirstPlay'), on: { click: () => this.playFirst(knows) } }),
+          this.link(t('lessonsLink'), '/learn/go/1'),
+        ),
       ),
     );
   }
 
-  /** 新手的第一盘：9 路、先吃 5 子、最容易的电脑 */
-  private playFirst(): void {
-    startNewGoGame('ai', { ...this.st, ...DEFAULT_GO, level: 1 }, false);
-    this.nav('/go/ai');
+  /** 新手的第一盘：9 路、最容易的电脑；吃子是先吃 5 子 */
+  private playFirst(full: boolean): void {
+    startNewGoGame('ai', { ...this.st, ...DEFAULT_GO, level: 1, fullSize: 9, fullLevel: 1 }, full);
+    this.nav(full ? '/go/full/ai' : '/go/ai');
   }
 
   /** 吃子小页：一句话写清怎么算赢 */

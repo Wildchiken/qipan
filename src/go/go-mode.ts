@@ -14,7 +14,7 @@ import { WorkerClient } from '../ai/worker-client.ts';
 import type { GoAIRequest } from './ai-worker.ts';
 import { GO_LEVELS, isGoLevel, type GoLevel } from './ai.ts';
 import { KataClient } from './katago/client.ts';
-import { FULL_LEVELS, isFullLevel, type FullLevel } from './katago/engine.ts';
+import { FULL_LEVELS, HINT_LEVEL, isFullLevel, type FullLevel } from './katago/engine.ts';
 import {
   DEFAULT_GO,
   KOMI,
@@ -259,7 +259,7 @@ export class GoMode implements Screen {
     let lost = false;
     try {
       if (this.kata) {
-        const r = await this.kata.move(this.moves, this.cfg.size, 3, (a, b) => this.onProgress(my, a, b));
+        const r = await this.kata.move(this.moves, this.cfg.size, HINT_LEVEL, (a, b) => this.onProgress(my, a, b));
         if (!r) return;
         move = r.move;
         lost = !!r.resign;
@@ -685,6 +685,8 @@ export class GoMode implements Screen {
       endActions: [
         { id: 'again', label: t('rematch'), primary: true, onClick: () => this.newGame() },
         ...(step ? [{ id: 'level-step', label: t(step > this.level ? 'levelUpTo' : 'levelDownTo', { l: nameOf(step) }), onClick: () => this.newGame(step) }] : []),
+        // 赢了吃子、还没下过围棋：下一步是围棋
+        ...(!this.full && ai && r?.winner === this.human && !loadGoSettings().played ? [{ id: 'try-go', label: t('goTryFull'), onClick: () => this.nav('/go') }] : []),
         // 完整围棋下完可以复盘（吃子围棋没有）
         ...(this.full && r ? [{ ...fin.analysis, primary: false }] : []),
         fin.share,

@@ -20,6 +20,7 @@ import { PuzzleScreen } from './ui/puzzle-screen.ts';
 import { LessonScreen, RulesScreen } from './ui/learn.ts';
 import { ReplayMode } from './modes/replay-mode.ts';
 import { watchInstall } from './store/install.ts';
+import { guardTaps } from './ui/tap-guard.ts';
 import { applyTheme } from './store/settings.ts';
 import { LabScreen } from './ui/lab.ts';
 import { SharedMode } from './modes/shared-mode.ts';
@@ -33,6 +34,7 @@ import { playJoin } from './ui/sound.ts';
 import { sourceFromRecord, sourceFromShared } from './modes/game-source.ts';
 
 watchInstall();
+guardTaps();
 
 const app = document.getElementById('app')!;
 let current: Screen | null = null;

@@ -1,21 +1,30 @@
-// 完整围棋电脑的几档：入门、普通只凭网络的第一感（按概率抽，越低档越随意），进阶、高手再往下算。
+// 围棋电脑的几档：前三档凭网络的第一感（按概率抽），越低档掺的新手下法越多；后两档再往下算。
 // 也负责终局时估计死子。
 
 import { BLACK, type Color } from '../../game/rules.ts';
-import { PASS, cloneGo, playGo, newGo, type GoState } from '../rules.ts';
+import { PASS, cloneGo, neighbors, playGo, newGo, type GoState } from '../rules.ts';
+import { chooseGoMove } from '../ai.ts';
 import type { Net, NetEval } from './nn.ts';
 import { Search, samplePolicy, type Candidate } from './search.ts';
 import { goHistory, type LabResult, type Ply } from '../../lab/state.ts';
 
-export type FullLevel = 1 | 2 | 3 | 4;
-export const FULL_LEVELS: readonly FullLevel[] = [1, 2, 3, 4];
-export const isFullLevel = (v: unknown): v is FullLevel => v === 1 || v === 2 || v === 3 || v === 4;
+export type FullLevel = 1 | 2 | 3 | 4 | 5;
+export const FULL_LEVELS: readonly FullLevel[] = [1, 2, 3, 4, 5];
+export const isFullLevel = (v: unknown): v is FullLevel => FULL_LEVELS.includes(v as FullLevel);
+/** "提示"用哪一档 */
+export const HINT_LEVEL: FullLevel = 4;
 
-const LEVELS: Record<FullLevel, { kind: 'sample'; temperature: number; minProb: number } | { kind: 'search'; visits: number; timeMs: number }> = {
-  1: { kind: 'sample', temperature: 1.6, minProb: 0.004 },
-  2: { kind: 'sample', temperature: 0.8, minProb: 0.03 },
-  3: { kind: 'search', visits: 40, timeMs: 1500 },
-  4: { kind: 'search', visits: 400, timeMs: 3500 },
+/**
+ * slip：有多大机会不看网络，像刚学会规则的人那样下（只看眼前的提子和逃跑）。
+ * 网络的第一感就有业余高手的水平，不这样新手一盘也赢不了：
+ * 会提子、会逃跑的模拟新手对第 1 档约五五开，往上每一档都明显更强。
+ */
+export const LEVELS: Record<FullLevel, { kind: 'sample'; temperature: number; minProb: number; slip: number } | { kind: 'search'; visits: number; timeMs: number }> = {
+  1: { kind: 'sample', temperature: 1.6, minProb: 0.004, slip: 0.93 },
+  2: { kind: 'sample', temperature: 1.6, minProb: 0.004, slip: 0.6 },
+  3: { kind: 'sample', temperature: 1.2, minProb: 0.01, slip: 0.35 },
+  4: { kind: 'search', visits: 40, timeMs: 1500 },
+  5: { kind: 'search', visits: 400, timeMs: 3500 },
 };
 
 /** 从开局摆出每一手之后的局面 */
@@ -48,6 +57,12 @@ export async function chooseMove(net: Net, moves: readonly number[], size: numbe
     const ev = await net.evaluate(states.slice(-3), moves.slice(-5));
     // 对方停了一手：自己按网络估计已经赢了，或者网络也觉得没什么可下了，就跟着停，收场
     if (opponentPassed && (ev.lead > 0.5 || ev.policy[area] >= 0.15)) return { move: PASS };
+    if (random() < L.slip && ev.policy[area] < 0.3) {
+      const s = states[states.length - 1];
+      const easy = chooseGoMove(s, area, 1, random);
+      // 自己的眼不填，免得把活棋下死
+      if (easy >= 0 && neighbors(size)[easy].some((q) => s.board[q] !== s.toMove)) return { move: easy };
+    }
     let m = samplePolicy(ev, size, L.temperature, L.minProb, random);
     // 弱档也不要随手停一手：网络不太想停就接着下
     if (m === PASS && ev.policy[area] < 0.5 && !opponentPassed) m = bestNonPass(ev, area);

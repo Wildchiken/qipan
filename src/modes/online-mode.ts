@@ -389,7 +389,7 @@ export class OnlineMode implements Screen {
     const resume: ActionDef = { id: 'resume', label: t('goResume'), onClick: () => this.send({ t: 'resume' }) };
     if (!sc.rev) {
       const p = this.loading;
-      return { text: `${p === null ? t('goJudging') : t('kataLoading', { p: Math.round(p * 100) })} ${t('goPickHelp')}`, actions: [resume] };
+      return { text: `${p === null ? t('goJudging') : t('kataLoading', { p: Math.round(p * 100) })}`, actions: [resume] };
     }
     const s = sc.left === null ? 0 : Math.max(0, Math.ceil((sc.left - (Date.now() - this.receivedAt)) / 1000));
     if (sc.agreed[seat]) return { text: `${line}。${t('goAgreedMe', { s })}`, actions: [resume] };
@@ -518,6 +518,9 @@ export class OnlineMode implements Screen {
       if (rt) sub += ` · ${rt.r}`;
       if (seated && !isMe) sub += ` · ${v?.online[s] ? t('online') : t('offline')}`;
       const c = v?.clock;
+      // 吃子：右边的位置给了"已吃几子"，轮到谁、等朋友进来就写在名字下面
+      const tallied = !!go && !full && !!tl && !c;
+      if (tallied && status) sub = status;
       return {
         label: name,
         avatar: [...name][0],
@@ -530,7 +533,7 @@ export class OnlineMode implements Screen {
         clock: c ? { ms: c.left[s], at: this.receivedAt, running: playing && c.running === s } : null,
         bubble: this.bubbles[s]?.text ?? null,
         tally:
-          go && !full && tl && !c
+          tallied
             ? { n: Math.min(tl.last.captures[color], go.target), of: go.target, stone: color === BLACK ? WHITE : BLACK, near: !v?.result && go.target - tl.last.captures[color] === 1 }
             : null,
       };

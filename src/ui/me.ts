@@ -1,5 +1,6 @@
 // "我的"：昵称和本机设置。不注册，全部存在这台设备上。
 
+import { FULL_LEVELS } from '../go/katago/engine.ts';
 import { h } from './dom.ts';
 import { selectSeg } from './home.ts';
 import { icon } from './icons.ts';
@@ -187,7 +188,7 @@ export class MeScreen implements Screen {
     const games: [AIGame, string, number, (l: number) => string][] = [
       ['gomoku', t('gameGomoku'), 5, levelName],
       ['capture', t('goTitle'), 3, goLevelName],
-      ['full', t('gameGo'), 4, fullLevelName],
+      ['full', t('gameGo'), FULL_LEVELS.length, fullLevelName],
     ];
     const rows = games.flatMap(([game, title, max, name]) =>
       Array.from({ length: max }, (_, i) => ({ i: i + 1, s: levelStat(recs, game, i + 1) }))

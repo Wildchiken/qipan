@@ -5448,3 +5448,9 @@ a.btn[aria-disabled='true'] {
     transform: translateX(-54px);
   }
 }
+
+/* 英文字宽，标题小一号，不折行 */
+:root[lang='en'] .mode-title {
+  font-size: 20px;
+  letter-spacing: 0;
+}

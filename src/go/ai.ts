@@ -238,6 +238,8 @@ function easyMove(s: GoState, target: number, rng: () => number): number {
 
 export function chooseGoMove(s: GoState, target: number, level: GoLevel, rng: () => number = Math.random): number {
   if (level === 1) return easyMove(s, target, rng);
+  // 普通：没有谁被叫吃时，多半随手下，不然比入门一下子难太多
+  if (level === 2 && rng() < 0.75 && !allGroups(s.board, s.size).some((g) => g.libs.length === 1)) return easyMove(s, target, rng);
   if (level === 2) return searchMove(s, target, 2, 10, 400, rng);
   return searchMove(s, target, 6, 10, 1500, rng);
 }
