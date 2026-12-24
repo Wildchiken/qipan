@@ -40,6 +40,10 @@ export function recordSeal(r: GameRecord): { text: string; cls: string } {
   return { text: t(o === 'black' ? 'sealBlack' : 'sealWhite'), cls: 'stamp sm two' };
 }
 
+export function recordArt(r: GameRecord): SVGElement | HTMLElement {
+  return r.game === 'go' && r.go ? miniBoard(r.moves, r.go.size, replayGo(r.moves, r.go.size).board) : miniBoard(r.moves);
+}
+
 export class RecordsScreen implements Screen {
   readonly el = h('main', { class: 'page records' });
   private filter: Filter = 'all';
@@ -97,7 +101,7 @@ export class RecordsScreen implements Screen {
             },
           },
         },
-        h('span', { class: 'rec-art' }, r.game === 'go' && r.go ? miniBoard(r.moves, r.go.size, replayGo(r.moves, r.go.size).board) : miniBoard(r.moves)),
+        h('span', { class: 'rec-art' }, recordArt(r)),
         h('span', { class: 'rec-text' }, h('span', { class: 'rec-title', text: recordTitle(r) }), h('span', { class: 'rec-meta', text: meta })),
         h('span', { class: seal.cls, 'aria-label': seal.text, text: seal.text }),
       );

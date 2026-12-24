@@ -3,7 +3,8 @@
 // 两种棋只各自提供：怎么算、怎么画试下的局面、点评写什么。
 
 import { BoardView, type BoardNote } from './board.ts';
-import { h, s } from './dom.ts';
+import { h } from './dom.ts';
+import { Curve } from './curve.ts';
 import { icon } from './icons.ts';
 import { t } from '../i18n.ts';
 import { BLACK, WHITE, colorOfMove, coordName, type Color } from '../game/rules.ts';
@@ -43,7 +44,7 @@ export abstract class ReviewScreen<N extends ReviewNote> implements Screen {
   private settled = false;
   private readonly offSettings: () => void;
 
-  private readonly curveEl = h('section', { class: 'an-curve' });
+  private readonly curve = new Curve((k) => this.go(k));
   private readonly cardEl = h('section', { class: 'an-card', 'aria-live': 'polite' });
   private readonly stripEl = h('div', { class: 'an-strip' });
   private readonly navEl = h('nav', { class: 'an-nav', 'aria-label': t('analysis') });
@@ -72,7 +73,7 @@ export abstract class ReviewScreen<N extends ReviewNote> implements Screen {
         'div',
         { class: 'game-body' },
         h('div', { class: 'board-col' }, h('div', { class: 'board-wrap' }, this.board.el)),
-        h('div', { class: 'side-col' }, this.curveEl, this.cardEl, this.stripEl, this.navEl),
+        h('div', { class: 'side-col' }, this.curve.el, this.cardEl, this.stripEl, this.navEl),
       ),
       tabBar(src.analysisPath.startsWith('/records') ? 'records' : null, nav),
     );
@@ -196,44 +197,15 @@ export abstract class ReviewScreen<N extends ReviewNote> implements Screen {
   protected abstract occupied(idx: number): boolean;
 
   private renderCurve(): void {
-    const w = 342;
-    const hgt = 74;
     const n = this.total;
-    const xOf = (k: number) => (n ? (k / n) * w : 0);
-    const yOf = (p: number) => hgt - p * hgt;
-    const pts: [number, number][] = [];
-    if (this.startRate !== undefined) pts.push([0, yOf(this.startRate)]);
-    for (let k = 1; k <= n && this.notes[k - 1]; k++) pts.push([xOf(k), yOf(this.notes[k - 1].black)]);
-    const svg = s('svg', { viewBox: `0 0 ${w} ${hgt}`, class: 'an-curve-svg', role: 'img', 'aria-label': t('curveLabel'), preserveAspectRatio: 'none' });
-    svg.append(s('rect', { x: 0, y: 0, width: w, height: hgt, class: 'an-bg' }));
-    if (pts.length) {
-      const line = pts.map(([x, y]) => `L${x.toFixed(1)} ${y.toFixed(1)}`).join('');
-      svg.append(s('path', { d: `M0 ${hgt}${line}L${pts[pts.length - 1][0].toFixed(1)} ${hgt}Z`, class: 'an-area' }));
-    }
-    svg.append(s('line', { x1: 0, y1: hgt / 2, x2: w, y2: hgt / 2, class: 'an-mid' }));
-    // 失误的位置点一下朱砂
-    for (const nt of this.notes) if (nt && isBad(nt)) svg.append(s('circle', { cx: xOf(nt.n + 1), cy: yOf(nt.black), r: 2.6, class: 'an-dot' }));
-    const cx = xOf(this.at);
-    const cur = this.at === 0 ? this.startRate : this.notes[this.at - 1]?.black;
-    svg.append(s('line', { x1: cx, y1: 0, x2: cx, y2: hgt, class: 'an-cursor' }));
-    if (cur !== undefined) svg.append(s('circle', { cx, cy: yOf(cur), r: 4.5, class: 'an-knob' }));
-    const pick = (e: PointerEvent) => {
-      const r = this.curveEl.querySelector('svg')!.getBoundingClientRect();
-      if (r.width) this.go(Math.round(((e.clientX - r.left) / r.width) * n));
-    };
-    svg.addEventListener('pointerdown', (e) => {
-      // 每次重画都会换掉这张图，拖动要挂在不变的外框上
-      this.curveEl.setPointerCapture(e.pointerId);
-      pick(e);
+    this.curve.draw({
+      n,
+      at: this.at,
+      rate: [this.startRate, ...Array.from({ length: n }, (_, k) => this.notes[k]?.black)],
+      bad: this.notes.filter((nt) => nt && isBad(nt)).map((nt) => nt.n + 1),
+      top: [t('curveTop'), t('curveHint')],
+      bottom: [t('curveBottom'), this.done ? t('curveRange', { n }) : this.progressText()],
     });
-    this.curveEl.onpointermove = (e) => {
-      if (this.curveEl.hasPointerCapture(e.pointerId)) pick(e);
-    };
-    this.curveEl.replaceChildren(
-      h('div', { class: 'an-curve-top' }, h('span', { text: t('curveTop') }), h('span', { text: t('curveHint') })),
-      svg,
-      h('div', { class: 'an-curve-bottom' }, h('span', { text: t('curveBottom') }), h('span', { text: this.done ? t('curveRange', { n }) : this.progressText() })),
-    );
   }
 
   private renderCard(): void {

@@ -27,6 +27,7 @@
 - Play a friend: send a link and they join by opening it. Clocks, takebacks, draw offers and rematches; a third visitor watches.
 - Quick match: play a stranger, paired by a local rating, under renju rules (forbidden moves plus the Swap2 opening).
 - Game review: the computer marks good moves, doubtful moves and blunders, draws a win-rate curve, and lets you try alternatives from any move.
+- AI analysis: set up any position, or import a game (one you played, a share link, an SGF file or coordinates), drag along its win-rate curve and try other moves from any point. Works for full Go too.
 - Game links and share images: the whole game is encoded in the link. The server stores nothing, so links never expire.
 
 **Capture Go** (the beginner's way into Go: first to capture the agreed number of stones wins)

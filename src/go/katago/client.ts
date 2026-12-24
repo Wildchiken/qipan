@@ -10,9 +10,9 @@ export type Progress = (loaded: number, total: number) => void;
 type MoveReply = Extract<KataResponse, { type: 'move' }>;
 
 let shared: Worker | null = null;
+let seq = 0;
 
 export class KataClient {
-  private seq = 0;
   private pending = new Map<number, { resolve: (r: KataResponse) => void; progress?: Progress; step?: (s: GoStep) => void; lab?: (r: LabResult) => void }>();
   private onMsg = (e: MessageEvent<KataResponse>) => {
     const p = this.pending.get(e.data.id);
@@ -86,6 +86,17 @@ export class KataClient {
     if (r.type === 'error') throw new Error(r.message);
   }
 
+  /** AI 分析的胜率曲线：按 order 的次序估，每估完一个调一次 onStep */
+  async curve(plies: readonly Ply[], size: number, order: readonly number[], onStep: (s: GoStep) => void): Promise<void> {
+    const id = this.nextId();
+    this.alive.add(id);
+    const r = await this.send({ id, type: 'curve', plies: [...plies], size, order: [...order] }, undefined, (s) => {
+      if (this.alive.has(id)) onStep(s);
+    });
+    const live = this.alive.delete(id);
+    if (live && r.type === 'error') throw new Error(r.message);
+  }
+
   /** AI 分析：任意局面，边算边回调；被取消就不再回调 */
   async lab(plies: readonly Ply[], size: number, c: Color, onUpdate: (r: LabResult) => void, progress?: Progress): Promise<void> {
     const id = this.nextId();
@@ -100,17 +111,16 @@ export class KataClient {
   /** 还算数的请求（取消后回来的结果作废） */
   private alive = new Set<number>();
 
-  /** 几个页面共用一个线程：编号按时间递增，线程据此判断"这之前的都取消了" */
+  /** 几处共用一个线程：编号不能撞 */
   private nextId(): number {
-    return Date.now() * 1000 + (++this.seq % 1000);
+    return ++seq;
   }
 
   cancel(): void {
     // 正在想的那一手：让线程停下，回来的结果作废
     const ids = [...this.pending.keys()];
     if (!ids.length) return;
-    const max = Math.max(...ids);
-    shared?.postMessage({ id: max, type: 'cancel' } satisfies KataRequest);
+    shared?.postMessage({ id: 0, type: 'cancel', ids } satisfies KataRequest);
     for (const id of ids) this.alive.delete(id);
   }
 
