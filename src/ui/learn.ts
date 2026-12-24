@@ -3,7 +3,7 @@
 import { h } from './dom.ts';
 import { icon } from './icons.ts';
 import { BoardView, miniBoard, type BoardNote } from './board.ts';
-import { goHome } from './home.ts';
+import { goHome } from './controls.ts';
 import { tabBar } from './tabbar.ts';
 import { playCapture, playResult } from './sound.ts';
 import { getLang, t } from '../i18n.ts';
@@ -45,6 +45,7 @@ function lessonStones(l: Lesson): Uint8Array {
 }
 
 export class LessonScreen implements Screen {
+  readonly back = '/puzzles';
   readonly el = h('main', { class: 'page learn' });
   private readonly lessons: Lesson[];
   private readonly lesson: Lesson;
@@ -242,6 +243,8 @@ export class LessonScreen implements Screen {
 }
 
 export class RulesScreen implements Screen {
+  /** 从哪页点进来就回哪页，由 main.ts 填 */
+  back?: string;
   readonly el = h('main', { class: 'page rules' });
 
   constructor(

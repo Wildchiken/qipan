@@ -4,7 +4,7 @@
 
 export type PuzzleGame = 'gomoku' | 'go';
 export type PuzzleLevel = 1 | 2 | 3;
-/** vcf：连续冲四取胜；defend：挡住对方的连续冲四；capture：吃掉标红的子；escape：救出标红的子 */
+/** vcf：连续冲四取胜；defend：挡住对方的连续冲四；capture：吃掉圈起来的子；escape：救出圈起来的子 */
 export type PuzzleKind = 'vcf' | 'defend' | 'capture' | 'escape';
 
 /** 一章几题 */
@@ -73,6 +73,13 @@ function ladder<T extends RawGomoku>(raw: T[], game: PuzzleGame, extra: (p: T) =
 }
 
 let cache: Promise<Puzzle[]> | null = null;
+let ready: Puzzle[] | null = null;
+
+/** 已经读过的当场给，换页时棋盘一挂上就在，动画才接得住；没读过的等读完 */
+export function withPuzzles(ok: (all: Puzzle[]) => void, no: () => void): void {
+  if (ready) ok(ready);
+  else loadPuzzles().then((all) => ok((ready = all)), no);
+}
 
 export function loadPuzzles(): Promise<Puzzle[]> {
   cache ??= Promise.all([import('./gomoku.json'), import('./go.json'), import('./gomoku-alt.json')]).then(([g, c, a]) => [

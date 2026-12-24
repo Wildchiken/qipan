@@ -77,19 +77,20 @@ async function play(moves, gap) {
   for (const [x, y] of moves) { await js(`__tap(${x},${y}); return 1;`); await sleep(gap); }
 }
 await js(startLocal);
-await sleep(1200);
+// 先走近棋墩，再进棋盘
+await sleep(1900);
 await js(TAP + 'return 1;');
 let frame = 0;
 await send('Page.startScreencast', { format: 'png', everyNthFrame: 1, maxWidth: 780, maxHeight: 1688 });
 await sleep(800);
 await play(GAME, 750);
-await sleep(2600);
+await sleep(3600);
 await send('Page.stopScreencast');
 await sleep(300);
 writeFileSync(`${OUT}/frames/times.json`, JSON.stringify(casted));
 await shot('m-game-end-light.png');
 // 复盘分析
-await js(`[...document.querySelectorAll('.end-buttons button')].find(b=>/复盘|Analy/.test(b.textContent))?.click(); return 1;`);
+await js(`[...document.querySelectorAll('.finale button, .end-buttons button')].find(b=>/复盘|Analy/.test(b.textContent))?.click(); return 1;`);
 await sleep(5000);
 await js(`[...document.querySelectorAll('button')].find(b=>/败着/.test(b.textContent) && b.textContent.length < 20)?.click(); return 1;`);
 await sleep(800);
@@ -101,7 +102,7 @@ await go('/go');
 await js(`localStorage.setItem('qipan.lastGame','go'); return 1;`);
 await go('/go', 2500);
 await shot('m-go-home-dark.png');
-await js(`if (!document.querySelector('[data-action=start-go-ai]')) document.querySelector('[data-mode=go-ai]').click(); await new Promise(r=>setTimeout(r,200)); (document.querySelector('[data-action=start-go-ai]')||document.querySelector('[data-action^=start]')).click(); return 1;`);
+await js(`if (!document.querySelector('.by-pic [data-action=start-ai]')) document.querySelector('[data-mode=capture]').click(); await new Promise(r=>setTimeout(r,900)); (document.querySelector('.by-pic [data-action=start-ai]')).click(); return 1;`);
 await sleep(1500);
 await js(TAP + 'return 1;');
 for (const [x, y] of [[4, 4], [3, 3], [5, 5], [2, 4], [4, 2], [6, 3]]) {
@@ -114,7 +115,7 @@ for (const [x, y] of [[4, 4], [3, 3], [5, 5], [2, 4], [4, 2], [6, 3]]) {
     if (n >= before + 2) break;
   }
   await sleep(500);
-  if (await js(`return !!document.querySelector('.end-buttons')`)) break;
+  if (await js(`return !!document.querySelector('.finale, .end-buttons')`)) break;
 }
 await js(`document.querySelector('[data-action=libs]')?.click(); return 1;`);
 await sleep(600);
@@ -126,7 +127,8 @@ await js(`localStorage.setItem('qipan.lastGame','gomoku'); localStorage.removeIt
 await go('/', 2500);
 await shot('d-home-light.png');
 await js(startLocal);
-await sleep(1200);
+// 先走近棋墩，再进棋盘
+await sleep(1900);
 await js(TAP + 'return 1;');
 await play(GAME.slice(0, 7), 350);
 await sleep(800);

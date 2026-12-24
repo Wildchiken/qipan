@@ -5,7 +5,7 @@
 import { BoardView, type BoardNote } from './board.ts';
 import { h } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
-import { selectSeg } from './home.ts';
+import { selectSeg } from './controls.ts';
 import { tabBar } from './tabbar.ts';
 import { t } from '../i18n.ts';
 import { BLACK, SIZE, WHITE, coordName, type Color } from '../game/rules.ts';
@@ -57,6 +57,7 @@ interface Row {
 }
 
 export class LabScreen implements Screen {
+  readonly back: string;
   readonly el: HTMLElement;
   private board!: BoardView;
   private readonly wrap = h('div', { class: 'board-wrap' });
@@ -102,6 +103,7 @@ export class LabScreen implements Screen {
     nav: Navigate,
     private readonly game: LabGame,
   ) {
+    this.back = game === 'go' ? '/go' : '/';
     const saved = readJSON<Saved>(KEY(game));
     const ok = saved?.v === 1;
     this.size = game === 'gomoku' ? SIZE : ok && (FULL_SIZES as readonly number[]).includes(saved.size) ? saved.size : 9;

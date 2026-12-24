@@ -1,5 +1,9 @@
 export interface Screen {
   el: HTMLElement;
+  /** 左上角的返回去哪一页。有它才能用手指往右拖着返回 */
+  readonly back?: string;
+  /** 棋盘只看不下（棋谱、复盘）：在棋盘上也能往右拖着返回 */
+  readonly quiet?: boolean;
   /** 语言切换后重画文字 */
   rerender(): void;
   /** 离开页面时释放资源（AI 线程、联机连接） */

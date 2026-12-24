@@ -2,11 +2,11 @@
 
 <p align="center">
   <b>Shoutan</b> (手谈, "hand talk", a classical name for playing Go): no-login web Gomoku and Go · open the page and play, with precise stone placement on phones<br>
-  <a href="https://shoutan.mostone.net"><b>Play online</b></a> · <a href="README.md">中文</a> · ink-and-paper look · Chinese / English · light / dark
+  <a href="https://shoutan.mostone.net"><b>Play online</b></a> · <a href="README.md">中文</a> · ink-painting look · Chinese / English · light / dark
 </p>
 
 <p align="center">
-  <img src="docs/门面/play.gif" alt="A game of Gomoku: moves, five in a row, the result seal" width="300">
+  <img src="docs/门面/play.gif" alt="A game of Gomoku: moves, five in a row, the finished game becomes a mountain" width="300">
 </p>
 
 | Home (phone) | Game over | Capture Go (dark) | Game review |
@@ -18,7 +18,7 @@
   <img src="docs/门面/d-game-dark.jpg" alt="Game on desktop (dark)" width="49%">
 </p>
 
-> The name and domain are placeholders. The screenshots show the Chinese interface; switch to English with the button at the top of the home page.
+> The screenshots show the Chinese interface; switch to English with the button at the top of the home page.
 
 ## What you can do
 
@@ -32,7 +32,7 @@
 **Capture Go** (the beginner's way into Go: first to capture the agreed number of stones wins)
 - 7×7 and 9×9 boards; first to capture 1, 3 or 5 stones.
 - Play the computer (three levels), a friend by link, or two players on one screen.
-- Liberty hints: groups with one liberty left get a red ring and their last liberty a dashed circle; before you move it tells you how many stones the move would capture.
+- Liberty hints: groups with one liberty left get an ink ring and their last liberty a dashed circle; before you move it tells you how many stones the move would capture.
 
 **Full Go** (Chinese area scoring, komi 7.5)
 - 9×9, 13×13 and 19×19; play the computer (the KataGo network running in your browser, four levels) or two players on one screen.
@@ -45,7 +45,7 @@
 - Front end: Vite and plain TypeScript, no UI framework.
 - Back end: one Cloudflare Worker. Online rooms and the matchmaking lobby are Durable Objects with SQLite storage, and it all runs on the free plan.
 - Tests: Vitest unit tests plus online smoke-test scripts.
-- The screenshots and the GIF above are taken automatically by `scripts/readme-shots.mjs` with a headless browser. The banner's source is `docs/门面/banner.html`.
+- The screenshots and the GIF above are taken automatically by `scripts/readme-shots.mjs` with a headless browser. The banner, icons and share image come from `scripts/ink/icons.mjs`.
 
 ## Run it locally
 

@@ -2,11 +2,11 @@
 
 <p align="center">
   <b>手谈</b>：免登录的网页五子棋和围棋 · 打开就能下，手机上也能准确落子<br>
-  <a href="https://shoutan.mostone.net"><b>在线试玩</b></a> · <a href="README.en.md">English</a> · 水墨宣纸风格 · 中英双语 · 浅色 / 深色
+  <a href="https://shoutan.mostone.net"><b>在线试玩</b></a> · <a href="README.en.md">English</a> · 水墨画风 · 中英双语 · 浅色 / 深色
 </p>
 
 <p align="center">
-  <img src="docs/门面/play.gif" alt="一盘五子棋：落子、五连、终局盖章" width="300">
+  <img src="docs/门面/play.gif" alt="一盘五子棋：落子、五连、终局成山" width="300">
 </p>
 
 | 手机首页 | 终局 | 吃子围棋（深色） | 复盘分析 |
@@ -32,7 +32,7 @@
 **吃子**（围棋的入门玩法，先吃够约定子数的赢；没下过围棋的人会先看到它）
 - 7 路、9 路棋盘，先吃 1、3 或 5 子获胜。
 - 和电脑下（入门、普通、进阶三档）、约朋友下、同屏双人。
-- "看气"提示：只剩一口气的子画朱砂圈，那口气画虚线圈；落子前提示"这里能提掉几子"。
+- "看气"提示：只剩一口气的子画一圈墨线，那口气画虚线圈；落子前提示"这里能提掉几子"。
 
 **围棋**（中国规则数子，黑贴 7.5 目）
 - 9、13、19 路；和电脑下（KataGo 网络在浏览器里跑，五档；最低一档会提子、会逃跑的新手就有机会赢）、约朋友下、同屏双人。
@@ -56,7 +56,7 @@
 - 后端：一个 Cloudflare Worker，联机房间和匹配大厅是 Durable Object（SQLite 存储），免费计划就能跑。
 - 测试：Vitest 单元测试，外加联机冒烟测试脚本。
 - 字体是自己托管的裁剪版。文案用了新字就跑 `python3 scripts/build-fonts.py` 补上（测试会提醒）；首页用的字单独一个小包，字表在 `scripts/home-chars.json`。
-- README 里的截图和动图由 `scripts/readme-shots.mjs` 用无头浏览器自动拍摄，横幅源文件是 `docs/门面/banner.html`。
+- README 里的截图和动图由 `scripts/readme-shots.mjs` 用无头浏览器自动拍摄，横幅、图标和分享图由 `scripts/ink/icons.mjs` 生成。
 
 ## 本机运行
 

@@ -1,57 +1,51 @@
-// 首页：大字标题、继续上一盘、四种玩法。选"和电脑下""快速匹配""约朋友下"时就地展开选项，不跳页面。
+// 首页：一幅画。山是和电脑下：山脊上五处落脚点是电脑的五级，棋子停在哪一级就是哪一级，点山或点"和电脑下"开局；
+// 江上的船是快速匹配，亭子是约朋友，棋墩是同屏双人，水里的棋盘是 AI 分析（画在 src/ui/picture.ts）。
+// 点哪处就走近哪处：要先选几样的，在画旁边选（/?at=match、/?at=friend、/go/capture），不用选的直接进去。
+// 五子棋（/）和围棋（/go）是同一页，换棋种、走近、退回都不重建页面（main.ts 直接叫 turn）。
 
 import { h } from './dom.ts';
 import { icon } from './icons.ts';
-import { BoardView, miniBoard, stonesFromMoves } from './board.ts';
 import { tabBar } from './tabbar.ts';
-import { modeArt } from './mode-art.ts';
-import { recordSeal, recordTitle } from './records.ts';
+import { goHome, segmented, store } from './controls.ts';
+import { isWide, ridgeAt } from './peak.ts';
+import { Picture, pictureOf, type Place } from './picture.ts';
 import { listRecords } from '../store/records.ts';
-import { whenText } from '../modes/format.ts';
-import { replayGo } from '../go/rules.ts';
-import { getLang, levelName, setLang, t } from '../i18n.ts';
-import { SIZE, colorOfMove, replay } from '../game/rules.ts';
+import { getLang, levelName, t, toggleLang } from '../i18n.ts';
+import { replay, type Rule } from '../game/rules.ts';
 import { loadAISettings, saveAISettings, startNewAIGame, type AISettings, type ColorChoice } from '../modes/ai-mode.ts';
 import { startNewLocalGame } from '../modes/local-mode.ts';
-import { ModeList } from './modes.ts';
 import { newRoomId } from '../modes/online-mode.ts';
 import { readJSON, type Navigate, type Screen } from '../modes/types.ts';
 import { savedMatchTc, tcLabel } from './match.ts';
 import type { MatchTc } from '../modes/matcher.ts';
 import { TIME_CONTROLS } from '../shared/protocol.ts';
-import type { Rule } from '../game/rules.ts';
+import { DEFAULT_GO, FULL_SIZES, GO_SIZES, GO_TARGETS } from '../go/rules.ts';
+import type { GoLevel } from '../go/ai.ts';
+import type { FullLevel } from '../go/katago/engine.ts';
+import { loadGoSettings, saveGoSettings, startNewGoGame, unfinishedGo, type GoSettings } from '../go/go-mode.ts';
+import { fullLevelName, goLevelName } from '../go/view.ts';
 
-type Panel = 'ai' | 'match' | 'friend' | null;
+export type HomeKind = 'gomoku' | 'go' | 'capture';
 
 const FRIEND_COLOR_KEY = 'qipan.friend.color';
 const FRIEND_CFG_KEY = 'qipan.friend.cfg';
 const MATCH_TC_KEY = 'qipan.match.tc';
-
-export function store(key: string, v: unknown): void {
-  try {
-    localStorage.setItem(key, typeof v === 'string' ? v : JSON.stringify(v));
-  } catch {
-    // 无所谓
-  }
-}
+/** 不用先选什么的几处：走到跟前就进去，走这么久 */
+const WALK_MS = 700;
 
 interface Unfinished {
   path: string;
-  moves: number[];
-  text: string;
-  yourTurn: boolean;
+  n: number;
 }
 
 /** 本机有没有没下完的对局（电脑优先，其次同屏） */
-function unfinished(): Unfinished | null {
-  const ai = readJSON<{ moves: number[]; resigned: boolean; level: number; human: number }>('qipan.ai.game');
+function unfinishedGomoku(): Unfinished | null {
+  const ai = readJSON<{ moves: number[]; resigned: boolean; level: number }>('qipan.ai.game');
   try {
     if (ai?.moves?.length && !ai.resigned && !replay(ai.moves).result) {
       return {
         path: '/ai',
-        moves: ai.moves,
-        text: `${t('computerShort')} · ${levelName(ai.level)} · ${t('moveNo', { n: ai.moves.length + 1 })}`,
-        yourTurn: colorOfMove(ai.moves.length) === ai.human,
+        n: ai.moves.length + 1,
       };
     }
   } catch {
@@ -60,7 +54,7 @@ function unfinished(): Unfinished | null {
   const local = readJSON<{ moves: number[] }>('qipan.local.game');
   try {
     if (local?.moves?.length && !replay(local.moves).result) {
-      return { path: '/local', moves: local.moves, text: `${t('playLocal')} · ${t('moveNo', { n: local.moves.length + 1 })}`, yourTurn: false };
+      return { path: '/local', n: local.moves.length + 1 };
     }
   } catch {
     // 同上
@@ -68,377 +62,545 @@ function unfinished(): Unfinished | null {
   return null;
 }
 
-/** 一组分段按钮（档位、颜色、时限） */
-/**
- * 分段选择：点一下在原地换选中，黑块滑过去，不重画页面。
- * onPick 只管记下新值；要连带改别的地方（比如换规则要换一行设置）由调用方自己局部更新。
- */
-export function segmented<T extends string | number>(
-  label: string,
-  name: string,
-  options: { value: T; text: string }[],
-  current: T,
-  onPick: (v: T) => void,
-): HTMLElement {
-  const box = h('div', { class: `segmented ${name}` });
-  const buttons = options.map((o) =>
-    h('button', {
-      type: 'button',
-      class: o.value === current ? 'seg on' : 'seg',
-      'aria-pressed': o.value === current ? 'true' : 'false',
-      'data-value': String(o.value),
-      text: o.text,
-      on: {
-        click: () => {
-          if (!selectSeg(box, buttons[options.indexOf(o)])) return;
-          onPick(o.value);
-        },
-      },
-    }),
-  );
-  box.append(...buttons);
-  return h('fieldset', { class: 'field' }, h('legend', { text: label }), box);
-}
-
-/** 分段选择里换选中（黑块滑过去）；点的就是已选中的返回 false */
-export function selectSeg(box: HTMLElement, now: HTMLElement): boolean {
-  const buttons = [...box.querySelectorAll<HTMLElement>('.seg')];
-  const was = buttons.find((b) => b.classList.contains('on')) ?? null;
-  if (was === now) return false;
-  slideInk(box, was, now);
-  for (const b of buttons) {
-    const on = b === now;
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+/** 围棋、吃子没下完的（电脑优先，其次同屏） */
+function unfinishedStones(full: boolean): Unfinished | null {
+  for (const kind of ['ai', 'local'] as const) {
+    const u = unfinishedGo(kind, full);
+    if (u) return { path: `/go/${full ? 'full/' : ''}${kind}`, n: u.moves.length + 1 };
   }
-  return true;
+  return null;
 }
 
-/** 选中的黑块从旧选项滑到新选项（滑的时候按钮自己的底色先不画） */
-function slideInk(box: HTMLElement, from: HTMLElement | null, to: HTMLElement): void {
-  if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches || !box.animate) return;
-  // 连点：墨块还在滑，就从它此刻在屏幕上的位置接着滑向新的一格，不退回上一格再出发
-  const old = box.querySelector<HTMLElement>('.seg-ink');
-  const a = (old ?? from).getBoundingClientRect();
-  old?.remove();
-  const B = box.getBoundingClientRect();
-  const b = to.getBoundingClientRect();
-  const ink = h('span', { class: 'seg-ink', 'aria-hidden': 'true' });
-  ink.style.left = `${b.left - B.left - box.clientLeft}px`;
-  ink.style.width = `${b.width}px`;
-  box.classList.add('sliding');
-  box.prepend(ink);
-  const anim = ink.animate(
-    [{ transform: `translateX(${a.left - b.left}px) scaleX(${a.width / b.width})` }, { transform: 'none' }],
-    { duration: 240, easing: 'cubic-bezier(.3,1.2,.45,1)' },
-  );
-  anim.onfinish = anim.oncancel = () => {
-    if (!ink.isConnected) return;
-    ink.remove();
-    box.classList.remove('sliding');
-  };
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** 这个地址是首页的哪一种棋；不是首页就是 null */
+export function homeKind(path: string): HomeKind | null {
+  return path === '/' ? 'gomoku' : path === '/go' ? 'go' : path === '/go/capture' ? 'capture' : null;
 }
 
-const LAST_GAME_KEY = 'qipan.lastGame';
-
-/** 上次在首页选的棋种 */
-export function lastGame(): 'gomoku' | 'go' {
-  try {
-    return localStorage.getItem(LAST_GAME_KEY) === 'go' ? 'go' : 'gomoku';
-  } catch {
-    return 'gomoku';
-  }
-}
-
-/** 去某个棋种的首页，并记住这个选择 */
-export function goHome(g: 'gomoku' | 'go', nav: Navigate): void {
-  store(LAST_GAME_KEY, g);
-  nav(g === 'go' ? '/go' : '/');
-}
-
-/** 首页顶部"五子棋 | 围棋"切换 */
-export function gameSwitch(current: 'gomoku' | 'go', nav: Navigate): HTMLElement {
-  const item = (g: 'gomoku' | 'go', text: string, path: string) =>
-    h('button', {
-      type: 'button',
-      class: g === current ? 'game-tab on' : 'game-tab',
-      'aria-current': g === current ? 'page' : false,
-      'data-game': g,
-      text,
-      on: {
-        click: () => {
-          store(LAST_GAME_KEY, g);
-          if (g !== current) nav(path);
-        },
-      },
-    });
-  return h('nav', { class: 'game-switch', 'aria-label': t('gameSwitch') }, item('gomoku', t('gameGomoku'), '/'), item('go', t('gameGo'), '/go'));
-}
-
-/** 最近一盘（某个棋种）：首页没有未完对局时显示 */
-export function lastGameCard(game: 'gomoku' | 'go', nav: Navigate): HTMLElement | null {
-  const r = listRecords().find((x) => (game === 'go') === (x.game === 'go'));
-  if (!r) return null;
-  const seal = recordSeal(r);
-  const art =
-    r.game === 'go' && r.go ? miniBoard(r.moves, r.go.size, replayGo(r.moves, r.go.size).board) : miniBoard(r.moves);
-  const sub = [recordTitle(r), t('movesCount', { n: r.moves.length }), whenText(r.endedAt)].join(' · ');
-  return h(
-    'button',
-    { type: 'button', class: 'resume last', 'data-action': 'last-game', on: { click: () => nav(`/records/${encodeURIComponent(r.id)}`) } },
-    h('span', { class: 'resume-art' }, art),
-    h('span', { class: 'resume-text' }, h('span', { class: 'resume-title', text: t('lastGame') }), h('span', { class: 'resume-sub', text: sub })),
-    h('span', { class: seal.cls, 'aria-label': seal.text, text: seal.text }),
-  );
-}
-
-/** 第一次来：一句话规则加一张小图 */
-function introCard(nav: Navigate): HTMLElement {
-  const b = new BoardView(7, { still: true });
-  const stones = new Uint8Array(49);
-  const row = [22, 23, 24, 25, 26];
-  for (const i of row) stones[i] = 1;
-  stones[21] = 2;
-  stones[16] = 2;
-  stones[30] = 2;
-  b.update({ stones, last: -1, turn: null, winLine: row });
-  return h(
-    'div',
-    { class: 'go-intro' },
-    h('span', { class: 'go-intro-art', 'aria-hidden': 'true' }, b.el),
-    h('span', { class: 'go-intro-text' }, h('b', { text: t('introTitle') }), h('span', null, t('introText'), ' ', h('button', { type: 'button', class: 'text-btn go-rules', text: t('lessonsLink'), on: { click: () => nav('/learn/gomoku/1') } }))),
-  );
-}
+/** 棋子停在山脊的第几处（0–4）：上次选的难度 */
+export const savedSeat = (kind: HomeKind): number => (kind === 'gomoku' ? loadAISettings().level : loadGoSettings().fullLevel) - 1;
 
 export class HomeScreen implements Screen {
-  readonly el = h('main', { class: 'page home' });
-  private open: Panel = null;
-  private modes: ModeList | null = null;
   private ai: AISettings = loadAISettings();
+  private go: GoSettings = loadGoSettings();
   private friendColor: ColorChoice = (readJSON<ColorChoice>(FRIEND_COLOR_KEY) as ColorChoice) ?? 'random';
   private friendCfg: { tc: MatchTc; rule: Rule } = { tc: 'none', rule: 'free', ...readJSON<{ tc: MatchTc; rule: Rule }>(FRIEND_CFG_KEY) };
   private matchTc: MatchTc = savedMatchTc();
-  private readonly art: BoardView;
+  private kind: HomeKind = 'gomoku';
+  /** 围棋电脑还没下载过：第一次点之前先说清要下多少 */
+  private needDownload = false;
 
-  constructor(private readonly nav: Navigate) {
-    // 右上角斜放的一张小棋盘：一段斜向四连加白棋的挡
-    this.art = new BoardView(SIZE, { still: true });
-    const L = 'abcdefghjklmnop';
-    const at = (s: string) => (15 - parseInt(s.slice(1), 10)) * SIZE + L.indexOf(s[0]);
-    // 手机上棋盘只露出右上角，摆一段斜向四连；电脑上整张棋盘都看得见，摆一盘中局
-    const wide = window.matchMedia?.('(min-width: 768px)').matches;
-    const pattern = wide
-      ? ['h8', 'j9', 'j8', 'g8', 'k8', 'h9', 'l8', 'm8', 'j7', 'k6', 'h7', 'g6', 'h6', 'h5', 'j6']
-      : ['m12', 'n11', 'l11', 'm10', 'k10', 'l12', 'j9'];
-    const moves = pattern.map(at);
-    this.art.update({ stones: stonesFromMoves(moves, moves.length, SIZE), last: -1, turn: null });
-    this.render();
-  }
+  private readonly pic = new Picture(null, (p) => this.pick(p));
+  private readonly stone = h('span', { class: 'st b ridge-stone wander', 'aria-hidden': 'true' });
+  private readonly levelBtns = [1, 2, 3, 4, 5].map((n) =>
+    h('button', { type: 'button', class: 'level', role: 'radio', 'data-level': n, on: { click: () => this.setLevel(n), keydown: (e: KeyboardEvent) => this.levelKey(e, n) } }),
+  );
+  private readonly dots = this.levelBtns.map(() => h('i', { class: 'dot' }));
+  private readonly lanes = this.levelBtns.map((b) => h('div', { class: 'lane' }, b));
+  private readonly ridge = h('div', { class: 'ridge', role: 'radiogroup' }, ...this.dots, ...this.lanes);
+  private readonly slope = h('div', { class: 'slope', on: { click: () => this.start() } });
+  private readonly brand = h('h1', { class: 'brand' });
+  private readonly tabs = (['gomoku', 'go'] as const).map((g) => h('button', { type: 'button', class: 'game-tab', 'data-game': g, on: { click: () => goHome(g, this.nav) } }));
+  private readonly games = h('nav', { class: 'games' }, ...this.tabs, h('span', { class: 'games-mark', 'aria-hidden': 'true' }, h('i', { class: 'pst' })));
+  private readonly startBtn = h('button', { type: 'button', class: 'home-start', 'data-action': 'start-ai', on: { click: () => this.start() } });
+  private readonly levelText = h('span', { 'aria-hidden': 'true' });
+  private readonly option = h('button', { type: 'button', class: 'pick', on: { click: () => this.nextOption() } });
+  private readonly more = h('div', { class: 'begin-more' });
+  private readonly begin = h('section', { class: 'begin' }, this.startBtn, h('div', { class: 'begin-row' }, this.levelText, this.option), this.more);
+  private readonly lang = h('button', { type: 'button', class: 'lang', on: { click: toggleLang } });
+  private readonly away = h('button', { type: 'button', class: 'icon-btn away', on: { click: () => this.retreat() } }, icon('back'));
+  private bar: HTMLElement;
+  private beside: HTMLElement | null = null;
+  readonly el = h('main', { class: 'page home' }, this.pic.el, this.away);
 
-  rerender(): void {
-    this.render();
+  /** 棋子此刻在山脊的第几处（0 入门 – 4 大师） */
+  private v = 0;
+  private raf = 0;
+  private walking = 0;
+  /** 山摆在屏幕哪里 */
+  private hill = { y: 0, w: 1, h: 1 };
+  private readonly onResize = (): void => this.layout();
+  private readonly onEsc = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape' && this.el.classList.contains('in')) this.retreat();
+  };
+
+  constructor(
+    private readonly nav: Navigate,
+    kind: HomeKind,
+    search = '',
+  ) {
+    this.bar = tabBar('play', nav);
+    this.el.append(this.bar);
+    this.pic.el.append(this.slope, this.ridge, this.brand, this.games, this.begin, this.lang, this.stone);
+    pictureOf.set(this.el, this.pic);
+    this.bindRidge();
+    this.v = this.homeLevel(kind) - 1;
+    this.turn(kind, search, true);
+    addEventListener('resize', this.onResize);
+    addEventListener('keydown', this.onEsc);
+    if ('caches' in window) {
+      caches.has('qipan-engine').then(
+        (has) => {
+          this.needDownload = !has;
+          this.words();
+        },
+        () => undefined,
+      );
+    }
   }
 
   dispose(): void {
-    // 无
+    cancelAnimationFrame(this.raf);
+    clearTimeout(this.walking);
+    removeEventListener('resize', this.onResize);
+    removeEventListener('keydown', this.onEsc);
   }
 
-  private colorOptions(randomFirst: boolean): { value: ColorChoice; text: string }[] {
-    const opts: { value: ColorChoice; text: string }[] = [
-      { value: 'black', text: t('blackFirst') },
-      { value: 'white', text: t('white') },
-    ];
-    const random = { value: 'random' as ColorChoice, text: t('random') };
-    return randomFirst ? [random, ...opts] : [...opts, random];
+  rerender(): void {
+    const bar = tabBar('play', this.nav);
+    this.bar.replaceWith(bar);
+    this.bar = bar;
+    this.words();
+    if (this.beside) this.openBeside(true);
   }
+
+  /** 换棋种、走近、退回：都在这一页里变。now 是页面刚建好，不放动画 */
+  turn(kind: HomeKind, search: string, now = false): void {
+    clearTimeout(this.walking);
+    this.kind = kind;
+    store('qipan.lastGame', kind === 'gomoku' ? 'gomoku' : 'go');
+    const want = new URLSearchParams(search).get('at');
+    const at: Place | null = kind === 'capture' ? 'capture' : kind === 'gomoku' && (want === 'match' || want === 'friend') ? want : null;
+    if (now) this.pic.el.classList.add('still');
+    this.pic.setGo(kind !== 'gomoku');
+    this.words();
+    this.glide(this.homeLevel(kind) - 1, now);
+    this.beside?.remove();
+    this.beside = null;
+    if (at) {
+      this.approach(at, true, now);
+      this.at = at;
+      this.openBeside(now);
+    } else this.stepBack();
+    if (now) requestAnimationFrame(() => this.pic.el.classList.remove('still'));
+  }
+
+  private at: Place | null = null;
+
+  private approach(at: Place, panel: boolean, now = false): void {
+    this.pic.come(at, panel, now);
+    this.el.classList.add('in');
+    this.bar.inert = true;
+  }
+
+  private stepBack(): void {
+    this.at = null;
+    this.pic.leave();
+    this.el.classList.remove('in');
+    this.bar.inert = false;
+  }
+
+  /** 左上角的返回、Esc：还在走就停下退回，已经在跟前就回到整幅画 */
+  private retreat(): void {
+    if (this.at) return this.nav(this.kind === 'gomoku' ? '/' : '/go');
+    clearTimeout(this.walking);
+    this.stepBack();
+    this.onPeak(true);
+  }
+
+  /** 走近、退回时山也跟着隐去、回来（main.ts 接上） */
+  onPeak: (home: boolean) => void = () => undefined;
+
+  // ---------- 山脊 ----------
+
+  private homeLevel(kind: HomeKind): number {
+    return kind === 'gomoku' ? this.ai.level : this.go.fullLevel;
+  }
+
+  private name(n: number): string {
+    return this.kind === 'gomoku' ? levelName(n) : fullLevelName(n);
+  }
+
+  private setLevel(n: number): void {
+    if (this.kind === 'gomoku') this.setAI({ level: n });
+    else this.setGo({ fullLevel: n as FullLevel });
+    this.mark(n);
+    this.levelText.textContent = t('homeLevel', { name: this.name(n) });
+    this.glide(n - 1);
+  }
+
+  private mark(n: number): void {
+    this.levelBtns.forEach((b, i) => {
+      const on = i === n - 1;
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+      this.dots[i].classList.toggle('on', on);
+    });
+  }
+
+  private levelKey(e: KeyboardEvent, n: number): void {
+    const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const next = clamp(n + d, 1, 5);
+    this.setLevel(next);
+    this.levelBtns[next - 1].focus();
+  }
+
+  /** 山脊上第 v 处在屏幕哪里 */
+  private xy(v: number): [number, number] {
+    const [x, y] = ridgeAt(v, isWide());
+    return [x * this.hill.w, this.hill.y + y * this.hill.h];
+  }
+
+  private put(v: number): void {
+    this.v = v;
+    const [x, y] = this.xy(v);
+    Object.assign(this.stone.style, { left: `${x.toFixed(1)}px`, top: `${y.toFixed(1)}px` });
+    this.stone.style.setProperty('--r', `${(v * 74).toFixed(1)}deg`);
+  }
+
+  /** 沿着山脊走过去，不抄近路；走到一半又点了别处，就从此刻的位置接着走 */
+  private glide(to: number, now = false): void {
+    cancelAnimationFrame(this.raf);
+    if (now || calm() || Math.abs(to - this.v) < 0.001) return this.put(to);
+    const from = this.v;
+    const t0 = performance.now();
+    const step = (at: number) => {
+      const k = clamp((at - t0) / 420, 0, 1);
+      this.put(from + (to - from) * (1 - (1 - k) ** 3));
+      if (k < 1) this.raf = requestAnimationFrame(step);
+    };
+    this.raf = requestAnimationFrame(step);
+  }
+
+  /** 山脊整条都能点：点、字、两点之间，棋子都走到最近的那一级。棋子只管选难度，拖到哪儿都不会开局 */
+  private bindRidge(): void {
+    const world = this.pic.el;
+    let held: { x: number; y: number; moved: boolean } | null = null;
+    let down: { x: number; y: number; i: number } | null = null;
+    const nearest = (x: number, y: number): [number, number] => {
+      let best = 0;
+      let d = Infinity;
+      for (let i = -0.2; i <= 4.201; i += 0.04) {
+        const [a, b] = this.xy(clamp(i, -0.2, 4.2));
+        const k = Math.hypot(x - a, y - b);
+        if (k < d) [d, best] = [k, i];
+      }
+      return [clamp(best, 0, 4), d];
+    };
+    const free = (e: PointerEvent) => !(e.target as Element).closest('button, .ridge-stone, .slope');
+    const aim = (e: PointerEvent): number => {
+      const b = (e.target as Element).closest<HTMLButtonElement>('.level');
+      if (b) return this.levelBtns.indexOf(b);
+      if (!free(e)) return -1;
+      const [v, d] = nearest(e.clientX, e.clientY);
+      return d < (e.pointerType === 'touch' ? 30 : 24) ? Math.round(v) : -1;
+    };
+    const show = (i: number, press = false) => {
+      world.classList.toggle('onridge', i >= 0);
+      this.dots.forEach((d, k) => {
+        d.classList.toggle('close', k === i);
+        d.classList.toggle('down', k === i && press);
+      });
+      this.levelBtns.forEach((b, k) => b.classList.toggle('close', k === i));
+    };
+    world.addEventListener('pointermove', (e) => !held && e.pointerType === 'mouse' && show(aim(e), e.buttons > 0));
+    world.addEventListener('pointerleave', () => show(-1));
+    world.addEventListener('pointerdown', (e) => {
+      const i = aim(e);
+      down = { x: e.clientX, y: e.clientY, i: free(e) && e.button === 0 ? i : -1 };
+      show(i, true);
+    });
+    world.addEventListener('pointercancel', () => {
+      down = null;
+      show(-1);
+    });
+    world.addEventListener('pointerup', (e) => {
+      show(e.pointerType === 'mouse' ? aim(e) : -1);
+      if (down && down.i >= 0 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12) this.setLevel(down.i + 1);
+      down = null;
+    });
+
+    const st = this.stone;
+    st.addEventListener('pointerdown', (e) => {
+      if (e.button > 0) return;
+      held = { x: e.clientX, y: e.clientY, moved: false };
+      cancelAnimationFrame(this.raf);
+      st.setPointerCapture(e.pointerId);
+      st.classList.add('held');
+    });
+    st.addEventListener('pointermove', (e) => {
+      if (!held || (!held.moved && Math.hypot(e.clientX - held.x, e.clientY - held.y) < 6)) return;
+      held.moved = true;
+      const [v] = nearest(e.clientX, e.clientY);
+      this.put(v);
+      this.mark(Math.round(v) + 1);
+    });
+    const drop = () => {
+      if (!held) return;
+      const { moved } = held;
+      held = null;
+      st.classList.remove('held');
+      this.setLevel(Math.round(this.v) + 1);
+      if (moved) return;
+      // 点一下棋子：指给你看从哪开局
+      this.startBtn.classList.remove('tip');
+      void this.startBtn.offsetWidth;
+      this.startBtn.classList.add('tip');
+    };
+    st.addEventListener('pointerup', drop);
+    st.addEventListener('pointercancel', drop);
+  }
+
+  // ---------- 开局 ----------
+
+  private setAI(patch: Partial<AISettings>): void {
+    this.ai = { ...this.ai, ...patch };
+    saveAISettings(this.ai);
+  }
+
+  private setGo(patch: Partial<GoSettings>): void {
+    this.go = { ...this.go, ...patch };
+    saveGoSettings(this.go);
+  }
+
+  private start(): void {
+    if (this.kind === 'gomoku') {
+      startNewAIGame(this.ai);
+      return this.nav('/ai');
+    }
+    const full = this.kind === 'go';
+    startNewGoGame('ai', this.go, full);
+    this.nav(full ? '/go/full/ai' : '/go/ai');
+  }
+
+  private startLocal(): void {
+    if (this.kind === 'gomoku') {
+      startNewLocalGame();
+      return this.nav('/local');
+    }
+    const full = this.kind === 'go';
+    startNewGoGame('local', this.go, full);
+    this.nav(full ? '/go/full/local' : '/go/local');
+  }
+
+  private invite(): void {
+    if (this.kind === 'gomoku') {
+      const cfg = this.friendCfg;
+      const q = new URLSearchParams({ tc: cfg.tc, rule: cfg.rule });
+      if (cfg.rule === 'free') q.set('c', this.friendColor);
+      // 顶替"走近亭子"那一步：从房间返回就是整幅画
+      return this.nav(`/r/${newRoomId()}?${q.toString()}`, true);
+    }
+    const full = this.kind === 'go';
+    if (full) this.setGo({ played: true });
+    const q = new URLSearchParams({ game: 'go', size: String(full ? this.go.fullSize : this.go.size), target: String(full ? 0 : this.go.target), c: 'random' });
+    this.nav(`/r/${newRoomId()}?${q.toString()}`);
+  }
+
+  /** 点了画里的一处 */
+  private pick(p: Place): void {
+    if (this.el.classList.contains('in')) return;
+    if (p === 'capture') return this.nav('/go/capture');
+    if (this.kind === 'gomoku' && (p === 'match' || p === 'friend')) return this.nav(`/?at=${p}`);
+    this.approach(p, false);
+    this.onPeak(false);
+    const enter = () => (p === 'friend' ? this.invite() : p === 'local' ? this.startLocal() : this.nav(this.kind === 'gomoku' ? '/analyze' : '/go/analyze'));
+    this.walking = window.setTimeout(enter, calm() ? 0 : WALK_MS);
+  }
+
+  // ---------- 走近以后，在画旁边选几样 ----------
 
   private tcOptions(untimedFirst: boolean): { value: MatchTc; text: string }[] {
     const list: MatchTc[] = untimedFirst ? ['none', ...TIME_CONTROLS] : [...TIME_CONTROLS, 'none'];
     return list.map((v) => ({ value: v, text: tcLabel(v) }));
   }
 
-  private matchPanel(): HTMLElement {
-    return h(
-      'div',
-      { class: 'setup' },
-      segmented(t('timeControl'), 'tcs', this.tcOptions(false), this.matchTc, (v) => {
-        this.matchTc = v;
-        store(MATCH_TC_KEY, v);
-        this.modes?.refreshSubs();
-      }),
-      h('p', { class: 'setup-note', text: t('renjuNote') }),
-      h('button', {
-        type: 'button',
-        class: 'btn seal-btn wide',
-        'data-action': 'start-match',
-        text: t('startMatch'),
-        on: { click: () => this.startMatch() },
-      }),
-    );
+  private openBeside(now: boolean): void {
+    this.beside?.remove();
+    const fields = h('div', { class: 'setup' });
+    const [title, rows, go, more] = this.choices(() => fill());
+    const fill = () => fields.replaceChildren(...rows().filter((e): e is HTMLElement => !!e));
+    fill();
+    const btn = h('button', { type: 'button', class: 'btn seal-btn wide', 'data-action': go.id, text: go.text, on: { click: go.onClick } });
+    this.beside = h('section', { class: now ? 'by-pic still' : 'by-pic', role: 'group', 'aria-label': title }, h('h2', { text: title }), fields, btn, more ? h('div', { class: 'by-more' }, ...more) : null);
+    this.el.append(this.beside);
+    btn.focus({ preventScroll: true });
   }
 
-  private aiPanel(): HTMLElement {
-    return h(
-      'div',
-      { class: 'setup' },
-      segmented(
-        t('level'),
-        'levels',
-        [1, 2, 3, 4, 5].map((n) => ({ value: n, text: levelName(n) })),
-        this.ai.level,
-        (v) => this.setAI({ level: v }),
-      ),
-      segmented(t('yourColor'), 'colors', this.colorOptions(false), this.ai.color, (v) => this.setAI({ color: v })),
-      h('button', {
-        type: 'button',
-        class: 'btn seal-btn wide',
-        'data-action': 'start-ai',
-        text: t('start'),
-        on: { click: () => this.startAI() },
-      }),
-    );
-  }
-
-  private friendLink(): string {
-    const cfg = this.friendCfg;
-    const q = new URLSearchParams({ tc: cfg.tc, rule: cfg.rule });
-    if (cfg.rule === 'free') q.set('c', this.friendColor);
-    return `/r/${newRoomId()}?${q.toString()}`;
-  }
-
-  private setAI(patch: Partial<AISettings>): void {
-    this.ai = { ...this.ai, ...patch };
-    saveAISettings(this.ai);
-    this.modes?.refreshSubs();
-  }
-
-  private startAI(): void {
-    startNewAIGame(this.ai);
-    this.nav('/ai');
-  }
-
-  private startMatch(): void {
-    this.nav(`/match?tc=${encodeURIComponent(this.matchTc)}`);
-  }
-
-  private colorShort(c: ColorChoice): string {
-    return t(c === 'black' ? 'colorShortBlack' : c === 'white' ? 'colorShortWhite' : 'colorShortRandom');
-  }
-
-  private friendPanel(): HTMLElement {
-    const cfg = this.friendCfg;
-    const setCfg = (patch: Partial<typeof cfg>) => {
-      this.friendCfg = { ...this.friendCfg, ...patch };
-      store(FRIEND_CFG_KEY, this.friendCfg);
-    };
-    return h(
-      'div',
-      { class: 'setup' },
-      segmented<Rule>(
-        t('ruleLabel'),
-        'rules',
-        [
-          { value: 'free', text: t('ruleFree') },
-          { value: 'renju', text: t('ruleRenju') },
-        ],
-        cfg.rule,
-        (v) => {
-          setCfg({ rule: v });
-          this.modes?.refreshSubs();
-          // 换规则：执黑执白那一行跟着换（禁手规则不能选颜色），只重做这一块
-          this.modes?.refresh('friend');
-        },
-      ),
-      segmented(t('timeControl'), 'tcs', this.tcOptions(true), cfg.tc, (v) => {
-        setCfg({ tc: v });
-        this.modes?.refreshSubs();
-      }),
-      cfg.rule === 'free'
-        ? segmented(t('yourColor'), 'colors', this.colorOptions(true), this.friendColor, (v) => {
-            this.friendColor = v;
-            store(FRIEND_COLOR_KEY, v);
-            this.modes?.refreshSubs();
-          })
-        : h('p', { class: 'setup-note', text: t('renjuNote') }),
-      h('button', {
-        type: 'button',
-        class: 'btn seal-btn wide',
-        'data-action': 'create-room',
-        text: t('createLink'),
-        on: { click: () => this.nav(this.friendLink()) },
-      }),
-    );
-  }
-
-  private resumeCard(): HTMLElement | null {
-    const u = unfinished();
-    if (!u) return null;
-    const sub = h('span', { class: 'resume-sub', text: u.text });
-    if (u.yourTurn) sub.append(h('span', { class: 'red', text: ` · ${t('yourTurn')}` }));
-    return h(
-      'button',
-      { type: 'button', class: 'resume', 'data-action': 'resume', on: { click: () => this.nav(u.path) } },
-      h('span', { class: 'resume-art' }, miniBoard(u.moves)),
-      h('span', { class: 'resume-text' }, h('span', { class: 'resume-title', text: t('resume') }), sub),
-      icon('arrow'),
-    );
-  }
-
-  private render(): void {
-    const zh = getLang() === 'zh';
-    const no = zh ? ['一', '二', '三', '四', '五'] : ['I', 'II', 'III', 'IV', 'V'];
-    this.modes = new ModeList(
-      [
-        // 副标题写现在的设置：点这一行就按它开始
-        { id: 'ai', no: no[0], art: () => modeArt('ai', this.ai.color === 'white' ? 'w' : 'b'), title: t('playAI'), sub: () => `${levelName(this.ai.level)} · ${this.colorShort(this.ai.color)}`, panel: () => this.aiPanel(), onGo: () => this.startAI() },
-        { id: 'match', no: no[1], art: () => modeArt('match'), title: t('quickMatch'), sub: () => t('matchSub', { tc: this.matchTc === 'none' ? tcLabel('none') : t('tcEach', { m: this.matchTc.split('+')[0] }) }), panel: () => this.matchPanel(), onGo: () => this.startMatch() },
-        {
-          id: 'friend',
-          no: no[2],
-          art: () => modeArt('friend', this.friendCfg.rule === 'free' && this.friendColor === 'white' ? 'w' : 'b'),
-          title: t('playFriend'),
-          sub: () => {
-            const c = this.friendCfg;
-            return [c.rule === 'free' ? t('ruleFree') : t('ruleRenju'), tcLabel(c.tc), c.rule === 'free' ? this.colorShort(this.friendColor) : ''].filter(Boolean).join(' · ');
-          },
-          panel: () => this.friendPanel(),
-          onGo: () => this.nav(this.friendLink()),
-        },
-        {
-          id: 'local',
-          no: no[3],
-          art: () => modeArt('local'),
-          title: t('playLocal'),
-          sub: () => t('playLocalSub'),
-          onGo: () => {
-            startNewLocalGame();
-            this.nav('/local');
-          },
-        },
-        { id: 'lab', no: no[4], art: () => modeArt('lab'), title: t('lab'), sub: () => t('labHome'), onGo: () => this.nav('/analyze') },
-      ],
-      this.open,
-      (o) => (this.open = o as Panel),
-    );
-    this.el.replaceChildren(
-      h('div', { class: 'hero-art', 'aria-hidden': 'true' }, this.art.el),
-      h(
-        'header',
-        { class: 'home-top' },
-        h('span', { class: 'brand-seal', 'aria-hidden': 'true', text: t('brandSeal') }),
-        gameSwitch('gomoku', this.nav),
-        h('button', {
-          type: 'button',
-          class: 'text-btn',
-          text: t('language'),
-          on: { click: () => setLang(zh ? 'en' : 'zh') },
+  private choices(refill: () => void): [title: string, rows: () => (HTMLElement | null)[], go: { id: string; text: string; onClick: () => void }, more?: HTMLElement[]] {
+    if (this.at === 'match') {
+      const rows = () => [
+        segmented(t('timeControl'), 'tcs', this.tcOptions(false), this.matchTc, (v) => {
+          this.matchTc = v;
+          store(MATCH_TC_KEY, v);
         }),
-      ),
-      h('section', { class: 'hero' }, h('h1', { class: zh ? 'brush' : 'brush en', text: t('appName') }), h('p', { class: 'tagline', text: t('taglineShort') })),
-      this.resumeCard() ?? lastGameCard('gomoku', this.nav) ?? introCard(this.nav),
-      this.modes.el,
-      tabBar('play', this.nav),
-    );
-    document.title = `${t('siteName')} · ${t('tagline')}`;
+        h('p', { class: 'setup-note', text: t('renjuNote') }),
+      ];
+      return [t('quickMatch'), rows, { id: 'start-match', text: t('startMatch'), onClick: () => this.nav(`/match?tc=${encodeURIComponent(this.matchTc)}`, true) }];
+    }
+    if (this.at === 'friend') {
+      const setCfg = (patch: Partial<typeof this.friendCfg>) => {
+        this.friendCfg = { ...this.friendCfg, ...patch };
+        store(FRIEND_CFG_KEY, this.friendCfg);
+      };
+      const colors: { value: ColorChoice; text: string }[] = [
+        { value: 'random', text: t('random') },
+        { value: 'black', text: t('blackFirst') },
+        { value: 'white', text: t('white') },
+      ];
+      const rows = () => [
+        segmented<Rule>(t('ruleLabel'), 'rules', [{ value: 'free', text: t('ruleFree') }, { value: 'renju', text: t('ruleRenju') }], this.friendCfg.rule, (v) => {
+          setCfg({ rule: v });
+          // 换规则：执黑执白那一行跟着换（禁手规则不能选颜色）
+          refill();
+        }),
+        segmented(t('timeControl'), 'tcs', this.tcOptions(true), this.friendCfg.tc, (v) => setCfg({ tc: v })),
+        this.friendCfg.rule === 'free'
+          ? segmented(t('yourColor'), 'colors', colors, this.friendColor, (v) => {
+              this.friendColor = v;
+              store(FRIEND_COLOR_KEY, v);
+            })
+          : h('p', { class: 'setup-note', text: t('renjuNote') }),
+      ];
+      return [t('playFriend'), rows, { id: 'create-room', text: t('createLink'), onClick: () => this.invite() }];
+    }
+    const word = (text: string, mode: string, onClick: () => void) => h('button', { type: 'button', class: 'word', 'data-mode': mode, text, on: { click: onClick } });
+    const u = unfinishedStones(false);
+    const rows = () => [
+      h('p', { class: 'setup-note', text: t('goHowShort') }),
+      segmented(t('level'), 'levels', [1, 2, 3].map((n) => ({ value: n, text: goLevelName(n) })), this.go.level as number, (v) => this.setGo({ level: v as GoLevel })),
+      segmented(t('goBoardSize'), 'sizes', GO_SIZES.map((n) => ({ value: n as number, text: t('goSizeName', { n }) })), this.go.size as number, (v) => this.setGo({ size: v as GoSettings['size'] })),
+      segmented(t('goTarget'), 'targets', GO_TARGETS.map((n) => ({ value: n as number, text: t('goTargetName', { n }) })), this.go.target as number, (v) => {
+        this.setGo({ target: v as GoSettings['target'] });
+        this.words();
+      }),
+    ];
+    return [
+      t('goPlayCapture'),
+      rows,
+      { id: 'start-ai', text: t('playAI'), onClick: () => this.start() },
+      [
+        ...(u ? [word(this.resumeText(u.n), 'resume', () => this.nav(u.path))] : []),
+        word(t('homeFriend'), 'friend', () => this.invite()),
+        word(t('playLocal'), 'local', () => this.startLocal()),
+        word(t('goLessonsLink'), 'lessons', () => this.nav('/learn/go/1')),
+        word(t('goRulesLink'), 'rules', () => this.nav('/rules/go')),
+      ],
+    ];
+  }
+
+  // ---------- 字和位置 ----------
+
+  private resumeText(n: number): string {
+    return `${t('resume')}${getLang() === 'zh' ? '，' : ', '}${t('moveNo', { n })}`;
+  }
+
+  /** 接着下没下完的；没有就按来过没有，给一条最该走的路 */
+  private aside(): HTMLElement | null {
+    const word = (text: string, action: string, onClick: () => void) => h('button', { type: 'button', class: 'aside', 'data-action': action, text, on: { click: onClick } });
+    const full = this.kind !== 'gomoku';
+    const u = full ? unfinishedStones(true) : unfinishedGomoku();
+    if (u) return word(this.resumeText(u.n), 'resume', () => this.nav(u.path));
+    const recs = listRecords();
+    if (!full) return recs.some((r) => r.game !== 'go') ? null : word(t('homeLearn'), 'lessons', () => this.nav('/learn/gomoku/1'));
+    if (this.go.played || recs.some((r) => r.go?.target === 0)) return null;
+    if (!recs.some((r) => r.go?.target)) return word(t('goFirst'), 'first-capture', () => this.nav('/go/capture'));
+    // 玩过吃子的，下一步是 9 路围棋和最容易的电脑
+    return word(t('goNext'), 'first-go', () => {
+      startNewGoGame('ai', { ...this.go, ...DEFAULT_GO, level: 1, fullSize: 9, fullLevel: 1 }, true);
+      this.nav('/go/full/ai');
+    });
+  }
+
+  /** 五子棋：执黑 → 执白 → 随机，山上的棋子跟着变色；围棋：9 → 13 → 19 路 */
+  private nextOption(): void {
+    if (this.kind === 'gomoku') this.setAI({ color: ({ black: 'white', white: 'random', random: 'black' } as const)[this.ai.color] });
+    else this.setGo({ fullSize: FULL_SIZES[(FULL_SIZES.indexOf(this.go.fullSize) + 1) % FULL_SIZES.length] });
+    this.words();
+  }
+
+  private words(): void {
+    const zh = getLang() === 'zh';
+    const go = this.kind !== 'gomoku';
+    const level = this.homeLevel(this.kind);
+    this.brand.textContent = t('siteName');
+    this.lang.textContent = t('language');
+    this.away.setAttribute('aria-label', t('back'));
+    this.games.setAttribute('aria-label', t('gameSwitch'));
+    this.ridge.setAttribute('aria-label', t('level'));
+    [t('gameGomoku'), t('gameGo')].forEach((text, i) => {
+      this.tabs[i].textContent = text;
+      if (go === !!i) this.tabs[i].setAttribute('aria-current', 'page');
+      else this.tabs[i].removeAttribute('aria-current');
+    });
+    this.levelBtns.forEach((b, i) => (b.textContent = this.name(i + 1)));
+    this.mark(level);
+    this.startBtn.textContent = t('playAI');
+    this.levelText.textContent = t('homeLevel', { name: this.name(level) });
+    const { color } = this.ai;
+    const white = !go && color === 'white';
+    this.stone.classList.toggle('w', white);
+    this.stone.classList.toggle('b', !white);
+    this.option.dataset.action = go ? 'size' : 'color';
+    this.option.title = go ? t('goBoardSize') : t('yourColor');
+    if (go) this.option.replaceChildren(t('goSizeName', { n: this.go.fullSize }));
+    else this.option.replaceChildren(...(color === 'random' ? [] : [h('i', { class: white ? 'pst w' : 'pst' })]), t(color === 'black' ? 'colorShortBlack' : white ? 'colorShortWhite' : 'colorShortRandom'));
+    const aside = this.aside();
+    this.more.replaceChildren(...(aside ? [aside] : []), ...(go && this.needDownload ? [h('p', { class: 'home-note', text: t('goFirstDownload') })] : []));
+    this.pic.label('water', go ? 'capture' : 'match', t(go ? 'goPlayCapture' : 'homeMatch'), go ? t('goCaptureNote', { n: this.go.target }) : undefined);
+    this.pic.label('friend', 'friend', t('homeFriend'));
+    this.pic.label('local', 'local', t('playLocal'));
+    this.pic.label('lab', 'lab', t('homeLab'));
+    document.title = this.kind === 'gomoku' ? `${t('siteName')} · ${t('tagline')}` : `${this.kind === 'go' ? t('gameGo') : t('goPlayCapture')} · ${t('siteName')}`;
+    this.layout();
+    if (!zh) this.el.lang = 'en';
+    else this.el.removeAttribute('lang');
+  }
+
+  /** 按屏幕把每样东西摆好。数都是样稿上的比例 */
+  private layout(): void {
+    const { W, H, wide, u } = this.pic.layout();
+    const en = getLang() !== 'zh';
+    // 和 home.css 里 .peak-home 是同一组数
+    this.hill = wide ? { y: 0, w: W, h: H } : { y: H < 700 ? 58 : Math.max(H * 0.055, 48), w: W, h: H * 0.455 };
+    const set = (k: string, v: string) => this.pic.el.style.setProperty(k, v);
+    const at = (e: HTMLElement, x: number, y: number) => Object.assign(e.style, { left: `${x.toFixed(1)}px`, top: `${y.toFixed(1)}px` });
+    const fl = clamp((wide ? 19 : 16) * u, 14, 23);
+    const big = (wide ? 70 : 42) * u;
+    const kh = en ? 44 : Math.max(44, big * 1.14);
+    set('--s', `${wide ? clamp(50 * u, 28, 58) : 28}px`);
+    set('--fl', `${fl}px`);
+    set('--fg', `${clamp((wide ? 50 : 33) * u, 27, 62) * (en && !wide ? 0.86 : 1)}px`);
+    set('--fk', `${wide ? clamp(19 * u, 16, 24) : 16}px`);
+    set('--d', `${wide ? clamp(17 * u, 12, 22) : 13}px`);
+    set('--kh', `${kh}px`);
+    this.levelBtns.forEach((_, i) => {
+      const [x, y] = this.xy(i);
+      at(this.dots[i], x, y);
+      at(this.lanes[i], 4, y + (wide ? -4 * u : 4));
+      this.lanes[i].style.width = `${Math.max(0, x - (wide ? 20 * u : 8) - 4)}px`;
+    });
+    const p = [0, 1, 2, 3, 4].map((v) => this.xy(v));
+    const g = wide ? 46 * u : 34;
+    const foot = this.hill.y + this.hill.h * (wide ? 0.8 : 0.86);
+    const line = [...p.map(([x, y]) => [x + g, y + g]), [W, p[4][1] + g], [W, foot], [p[0][0] + g * 2, foot]];
+    this.slope.style.clipPath = `polygon(${line.map(([x, y]) => `${x.toFixed(0)}px ${y.toFixed(0)}px`).join(', ')})`;
+    // 英文标题长：小屏上往左让，不出右边
+    const gx = wide ? Math.min(W * 0.74, en ? W - clamp(50 * u, 27, 62) * 6.8 - 12 : W) : W * (en ? 0.45 : 0.47);
+    // 横过来的手机矮：往上让一点，下面几行才放得下
+    const tall = clamp(50 * u, 27, 62) * 1.25 + fl * 3.2 + 12 + (this.kind !== 'gomoku' && this.needDownload ? 21 : 0);
+    at(this.begin, gx, wide ? Math.min(H * 0.785, H - tall - 12) : H * 0.425);
+    set('--left', `${((W < 350 ? 10 : 24) - gx).toFixed(1)}px`);
+    const left = wide ? W * 0.045 : 24;
+    const top = wide ? H * 0.06 : 20;
+    at(this.brand, left, top);
+    this.brand.style.fontSize = `${big}px`;
+    if (en) at(this.games, left - 4, top + big * 1.3);
+    else at(this.games, left + big * 1.14 + (wide ? 16 * u : 6), top + big * 1.14 - kh);
+    this.put(this.v);
   }
 }

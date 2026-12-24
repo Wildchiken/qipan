@@ -11,6 +11,8 @@ import type { Navigate, Screen } from './types.ts';
 import { goReplayPosition, goSubtitle } from '../go/view.ts';
 
 export class SharedMode implements Screen {
+  readonly back: string;
+  readonly quiet = true;
   readonly el: HTMLElement;
   private readonly screen: GameScreen;
   private readonly src: GameSource | null;
@@ -20,6 +22,7 @@ export class SharedMode implements Screen {
     code: string,
   ) {
     const g = decodeGame(code);
+    this.back = g?.go ? '/go' : '/';
     this.src = g ? sourceFromShared(code, g) : null;
     this.screen = new GameScreen({ onPlay: () => undefined, onBack: () => nav(g?.go ? '/go' : '/'), nav, tab: null, size: g?.go?.size });
     this.el = this.screen.el;

@@ -7,8 +7,7 @@ import glob, json, os, re, urllib.parse, urllib.request
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 OUT = os.path.join(ROOT, 'public/fonts')
 UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
-VARIANTS = [('Ma Shan Zheng', 'Ma+Shan+Zheng', 400, 'mashanzheng'), ('Noto Serif SC', 'Noto+Serif+SC:wght@400', 400, 'notoserifsc-400'),
-            ('Noto Serif SC', 'Noto+Serif+SC:wght@600', 600, 'notoserifsc-600'), ('Noto Serif SC', 'Noto+Serif+SC:wght@900', 900, 'notoserifsc-900')]
+VARIANTS = [('Noto Serif SC', 'Noto+Serif+SC:wght@400', 400, 'notoserifsc-400'), ('Noto Serif SC', 'Noto+Serif+SC:wght@600', 600, 'notoserifsc-600')]
 
 
 def get(url):

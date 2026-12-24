@@ -1,54 +1,51 @@
-/* 水墨宣纸（定稿 2026-12-18）：米色纸面、墨色文字和棋线、朱砂是唯一的强调色。
-   深色模式是"灯下的纸"：桌面变暗，棋盘仍是一张纸。
-   字号阶梯（px）：12 13 14 15 16 17 18 20 22 24 30 34 44，大标题另算；数字一律用等宽数字。
+/* 一座山（定稿 2026-12-24）：白纸、墨色，没有别的颜色。背后那座山、首页、导航、棋盘、终局在 mountain.css，
+   这里是其余各页的排版。轻重只靠墨的浓淡和字的粗细。
    正文和小字在纸面上的对比度都不低于 4.5:1（--ink-3 是最浅的一档文字色）。 */
 
 :root {
-  --paper: #f1eadb;
-  --paper-2: #e8dfcb;
-  --paper-bar: #efe7d6;
-  --ink: #1c1a17;
-  --ink-2: #5e574c;
-  --ink-3: #6e6657;
-  --rule: rgba(28, 26, 23, 0.14);
-  --rule-2: rgba(28, 26, 23, 0.3);
-  --seal: #b5382a;
-  --seal-dot: #c2412f;
-  --seal-ink: #f7f1e4;
-  --qing: #3d5a66;
-  --board-bg: #ebdfc6;
-  --board-ink: #26221d;
-  --board-shadow: 0 0 0 1px rgba(70, 50, 20, 0.07), 0 1px 2px rgba(60, 40, 15, 0.08), 0 22px 40px -24px rgba(70, 45, 15, 0.38);
+  --paper: #f3f5f5;
+  --paper-2: #e8ebec;
+  --paper-bar: #f3f5f5;
+  --ink: #0d1011;
+  --ink-2: #4d575c;
+  --ink-3: #636d72;
+  --rule: rgba(13, 16, 17, 0.12);
+  --rule-2: rgba(13, 16, 17, 0.32);
+  /* 强调就是最浓的墨 */
+  --seal: #0d1011;
+  --seal-dot: #0d1011;
+  --seal-ink: #f7f9f9;
+  --qing: #4d575c;
+  --board-bg: transparent;
+  --board-ink: #0d1011;
+  --board-shadow: none;
+  /* 背后那层水墨的墨色（src/ui/flow.ts 读它和 --paper） */
+  --flow-ink: #0c1011;
   --serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'Source Han Serif SC', 'Noto Serif CJK SC', 'SimSun', Georgia, serif;
-  --brush: 'Ma Shan Zheng', 'STXingkai', 'Xingkai SC', 'STKaiti', 'KaiTi', var(--serif);
-  --sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
-  /* 纸纹：细颗粒 + 很淡的云状斑驳，没有条纹 */
-  /* 纸纹：预先画好的小图（原先是 SVG 噪声滤镜，每次重绘都要重算，换页时很卡）。细纹 220px 一格，斑驳 600px 一格 */
-  --grain: url(/tex/grain.webp);
-  --mottle: url(/tex/mottle.webp);
+  --brush: var(--serif);
+  --sans: var(--serif);
   color-scheme: light;
-  font-family: var(--sans);
+  font-family: var(--serif);
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 夜里：纸是黑的，墨翻成月光；黑子是一个带亮边的影子，白子是实的亮 */
 :root[data-theme='dark'] {
-  --paper: #141310;
-  --paper-2: #1f1d19;
-  --paper-bar: #191814;
-  --ink: #ebe3d2;
-  --ink-2: #a89e8c;
-  --ink-3: #8f8574;
-  --rule: rgba(235, 227, 210, 0.1);
-  --rule-2: rgba(235, 227, 210, 0.36);
-  --seal: #c9493a;
-  --seal-dot: #c9493a;
-  --qing: #6f8f9b;
-  --board-bg: #d9cbae;
-  --board-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 18px 50px -12px rgba(0, 0, 0, 0.8);
-  --grain: url(/tex/grain-dark.webp);
-  --mottle: none;
+  --paper: #101315;
+  --paper-2: #1b2023;
+  --paper-bar: #101315;
+  --ink: #e6eaeb;
+  --ink-2: #a3acb0;
+  --ink-3: #8a9498;
+  --rule: rgba(230, 234, 235, 0.12);
+  --rule-2: rgba(230, 234, 235, 0.36);
+  --seal: #e6eaeb;
+  --seal-dot: #0d1011;
+  --seal-ink: #0d1011;
+  --qing: #a3acb0;
+  --board-ink: #dfe5e7;
+  --flow-ink: #f4f7f8;
   color-scheme: dark;
 }
 
@@ -60,8 +57,6 @@ html,
 body {
   margin: 0;
   background-color: var(--paper);
-  background-image: var(--grain), var(--mottle);
-  background-size: 220px 220px, 600px 600px;
   color: var(--ink);
 }
 
@@ -253,7 +248,7 @@ p {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #f7f2e6;
+  background: #eff2f5;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
   transition: transform 0.2s;
 }
@@ -268,7 +263,7 @@ p {
 }
 
 :root[data-theme='dark'] .sw.on::after {
-  background: #141310;
+  background: #131313;
 }
 
 /* 分段选择 */
@@ -318,13 +313,13 @@ p {
   background: var(--seal);
   color: var(--seal-ink);
   font-family: var(--serif);
-  font-weight: 900;
+  font-weight: 600;
   font-size: 44px;
   line-height: 1;
   border-radius: 4px;
   box-shadow:
     inset 0 0 0 3px var(--seal),
-    inset 0 0 0 5px rgba(247, 241, 228, 0.6);
+    inset 0 0 0 5px rgba(238, 241, 244, 0.6);
   transform: rotate(-6deg);
 }
 
@@ -477,50 +472,6 @@ p {
   justify-content: center;
 }
 
-.st.b {
-  background:
-    radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0) 70%),
-    radial-gradient(circle at 42% 38%, #2c2d2b 0%, #1a1b1a 38%, #0f0f0f 72%, #0a0a0a 100%);
-  box-shadow:
-    inset 0 0.018em 0.02em rgba(255, 255, 255, 0.14),
-    inset 0 -0.05em 0.08em rgba(0, 0, 0, 0.45),
-    0 0.012em 0.015em rgba(20, 12, 4, 0.6),
-    0 0.06em 0.09em rgba(40, 28, 10, 0.32),
-    0 0.18em 0.3em -0.05em rgba(60, 40, 15, 0.26);
-}
-
-.st.w {
-  background:
-    radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 70%),
-    radial-gradient(circle at 46% 42%, #fdfcf9 0%, #f7f4ee 45%, #ebe6db 82%, #ddd6c6 100%);
-  box-shadow:
-    inset 0 -0.04em 0.06em rgba(110, 85, 50, 0.14),
-    inset 0 0 0 0.01em rgba(70, 55, 35, 0.22),
-    0 0.012em 0.015em rgba(20, 12, 4, 0.48),
-    0 0.06em 0.09em rgba(40, 28, 10, 0.26),
-    0 0.18em 0.3em -0.05em rgba(60, 40, 15, 0.21);
-}
-
-/* 大棋盘上白子能看到极淡的贝壳弧纹 */
-@container (min-width: 640px) {
-  .st.w {
-    background:
-      radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 70%),
-      repeating-radial-gradient(ellipse 160% 90% at 50% 140%, rgba(150, 130, 100, 0) 0 8%, rgba(150, 130, 100, 0.035) 8% 8.8%),
-      radial-gradient(circle at 46% 42%, #fdfcf9 0%, #f7f4ee 45%, #ebe6db 82%, #ddd6c6 100%);
-  }
-}
-
-.board[data-stones='flat'] .st.b {
-  background: #1c1a17;
-  box-shadow: none;
-}
-
-.board[data-stones='flat'] .st.w {
-  background: #fbf9f3;
-  box-shadow: inset 0 0 0 0.05em #1c1a17;
-}
-
 .st.drop {
   animation: drop 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
 }
@@ -534,7 +485,7 @@ p {
   box-shadow: none;
 }
 
-/* 围棋：只剩一口气的子加朱砂圈，那口气画虚线小圈；刚被提掉的子留淡影后消失 */
+/* 围棋：只剩一口气的子加墨圈，那口气画虚线小圈；刚被提掉的子留淡影后消失 */
 .st.atari {
   outline: max(1.5px, 0.07em) solid var(--seal);
   outline-offset: 0.04em;
@@ -587,12 +538,12 @@ p {
 }
 
 .terr.b {
-  background: #1c1a17;
+  background: #1a1a1b;
 }
 
 .terr.w {
-  background: #f7f3ea;
-  box-shadow: 0 0 0 max(1px, calc(100cqw * 0.012 / var(--span, 16.1))) rgba(28, 26, 23, 0.55);
+  background: #f0f3f6;
+  box-shadow: 0 0 0 max(1px, calc(100cqw * 0.012 / var(--span, 16.1))) rgba(26, 26, 27, 0.55);
 }
 
 .board.picking {
@@ -615,11 +566,11 @@ p {
 }
 
 .st.b .num {
-  color: #efe8d8;
+  color: #e5e8eb;
 }
 
 .st.w .num {
-  color: #1c1a17;
+  color: #1a1a1b;
 }
 
 .last-mark,
@@ -639,50 +590,13 @@ p {
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--seal-dot);
-  box-shadow: 0 0 0 calc(100cqw * 0.05 / var(--span, 16.1)) rgba(194, 65, 47, 0.25);
+  box-shadow: 0 0 0 calc(100cqw * 0.05 / var(--span, 16.1)) rgba(100, 102, 103, 0.25);
   animation: dot-in 0.3s ease-out both;
 }
 
 /* 榧木 */
-.board[data-board='wood'] {
-  background:
-    repeating-linear-gradient(97deg, rgba(120, 70, 20, 0) 0 9px, rgba(120, 70, 20, 0.05) 9px 11px, rgba(120, 70, 20, 0) 11px 23px),
-    linear-gradient(100deg, #dcae6a, #cf9c58 40%, #dfb370 70%, #c9944f);
-  --ink-line: #2b1c0e;
-}
-
-.board[data-board='wood'] .board-fiber,
-.board[data-board='wood'] .board-glow {
-  opacity: 0.4;
-}
 
 /* 夜墨 */
-.board[data-board='night'] {
-  background: #2a2723;
-  --ink-line: #d8ceb9;
-}
-
-.board[data-board='night'] .board-fiber {
-  opacity: 0.25;
-}
-
-.board[data-board='night'] .board-glow {
-  opacity: 0.15;
-}
-
-.board[data-board='night'] .st.b {
-  box-shadow:
-    inset 0 0 0 0.03em rgba(255, 255, 255, 0.16),
-    inset 0 -0.05em 0.08em rgba(0, 0, 0, 0.45),
-    0 0.06em 0.12em rgba(0, 0, 0, 0.6);
-}
-
-.board[data-board='night'] .st.w {
-  background:
-    radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 70%),
-    radial-gradient(circle at 46% 42%, #efe7d6 0%, #e4dbc6 60%, #cfc4ab 100%);
-  box-shadow: 0 0.06em 0.12em rgba(0, 0, 0, 0.6);
-}
 
 /* 列表里的小棋盘 */
 .mini-board {
@@ -692,27 +606,32 @@ p {
 }
 
 .mini-bg {
-  fill: #ebdfc6;
+  fill: #dce0e3;
 }
 
 .mini-grid {
-  stroke: #26221d;
+  stroke: #222323;
   stroke-width: 0.06;
   opacity: 0.45;
   fill: none;
 }
 
 .mini-b {
-  fill: #1c1a17;
+  fill: #1a1a1b;
 }
 
 .mini-w {
-  fill: #fbf9f3;
-  stroke: #1c1a17;
+  fill: #f5f9fc;
+  stroke: #1a1a1b;
   stroke-width: 0.08;
 }
 
 /* ---------- 页面骨架 ---------- */
+
+/* 新页面从旁边滑进来时不能把页面撑宽：手机浏览器会跟着把整个视口放大，贴底的东西就往下一跳 */
+#app {
+  overflow-x: clip;
+}
 
 .page {
   position: relative;
@@ -723,492 +642,19 @@ p {
   overflow-x: clip;
 }
 
-.tabbar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 20;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: 11px max(12px, calc(50% - 280px)) calc(8px + env(safe-area-inset-bottom));
-  /* 一条纸边：和页面同一种纸纹，不透明、不模糊 */
-  background-color: var(--paper-bar);
-  background-image: var(--grain);
-  background-size: 220px 220px;
-}
-
-/* 文武线：上面一道粗的、下面隔一点一道细的 */
-.tabbar::before,
-.tabbar::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  pointer-events: none;
-}
-
-.tabbar::before {
-  top: 0;
-  height: 2px;
-  background: var(--rule-2);
-}
-
-.tabbar::after {
-  top: 5px;
-  height: 1px;
-  background: var(--rule);
-}
-
-/* 深色纸上线要更亮一点才看得出来 */
-:root[data-theme='dark'] .tabbar::before {
-  background: rgba(235, 227, 210, 0.42);
-}
-
-:root[data-theme='dark'] .tabbar::after {
-  background: rgba(235, 227, 210, 0.2);
-}
-
-.tab {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 4px 0;
-  color: var(--ink-3);
-  font-family: var(--serif);
-  font-size: 12.5px;
-  letter-spacing: 0.08em;
-}
-
-.tab.on {
-  color: var(--ink);
-  font-weight: 700;
-}
-
-/* 落墨：当前标签的图标里标了 ink 的部分填实 */
-.tab .ic {
-  transition: transform 0.14s ease-out;
-}
-
-.tab:active .ic {
-  transform: scale(0.88);
-}
-
-.tab .ink,
-.tab .ink-soft {
-  transition: fill-opacity 0.2s ease-out;
-  fill: currentColor;
-  fill-opacity: 0;
-}
-
-.tab.on .ink {
-  fill-opacity: 1;
-}
-
-.tab.on .ink-soft {
-  fill-opacity: 0.16;
-}
-
-/* 每日一题还没做：题目图标右上一点朱砂 */
-.tab-dot {
-  position: absolute;
-  top: 3px;
-  left: calc(50% + 7px);
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--seal-dot);
-  box-shadow: 0 0 0 2px var(--paper-bar);
-}
-
 /* ---------- 首页 ---------- */
 
-.hero-art {
-  position: absolute;
-  right: -96px;
-  top: 58px;
-  width: 280px;
-  transform: rotate(-5deg);
-  opacity: 0.95;
-  pointer-events: none;
-}
-
-.home-top {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: max(28px, env(safe-area-inset-top));
-}
-
-.home-top .text-btn {
-  position: relative;
-  z-index: 2;
-  background: color-mix(in srgb, var(--paper) 80%, transparent);
-  border-radius: 3px;
-  padding: 4px 8px;
-}
-
 /* 首页顶部：五子棋 | 围棋 */
-.game-switch {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  height: 40px;
-  margin: 0 auto 0 12px;
-  box-shadow: inset 0 0 0 1px var(--rule-2);
-  border-radius: 2px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--paper) 85%, transparent);
-}
-
-.game-tab {
-  /* 两格一样宽、字距一样：切换时只换颜色和粗细，字不挪位置 */
-  display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  justify-content: center;
-  min-width: 5.6em;
-  padding: 0 16px;
-  border: 0;
-  background: none;
-  color: var(--ink-2);
-  font-family: var(--serif);
-  font-size: 15px;
-  letter-spacing: 2px;
-  cursor: pointer;
-}
-
-.game-tab.on {
-  background: var(--ink);
-  color: var(--paper);
-  font-weight: 600;
-}
-
-.brand-seal {
-  width: 34px;
-  height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--seal);
-  color: var(--seal-ink);
-  font-family: var(--serif);
-  font-weight: 900;
-  font-size: 13px;
-  line-height: 1.05;
-  writing-mode: vertical-rl;
-  border-radius: 3px;
-  box-shadow:
-    inset 0 0 0 2px var(--seal),
-    inset 0 0 0 3px rgba(247, 241, 228, 0.6);
-}
-
-.hero {
-  position: relative;
-  padding-top: 26px;
-}
-
-.brush {
-  font-family: var(--brush);
-  font-weight: 400;
-  font-size: 92px;
-  line-height: 1;
-  letter-spacing: 1px;
-  text-shadow:
-    0 0 18px var(--paper),
-    0 0 6px var(--paper);
-}
-
-.brush.en {
-  font-family: var(--serif);
-  font-weight: 900;
-  font-size: 64px;
-  letter-spacing: 0;
-}
-
-.tagline {
-  margin-top: 12px;
-  font-family: var(--serif);
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: 1px;
-}
-
-.resume {
-  position: relative;
-  width: 100%;
-  margin-top: 34px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px 12px 17px;
-  border: 0;
-  border-radius: 2px;
-  background: var(--paper-2);
-  box-shadow:
-    inset 0 0 0 1px var(--rule),
-    inset 3px 0 0 var(--ink);
-  text-align: left;
-}
-
-.resume-art {
-  flex: none;
-  width: 46px;
-  height: 46px;
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.resume-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.resume-title {
-  font-family: var(--serif);
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 1px;
-}
-
-.resume-sub {
-  font-size: 13px;
-  color: var(--ink-2);
-}
-
-.modes {
-  position: relative;
-  margin-top: 18px;
-  border-top: 2px solid var(--ink);
-}
-
-.mode-row {
-  display: flex;
-  align-items: stretch;
-  border-bottom: 1px solid var(--rule);
-}
 
 /* 点这一块直接开始 */
-.mode-go {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 15px 0;
-  border: 0;
-  background: none;
-  text-align: left;
-}
 
 /* 右边的"调整"：展开设置 */
-.mode-adjust {
-  flex: none;
-  display: flex;
-  align-items: center;
-  margin-left: 4px;
-  position: relative;
-  padding: 0 0 0 16px;
-  border: 0;
-  background: none;
-  font-size: 14px;
-  color: var(--ink-2);
-  white-space: nowrap;
-}
 
 /* 短竖线隔开"开始"和"调整" */
-.mode-adjust::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  height: 22px;
-  margin-top: -11px;
-  border-left: 1px solid var(--rule-2);
-}
 
-.mode-go .chev {
-  margin-right: 16px;
-}
-
-.mode-row.open .mode-adjust {
-  color: var(--seal);
-}
-
-.mode-go:active .mode-title {
-  color: var(--seal);
-}
-
-.mode-no {
-  width: 30px;
-  flex: none;
-  text-align: center;
-  font-family: var(--serif);
-  font-size: 24px;
-  color: var(--ink-3);
-}
-
-.mode-row:first-child .mode-no,
-.mode-row.open .mode-no {
-  color: var(--seal);
-}
-
-/* 行首的一小角棋盘（src/ui/mode-art.ts）：真棋盘的底色和投影、真棋子，朱砂画一笔 */
-.mode-art {
-  position: relative;
-  flex: none;
-  width: 52px;
-  height: 52px;
-  border-radius: 3px;
-  background-color: var(--board-bg);
-  background-image: var(--grain);
-  background-size: 220px 220px;
-  box-shadow: var(--board-shadow);
-  transition: transform 0.14s ease-out;
-}
-
-.mode-go:active .mode-art {
-  transform: scale(0.95);
-}
-
-.mode-art svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.mode-art .ma-grid {
-  fill: none;
-  stroke: var(--board-ink);
-  stroke-opacity: 0.5;
-  stroke-width: 0.9;
-}
-
-.mode-art .ma-ink {
-  fill: none;
-  stroke: var(--seal);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  color: var(--seal);
-}
-
-.mode-art .st {
-  width: 16px;
-  font-size: 16px;
-}
-
-.mode-art.n5 .st {
-  width: 10px;
-  font-size: 10px;
-}
-
-.mode-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.mode-title {
-  display: block;
-  font-family: var(--serif);
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: 1px;
-}
-
-.mode-sub {
-  display: block;
-  font-size: 13px;
-  color: var(--ink-2);
-}
-
-.chev {
-  font-size: 20px;
-  color: var(--ink-3);
-  transition: transform 0.2s;
-}
-
-.mode-row.open .chev {
-  color: var(--ink);
-}
-
-.setup {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 16px 0 20px 46px;
-  border-bottom: 1px solid var(--rule);
-}
+/* 行首的一小角棋盘（src/ui/mode-art.ts）：真棋盘的底色和投影、真棋子，墨画一笔 */
 
 /* 围棋首页 */
-@media (max-width: 767px) {
-  .go-home .hero-art {
-    right: -18px;
-    top: 92px;
-    width: 168px;
-  }
-}
-
-.field-row {
-  display: flex;
-  gap: 12px;
-}
-
-.field-row .field:first-child {
-  flex: 1;
-}
-
-.field-row .field:last-child {
-  flex: 1.3;
-}
-
-.go-intro {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 30px;
-  padding: 10px 14px 10px 10px;
-  border-radius: 3px;
-  background: var(--paper-2);
-}
-
-.go-intro-art {
-  flex: none;
-  width: 72px;
-}
-
-.go-intro-art .board {
-  box-shadow: none;
-}
-
-.go-intro-text {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-
-.go-intro-text b {
-  font-family: var(--serif);
-  font-size: 15px;
-  color: var(--ink);
-}
-
-.setup-note {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--ink-2);
-}
 
 .field {
   margin: 0;
@@ -1228,12 +674,6 @@ p {
 .levels .seg {
   font-size: 14px;
   padding: 0 4px;
-}
-
-.foot {
-  margin-top: 28px;
-  font-size: 12px;
-  color: var(--ink-3);
 }
 
 /* ---------- 对局页 ---------- */
@@ -1281,12 +721,10 @@ p {
   width: 220px;
   padding: 6px 0;
   background: var(--paper);
-  background-image: var(--grain);
-  background-size: 220px 220px;
   border-radius: 3px;
   box-shadow:
     0 0 0 1px var(--rule-2),
-    0 12px 32px -8px rgba(40, 28, 10, 0.35);
+    0 12px 32px -8px rgba(29, 30, 30, 0.35);
   animation: unfold 0.16s ease-out both;
 }
 
@@ -1330,7 +768,7 @@ p {
   padding: 0 12px;
 }
 
-/* 围棋提子：棋盘右上角盖一下朱砂印 */
+/* 围棋提子：棋盘右上角盖一下墨印 */
 .take-stamp {
   position: absolute;
   top: 6%;
@@ -1340,8 +778,8 @@ p {
   border: 2px solid var(--seal);
   border-radius: 4px;
   color: var(--seal);
-  background: color-mix(in srgb, var(--paper, #f1eadb) 70%, transparent);
-  font-family: 'Ma Shan Zheng', var(--serif);
+  background: color-mix(in srgb, var(--paper, #e7eaed) 70%, transparent);
+  font-family: var(--serif);
   font-size: 24px;
   line-height: 1;
   pointer-events: none;
@@ -1387,26 +825,16 @@ p {
   align-items: center;
   justify-content: center;
   font-family: var(--serif);
-  font-weight: 900;
+  font-weight: 600;
   font-size: 15px;
 }
 
 .avatar.b {
-  color: #f1eadb;
-  background:
-    radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0) 70%),
-    radial-gradient(circle at 42% 38%, #2c2d2b 0%, #1a1b1a 38%, #0f0f0f 72%, #0a0a0a 100%);
-  box-shadow: 0 2px 3px rgba(45, 30, 10, 0.4);
+  color: #e7eaed;
 }
 
 .avatar.w {
-  color: #1c1a17;
-  background:
-    radial-gradient(ellipse 55% 42% at 38% 30%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 70%),
-    radial-gradient(circle at 46% 42%, #fdfcf9 0%, #f7f4ee 45%, #ebe6db 82%, #ddd6c6 100%);
-  box-shadow:
-    inset 0 0 0 1px rgba(90, 70, 40, 0.35),
-    0 2px 3px rgba(45, 30, 10, 0.3);
+  color: #1a1a1b;
 }
 
 .presence {
@@ -1552,12 +980,12 @@ p {
 
 .pip.b {
   border: none;
-  background: radial-gradient(circle at 40% 35%, #3a3a38, #111);
+  background: radial-gradient(circle at 40% 35%, #393a3a, #111);
 }
 
 .pip.w {
-  border: 1px solid rgba(28, 26, 23, 0.3);
-  background: radial-gradient(circle at 40% 35%, #fff, #e4ded1);
+  border: 1px solid rgba(26, 26, 27, 0.3);
+  background: radial-gradient(circle at 40% 35%, #fff, #dbdee1);
 }
 
 .pip.need {
@@ -1642,7 +1070,7 @@ p {
 
 :root[lang='en'] .result-title {
   font-family: var(--serif);
-  font-weight: 900;
+  font-weight: 600;
   font-size: 34px;
 }
 
@@ -1834,7 +1262,7 @@ p {
 .page-head h1 {
   font-family: var(--serif);
   font-size: 34px;
-  font-weight: 900;
+  font-weight: 600;
   letter-spacing: 1px;
 }
 
@@ -1928,7 +1356,7 @@ p {
   background: var(--ink);
   color: var(--paper);
   font-family: var(--serif);
-  font-weight: 900;
+  font-weight: 600;
   font-size: 30px;
   border-radius: 4px;
 }
@@ -1941,7 +1369,7 @@ p {
 .me-name {
   font-family: var(--serif);
   font-size: 24px;
-  font-weight: 900;
+  font-weight: 600;
   letter-spacing: 1px;
   word-break: break-all;
 }
@@ -1986,85 +1414,6 @@ p {
   font-size: 14px;
   color: var(--ink-2);
   letter-spacing: 1px;
-}
-
-.board-picks {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.board-pick {
-  padding: 8px;
-  border: 1px solid var(--rule-2);
-  border-radius: 3px;
-  background: transparent;
-}
-
-.board-pick.on {
-  border: 2px solid var(--seal);
-  padding: 7px;
-}
-
-.swatch {
-  position: relative;
-  display: block;
-  height: 82px;
-}
-
-.swatch.paper {
-  background: #ebdfc6;
-  box-shadow: inset 0 0 0 1px rgba(28, 26, 23, 0.25);
-}
-
-.swatch.wood {
-  background: linear-gradient(100deg, #d9a862, #c99551 40%, #dcae6a 70%, #c4904c);
-}
-
-.swatch.night {
-  background: #2a2723;
-}
-
-.sw-b,
-.sw-w {
-  position: absolute;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-}
-
-.sw-b {
-  left: calc(50% - 25px);
-  top: 20px;
-  background: #1c1a17;
-}
-
-.sw-w {
-  left: calc(50% + 3px);
-  top: 40px;
-  background: #fbf7ee;
-  box-shadow: inset 0 0 0 1px #8e8574;
-}
-
-.swatch.night .sw-b {
-  background: #0c0b0a;
-  box-shadow: inset 0 0 0 1px #6b665e;
-}
-
-.swatch.night .sw-w {
-  background: #e8dfcb;
-  box-shadow: none;
-}
-
-.pick-label {
-  display: block;
-  margin-top: 6px;
-  font-family: var(--serif);
-  font-size: 14px;
-}
-
-.board-pick.on .pick-label {
-  font-weight: 600;
 }
 
 .set-list {
@@ -2142,7 +1491,7 @@ p {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(28, 26, 23, 0.28);
+  background: rgba(26, 26, 27, 0.28);
   animation: fade-in 0.2s ease-out both;
 }
 
@@ -2154,17 +1503,15 @@ p {
   flex-direction: column;
   gap: 14px;
   background: var(--paper);
-  background-image: var(--grain);
-  background-size: 220px 220px;
   border-top: 2px solid var(--ink);
-  box-shadow: 0 -12px 40px -10px rgba(40, 28, 10, 0.35);
+  box-shadow: 0 -12px 40px -10px rgba(29, 30, 30, 0.35);
   animation: sheet-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
 .sheet-title {
   font-family: var(--serif);
   font-size: 22px;
-  font-weight: 900;
+  font-weight: 600;
 }
 
 .sheet-sub {
@@ -2251,14 +1598,6 @@ p {
 
 /* 宽屏首页：插画移到正文栏外，不压住玩法列表 */
 
-/* 深色：黑子头像在暗背景上加一圈淡边 */
-:root[data-theme='dark'] .avatar.b,
-:root[data-theme='dark'] .choice-mark.black,
-:root[data-theme='dark'] .radar-stone.b {
-  box-shadow:
-    0 0 0 1px rgba(235, 227, 210, 0.22),
-    0 2px 3px rgba(0, 0, 0, 0.5);
-}
 
 /* ---------- 复盘标注（棋盘上） ---------- */
 
@@ -2270,7 +1609,7 @@ p {
   justify-content: center;
   pointer-events: none;
   font-family: var(--serif);
-  font-weight: 900;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -2280,7 +1619,7 @@ p {
   transform: translate(calc(100cqw * 0.22 / var(--span, 16.1)), calc(100cqw * -0.72 / var(--span, 16.1)));
   border-radius: 1.5px;
   background: var(--seal);
-  color: #f7f1e4;
+  color: var(--paper);
   font-size: calc(100cqw * 0.34 / var(--span, 16.1));
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   animation: dot-in 0.25s ease-out both;
@@ -2291,7 +1630,7 @@ p {
 }
 
 .note-badge.dubious {
-  background: #f7f1e4;
+  background: #eef1f4;
   color: var(--seal);
   box-shadow: inset 0 0 0 1.5px var(--seal), 0 1px 2px rgba(0, 0, 0, 0.2);
 }
@@ -2421,7 +1760,7 @@ p {
   border-radius: 2px;
   font-family: var(--serif);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 600;
   color: var(--seal);
   box-shadow: inset 0 0 0 1.5px var(--seal);
 }
@@ -2429,7 +1768,7 @@ p {
 .an-tag.bad,
 .an-tag.miss {
   background: var(--seal);
-  color: #f7f1e4;
+  color: var(--paper);
 }
 
 .an-tag.good {
@@ -2652,7 +1991,7 @@ p {
   width: auto;
   max-width: 100%;
   max-height: 52dvh;
-  box-shadow: 0 8px 24px -10px rgba(40, 28, 10, 0.45);
+  box-shadow: 0 8px 24px -10px rgba(29, 30, 30, 0.45);
 }
 
 .share-img-wrap.loading .share-img {
@@ -2702,7 +2041,7 @@ a.btn[aria-disabled='true'] {
   position: relative;
 }
 
-/* 棋钟：走着的一方墨底，下面一道朱砂 */
+/* 棋钟：走着的一方墨底，下面一道墨 */
 .clock {
   flex: none;
   display: inline-flex;
@@ -2746,13 +2085,13 @@ a.btn[aria-disabled='true'] {
   padding: 4px 9px;
   border-radius: 2px;
   background: var(--qing);
-  color: #f3ede0;
+  color: #eaedf0;
   font-family: var(--serif);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 1px;
   white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(30, 40, 45, 0.25);
+  box-shadow: 0 2px 6px rgba(37, 38, 38, 0.25);
   animation: pop 0.3s ease-out both;
   pointer-events: none;
 }
@@ -2853,21 +2192,11 @@ a.btn[aria-disabled='true'] {
   align-items: center;
   justify-content: center;
   font-family: var(--serif);
-  font-weight: 900;
+  font-weight: 600;
   font-size: 14px;
 }
 
-.choice-mark.black {
-  background: radial-gradient(circle at 40% 35%, #3a3a37, #0c0c0c 70%);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-}
 
-.choice-mark.white {
-  background: radial-gradient(circle at 40% 35%, #fff, #e4ddd0 75%);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.3),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-}
 
 .choice-mark.plus {
   border-radius: 3px;
@@ -2964,87 +2293,11 @@ a.btn[aria-disabled='true'] {
   opacity: 0.45;
 }
 
-.setup-note {
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--ink-2);
-}
-
-/* 快速匹配等待页 */
-.page.match {
-  display: flex;
-  flex-direction: column;
-  padding-bottom: calc(28px + env(safe-area-inset-bottom));
-}
-
-.match .bar {
-  padding: 0;
-}
-
+/* 快速匹配等待页（画和摆法在 home.css） */
 .match-tc {
-  margin-top: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.match-radar {
-  position: relative;
-  flex: 0 0 clamp(130px, 25vh, 260px);
-
-  margin-top: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ripple {
-  position: absolute;
-  width: 220px;
-  height: 220px;
-  border-radius: 50%;
-  border: 2px solid var(--ink);
-  opacity: 0;
-  animation: ripple 3s ease-out infinite;
-}
-
-.ripple:nth-child(2) {
-  animation-delay: 1s;
-}
-
-.ripple:nth-child(3) {
-  animation-delay: 2s;
-}
-
-@keyframes ripple {
-  0% {
-    opacity: 0.5;
-    transform: scale(0.35);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.6);
-  }
-}
-
-.radar-stone {
-  position: relative;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-}
-
-.radar-stone.b {
-  margin-right: -6px;
-  background: radial-gradient(circle at 40% 35%, #3a3a37, #0c0c0c 70%);
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
-}
-
-.radar-stone.w {
-  background: radial-gradient(circle at 40% 35%, #fff, #e4ddd0 75%);
-  box-shadow:
-    0 3px 6px rgba(0, 0, 0, 0.25),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.06);
 }
 
 .match-status {
@@ -3107,7 +2360,7 @@ a.btn[aria-disabled='true'] {
 .rating-value {
   font-family: var(--serif);
   font-size: 30px;
-  font-weight: 900;
+  font-weight: 600;
   line-height: 1.1;
 }
 
@@ -3126,143 +2379,23 @@ a.btn[aria-disabled='true'] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ripple,
   .say-bubble {
     animation: none;
   }
 
-  .ripple:first-child {
-    opacity: 0.3;
-  }
 }
 
 /* ---------- 电脑宽度：左侧导航 + 各页两栏 ---------- */
 
-.rail-seal {
-  display: none;
-}
-
-.game > .tabbar,
-.match > .tabbar,
-.learn > .tabbar {
-  display: none;
-}
-
 @media (min-width: 768px) {
-  #app:has(.tabbar) {
-    padding-left: 96px;
-  }
-
-  .tabbar,
-  .game > .tabbar,
-  .match > .tabbar,
-  .learn > .tabbar {
-    top: 0;
-    bottom: 0;
-    right: auto;
-    width: 96px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 26px;
-    padding: 28px 0;
-    border-top: 0;
-    border-right: 1px solid var(--rule);
-    background: transparent;
-  }
-
-  .tabbar::before,
-  .tabbar::after {
-    content: none;
-  }
-
-  .tab-dot {
-    top: 2px;
-    left: calc(50% + 8px);
-    box-shadow: 0 0 0 2px var(--paper);
-  }
-
-  .rail-seal {
-    display: flex;
-    width: 44px;
-    height: 44px;
-    margin-bottom: 8px;
-    align-items: center;
-    justify-content: center;
-    background: var(--seal);
-    color: var(--seal-ink);
-    font-family: var(--serif);
-    font-weight: 900;
-    font-size: 15px;
-    line-height: 1.05;
-    writing-mode: vertical-rl;
-    border-radius: 3px;
-    box-shadow:
-      inset 0 0 0 2px var(--seal),
-      inset 0 0 0 4px rgba(247, 241, 228, 0.6);
-  }
-
-  .tab {
-    gap: 4px;
-    padding: 4px 8px;
-    font-size: 13px;
-  }
-
-  .tab:hover {
-    color: var(--ink);
-  }
 
   .page {
     padding-bottom: 56px;
   }
-
 }
 
 /* 平板（768–1023）：左侧导航，内容放宽成一列；首页标题和棋盘并排，玩法在下面通栏 */
 @media (min-width: 768px) and (max-width: 1023.98px) {
-  .page.home {
-    max-width: 700px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
-    column-gap: 28px;
-    padding: 0 40px 48px;
-  }
-
-  .home > * {
-    grid-column: 1 / -1;
-  }
-
-  .home .home-top {
-    grid-column: 1;
-    grid-row: 1;
-    justify-content: flex-end;
-  }
-
-  .home .hero {
-    grid-column: 1;
-    grid-row: 2;
-    align-self: center;
-  }
-
-  .home .brand-seal {
-    display: none;
-  }
-
-  .home .hero-art {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    position: relative;
-    right: auto;
-    top: auto;
-    width: 100%;
-    margin-top: 32px;
-    align-self: center;
-    transform: rotate(-3deg);
-  }
-
-  .home .brush {
-    font-size: 100px;
-  }
 
   .page.records,
   .page.me {
@@ -3270,7 +2403,6 @@ a.btn[aria-disabled='true'] {
     padding-left: 40px;
     padding-right: 40px;
   }
-
 }
 
 /* 横屏小电脑 / 横屏平板（900–1023）：两栏，右栏收窄 */
@@ -3311,63 +2443,6 @@ a.btn[aria-disabled='true'] {
 
 @media (min-width: 1024px) {
   /* 首页：左边标题和玩法，右边一张大棋盘 */
-  .page.home {
-    max-width: 1180px;
-    display: grid;
-    grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
-    column-gap: 80px;
-    align-content: center;
-    padding: 32px 56px 48px;
-  }
-
-  .home > * {
-    grid-column: 1;
-  }
-
-  .home .home-top {
-    position: absolute;
-    top: 28px;
-    right: 40px;
-  }
-
-  .home .brand-seal {
-    display: none;
-  }
-
-  .home .hero {
-    padding-top: 0;
-  }
-
-  .home .hero-art {
-    grid-column: 2;
-    grid-row: 1 / span 6;
-    position: relative;
-    right: auto;
-    top: auto;
-    align-self: center;
-    justify-self: center;
-    width: min(100%, calc(100dvh - 180px), 600px);
-    transform: rotate(-3deg);
-    opacity: 1;
-  }
-
-  .home .brush {
-    font-size: 116px;
-  }
-
-  .home .brush.en {
-    font-size: 72px;
-  }
-
-  .home .tagline {
-    font-size: 20px;
-  }
-
-  .mode-go:hover .mode-title,
-  .mode-go:hover .chev,
-  .mode-adjust:hover {
-    color: var(--seal);
-  }
 
   /* 棋谱：两列 */
   .page.records {
@@ -3488,38 +2563,9 @@ a.btn[aria-disabled='true'] {
 
 /* ---------- 换页过渡（src/ui/transition.ts；设计稿 docs/设计稿/转场原型.html） ---------- */
 
-/* 当前标签上方的一小道朱砂；换标签时它滑过去 */
-.tab {
-  position: relative;
-}
+/* 当前标签上方的一小道墨；换标签时它滑过去 */
 
-.tab-mark {
-  position: absolute;
-  top: -11px;
-  left: 50%;
-  width: 36px;
-  height: 2px;
-  margin-left: -18px;
-  border-radius: 1px;
-  background: var(--seal);
-  opacity: 0;
-}
-
-.tab.on .tab-mark {
-  opacity: 1;
-}
-
-@media (min-width: 768px) {
-  .tab-mark {
-    top: 50%;
-    left: calc(50% - 48px);
-    width: 2px;
-    height: 22px;
-    margin: -11px 0 0;
-  }
-}
-
-/* 一段换页的复制件、墨点、朱砂都放在这一层：被下一次换页打断时整层一起淡出 */
+/* 一段换页的复制件、墨点、墨都放在这一层：被下一次换页打断时整层一起淡出 */
 .tx-layer {
   position: fixed;
   inset: 0;
@@ -3541,63 +2587,8 @@ a.btn[aria-disabled='true'] {
 }
 
 /* 换盘：旧棋盘只留棋线和子，叠在新棋盘上 */
-.tx-ghost-board {
-  background: transparent !important;
-  box-shadow: none !important;
-  overflow: hidden;
-}
 
-.tx-ghost-board .board-bg,
-.tx-ghost-board .board-fiber,
-.tx-ghost-board .board-glow {
-  display: none;
-}
-
-.tx-pill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  background: var(--ink);
-  transform-origin: 0 50%;
-  pointer-events: none;
-}
-
-.game-switch.tx-moving .game-tab {
-  position: relative;
-  z-index: 1;
-  background: transparent;
-  transition: color 0.12s;
-}
-
-.game-switch.tx-moving .game-tab.tx-lit {
-  color: var(--paper);
-  font-weight: 600;
-}
-
-.game-switch.tx-moving .game-tab.tx-dim {
-  color: var(--ink-2);
-  font-weight: 400;
-}
-
-/* 换标签时点下去的地方洇开的一滴淡墨：预先画好的径向渐变，只做缩放和淡出 */
-.tx-drop {
-  position: fixed;
-  z-index: 30;
-  border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--ink) 9%, transparent), color-mix(in srgb, var(--ink) 4%, transparent) 55%, transparent);
-  will-change: transform, opacity;
-}
-
-/* ⑦ 落定：朱砂线下晕一道墨，别的子退暗，印章压下时棋盘一震，按钮依次升起 */
-.board .win-bleed {
-  stroke: var(--seal);
-  stroke-width: 0.5;
-  stroke-linecap: round;
-  opacity: 0;
-  animation: bleed 0.5s ease-out 0.9s both;
-}
+/* ⑦ 落定：墨线下晕一道墨，别的子退暗，印章压下时棋盘一震，按钮依次升起 */
 
 .board.over .st:not(.in-line) {
   animation: dim 0.5s ease 0.8s both;
@@ -3662,10 +2653,6 @@ a.btn[aria-disabled='true'] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .board .win-bleed {
-    animation: none;
-    opacity: 0.16;
-  }
 
   .board.over .st:not(.in-line) {
     animation: none;
@@ -3681,7 +2668,7 @@ a.btn[aria-disabled='true'] {
 
 /* ---------- 第二批：思考、落子手感、不能下的提示、落子按钮 ---------- */
 
-/* 电脑在想：头像右下角一个呼吸的朱砂墨点 */
+/* 电脑在想：头像右下角一个呼吸的墨墨点 */
 .avatar.thinking::after {
   content: '';
   position: absolute;
@@ -3752,14 +2739,14 @@ a.btn[aria-disabled='true'] {
 @keyframes drop-shadow {
   from {
     opacity: 0;
-    box-shadow: 0 0.45em 0.8em 0.22em rgba(40, 25, 5, 0.5);
+    box-shadow: 0 0.45em 0.8em 0.22em rgba(27, 27, 28, 0.5);
   }
   35% {
     opacity: 1;
   }
   to {
     opacity: 0;
-    box-shadow: 0 0.06em 0.1em 0 rgba(40, 25, 5, 0.5);
+    box-shadow: 0 0.06em 0.1em 0 rgba(27, 27, 28, 0.5);
   }
 }
 
@@ -3878,11 +2865,11 @@ a.btn[aria-disabled='true'] {
 
 /* 二维码总是浅底深色块，深色模式下也要扫得出来 */
 .qr-bg {
-  fill: #f1eadb;
+  fill: #f3f5f5;
 }
 
 .qr-fg {
-  fill: #1c1a17;
+  fill: #1a1a1b;
 }
 
 .seal-btn.copied {
@@ -3907,10 +2894,6 @@ a.btn[aria-disabled='true'] {
   .card.joined {
     animation: none;
   }
-}
-
-.board-note {
-  margin-top: 8px;
 }
 
 /* 统一的空状态 / 出错状态（src/ui/empty.ts） */
@@ -3944,11 +2927,6 @@ a.btn[aria-disabled='true'] {
   width: 104px;
 }
 
-.ink-wash {
-  fill: var(--ink);
-  opacity: 0.06;
-}
-
 .ink-grid {
   fill: none;
   stroke: var(--ink);
@@ -3958,11 +2936,6 @@ a.btn[aria-disabled='true'] {
 
 .ink-stone {
   fill: var(--ink);
-}
-
-.ink-shine {
-  fill: var(--paper);
-  opacity: 0.35;
 }
 
 .empty-actions {
@@ -4163,7 +3136,7 @@ a.btn[aria-disabled='true'] {
   border-bottom: 2px solid var(--ink);
   font-family: var(--serif);
   font-size: 18px;
-  font-weight: 900;
+  font-weight: 600;
   letter-spacing: 1px;
 }
 
@@ -4212,11 +3185,6 @@ a.btn[aria-disabled='true'] {
   justify-content: space-between;
   gap: 12px;
   padding: 4px 20px 12px;
-}
-
-.pz-title.brush {
-  margin-top: 2px;
-  font-size: 50px;
 }
 
 .pz-goal {
@@ -4385,7 +3353,7 @@ a.btn[aria-disabled='true'] {
   margin-top: 4px;
   font-family: var(--serif);
   font-size: 30px;
-  font-weight: 900;
+  font-weight: 600;
   letter-spacing: 1px;
 }
 
@@ -4453,7 +3421,7 @@ a.btn[aria-disabled='true'] {
 .rules-body h1 {
   font-family: var(--serif);
   font-size: 30px;
-  font-weight: 900;
+  font-weight: 600;
   letter-spacing: 1px;
 }
 
@@ -4647,15 +3615,6 @@ a.btn[aria-disabled='true'] {
 
 /* ---------- 首页玩法列表：原地展开 ---------- */
 
-.fold {
-  overflow: hidden;
-}
-
-.fold[hidden] {
-  display: none;
-}
-
-
 /* 分段选择：选中的黑块滑过去 */
 .segmented {
   position: relative;
@@ -4694,63 +3653,6 @@ a.btn[aria-disabled='true'] {
 
 /* 矮屏手机（iPhone SE 一类，高 ≤ 720）：首页四种玩法要在第一屏全露出来。
    东西一样不少，只把标题、间距、说明卡的小图和每行的上下留白收一点 */
-@media (max-width: 767px) and (max-height: 720px) {
-  .home .home-top {
-    padding-top: max(14px, env(safe-area-inset-top));
-  }
-
-  .home .hero {
-    padding-top: 12px;
-  }
-
-  .home .brush {
-    font-size: 72px;
-  }
-
-  .home .brush.en {
-    font-size: 50px;
-  }
-
-  .home .tagline {
-    margin-top: 8px;
-  }
-
-  .home .resume,
-  .home .go-intro {
-    margin-top: 14px;
-  }
-
-  .home .go-intro-art {
-    width: 52px;
-  }
-
-  .home .modes {
-    margin-top: 12px;
-  }
-
-  .home .mode-go {
-    padding: 9px 0;
-  }
-
-  .home .mode-title {
-    font-size: 20px;
-  }
-
-  .home .mode-art {
-    width: 46px;
-    height: 46px;
-  }
-
-  .home .mode-art .st {
-    width: 14px;
-    font-size: 14px;
-  }
-
-  .home .mode-art.n5 .st {
-    width: 9px;
-    font-size: 9px;
-  }
-}
 
 /* 棋谱条还没有落子时的说明 */
 .mv.empty {
@@ -4772,7 +3674,7 @@ a.btn[aria-disabled='true'] {
   }
 
   .game-body {
-    padding-top: clamp(0px, calc((100dvh - 776px) / 2), 48px);
+    padding-top: clamp(0px, calc((100dvh - 806px) / 2), 48px);
   }
 
   /* 棋盘一组在上，操作一组（确认/棋谱/按钮）沉到底部，空出来的高度落在两组之间 */
@@ -4900,26 +3802,6 @@ a.btn[aria-disabled='true'] {
 /* ---------- 围棋首页：先选哪一种 ---------- */
 
 /* 分段选择自己写清了，标题只给读屏 */
-.go-which .field legend {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.go-which {
-  position: relative;
-  margin-top: 22px;
-}
-
-.go-how {
-  margin: 10px 0 0;
-  min-height: 3.2em;
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--ink-2);
-}
 
 .go-rules {
   padding: 0;
@@ -4938,15 +3820,7 @@ a.btn[aria-disabled='true'] {
 
 /* 圈里垫一点棋盘的底色，数字不和棋线、星位叠在一起 */
 .lab .note-ring {
-  background: #eadfc7;
-}
-
-.lab .board[data-board='wood'] .note-ring {
-  background: #d8a963;
-}
-
-.lab .board[data-board='night'] .note-ring {
-  background: #2a2723;
+  background: #dce0e2;
 }
 
 .lab .chip[hidden] {
@@ -5019,7 +3893,7 @@ a.btn[aria-disabled='true'] {
   height: 10px;
   overflow: hidden;
   border-radius: 2px;
-  background: #fbf7ec;
+  background: #f3f7fa;
   box-shadow: inset 0 0 0 1px var(--rule-2);
   transition: opacity 0.2s;
 }
@@ -5030,7 +3904,7 @@ a.btn[aria-disabled='true'] {
   height: 100%;
   transform: scaleX(0.5);
   transform-origin: left;
-  background: #23201b;
+  background: #202021;
   transition: transform 0.35s ease-out;
 }
 
@@ -5146,30 +4020,8 @@ a.btn[aria-disabled='true'] {
 }
 
 /* 五行玩法：手机上行距收一点，最后一行（AI 分析）不用滚动就看得到 */
-@media (max-width: 767px) and (min-height: 721px) {
-  .home .mode-go {
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
-
-  .home .mode-art {
-    width: 50px;
-    height: 50px;
-  }
-
-  .home .go-intro,
-  .home .resume {
-    margin-top: 20px;
-  }
-}
 
 /* 矮手机：插画缩小，不压住下面的说明；AI 分析的按钮钉在底部，不用往下翻 */
-@media (max-width: 767px) and (max-height: 720px) {
-  .go-home .hero-art {
-    top: 62px;
-    width: 104px;
-  }
-}
 
 @media (max-width: 767px) and (max-height: 760px) {
   .lab .actions {
@@ -5243,16 +4095,6 @@ a.btn[aria-disabled='true'] {
 
 /* 矮屏手机：等待页收紧，"取消"也在第一屏 */
 @media (max-height: 740px) {
-  .match-radar {
-    flex-basis: 96px;
-    margin-top: 4px;
-  }
-
-  .match .ripple {
-    width: 130px;
-    height: 130px;
-  }
-
   .match-foot {
     padding-top: 14px;
   }
@@ -5384,76 +4226,13 @@ a.btn[aria-disabled='true'] {
 
 /* ---------- 围棋首页：新手卡片、底部一行 ---------- */
 
-.go-first {
-  align-items: flex-start;
-  padding: 12px 14px 12px 15px;
-  box-shadow: inset 3px 0 0 var(--seal);
-}
-
-.go-first-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 6px;
-}
-
-.go-first-row .btn {
-  height: 40px;
-  min-height: 40px;
-  padding: 0 16px;
-  font-size: 15px;
-}
-
-.go-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0;
-  padding: 10px 0;
-  font-size: 14px;
-  color: var(--ink-2);
-}
-
 /* 路数选择条盖在斜放的棋盘上时不透底 */
-.go-which .segmented {
-  background: var(--paper);
-}
 
 /* 吃子小页的返回箭头和正文左边对齐 */
-.go-home .home-top > .icon-btn {
-  margin-left: -10px;
-}
-
-.go-first-row {
-  flex-wrap: wrap;
-}
-
-.go-first-row .text-btn,
-.go-foot .text-btn {
-  white-space: nowrap;
-}
 
 /* 吃子小页的返回箭头和别的页一样在左边 */
-.go-home .home-top:has(> .icon-btn) {
-  justify-content: space-between;
-}
-
-@media (min-width: 1024px) {
-  .go-home .home-top:has(> .icon-btn) {
-    left: 44px;
-  }
-
-  .go-home .home-top > .icon-btn {
-    margin-left: 0;
-    transform: translateX(-54px);
-  }
-}
 
 /* 英文字宽，标题小一号，不折行 */
-:root[lang='en'] .mode-title {
-  font-size: 20px;
-  letter-spacing: 0;
-}
 
 /* 数地盘那一课：卡片里的按钮 */
 .learn-task .btn-row {

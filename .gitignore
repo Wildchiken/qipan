@@ -4,3 +4,5 @@ dist/
 .dev.vars
 *.log
 .DS_Store
+# 设计过程的大图和样稿，只留在本机
+docs/设计稿/重置/

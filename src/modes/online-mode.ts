@@ -61,6 +61,9 @@ export interface RoomSetup {
 }
 
 export class OnlineMode implements Screen {
+  get back(): string {
+    return this.homePath;
+  }
   /** 外层容器：知道是围棋几路后要换一块棋盘，所以对局页面放在里面 */
   readonly el = h('div', { class: 'screen-host' });
   private screen!: GameScreen;

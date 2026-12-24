@@ -28,6 +28,10 @@ export interface ReviewNote {
 }
 
 export abstract class ReviewScreen<N extends ReviewNote> implements Screen {
+  readonly quiet = true;
+  get back(): string {
+    return this.src.back;
+  }
   readonly el: HTMLElement;
   protected readonly board: BoardView;
   protected done = false;

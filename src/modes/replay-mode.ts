@@ -8,6 +8,7 @@ import { getRecord, removeRecord, type GameRecord } from '../store/records.ts';
 import { settings } from '../store/settings.ts';
 import { startNewAIGame } from './ai-mode.ts';
 import { durationText, endHowText, whenText } from './format.ts';
+import { takeOpened } from '../ui/scroll.ts';
 import type { Navigate, Screen } from './types.ts';
 import { finishedGameActions } from './game-source.ts';
 import { goReplayPosition, goSubtitle } from '../go/view.ts';
@@ -15,6 +16,8 @@ import { startNewGoGame, loadGoSettings } from '../go/go-mode.ts';
 import { isFullLevel } from '../go/katago/engine.ts';
 
 export class ReplayMode implements Screen {
+  readonly back = '/records';
+  readonly quiet = true;
   readonly el: HTMLElement;
   private readonly screen: GameScreen;
   private readonly rec: GameRecord | null;
@@ -28,6 +31,12 @@ export class ReplayMode implements Screen {
     this.screen = new GameScreen({ onPlay: () => undefined, onBack: () => nav('/records'), nav, tab: 'records', size });
     this.el = this.screen.el;
     this.render();
+    // 从群山里点开的：直接停在那座山上，看棋盘再点一下
+    const from = takeOpened(id);
+    if (from && this.rec?.result.line) {
+      this.el.classList.add('finishing');
+      queueMicrotask(() => this.screen.openFinale(from));
+    }
   }
 
   rerender(): void {

@@ -11,7 +11,7 @@ import { getLang, t } from '../i18n.ts';
 import { fiveThrough } from '../game/rules.ts';
 import { settings } from '../store/settings.ts';
 import { clearMissed, dailyDone, isSolved, markMissed, markSolved, missedIds, solvedIds, streak } from '../store/puzzles.ts';
-import { chapterOf, dailyPuzzle, dayKey, loadPuzzles, type Puzzle } from '../puzzles/data.ts';
+import { chapterOf, dailyPuzzle, dayKey, withPuzzles, type Puzzle } from '../puzzles/data.ts';
 import { explain, type ExplainedStep } from '../puzzles/explain.ts';
 import { PuzzleSession } from '../puzzles/session.ts';
 import type { Navigate, Screen } from '../modes/types.ts';
@@ -80,6 +80,7 @@ export function puzzleWindow(p: Puzzle): { x: number; y: number; w: number } | n
 }
 
 export class PuzzleScreen implements Screen {
+  readonly back = '/puzzles';
   readonly el = h('main', { class: 'game puzzle' });
   private board: BoardView | null = null;
   private readonly boardWrap = h('div', { class: 'board-wrap' });
@@ -124,7 +125,7 @@ export class PuzzleScreen implements Screen {
   }
 
   private load(id: string): void {
-    loadPuzzles().then(
+    withPuzzles(
       (all) => {
         if (this.disposed) return;
         this.all = all;
@@ -428,7 +429,7 @@ export class PuzzleScreen implements Screen {
       foot = h(
         'div',
         { class: 'pz-done' },
-        h('div', { class: 'pz-done-head' }, h('span', { class: this.revealed ? 'stamp sm grey' : 'stamp sm', text: this.revealed ? '阅' : '解' }), h('b', { text: this.revealed ? t('pzRevealedTitle') : this.hinted ? t('pzSolvedHinted') : this.misses ? t('pzSolvedTries', { n: this.misses }) : t('pzSolvedClean') })),
+        h('div', { class: 'pz-done-head' }, h('span', { class: this.revealed ? 'stamp sm grey' : 'stamp sm', text: t(this.revealed ? 'sealSeen' : 'sealSolved') }), h('b', { text: this.revealed ? t('pzRevealedTitle') : this.hinted ? t('pzSolvedHinted') : this.misses ? t('pzSolvedTries', { n: this.misses }) : t('pzSolvedClean') })),
         ...lines,
         h(
           'div',

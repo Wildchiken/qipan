@@ -15,7 +15,7 @@ it('界面用到的汉字，自己托管的字体里都有（缺了就跑 python
     .join('');
   const used = new Set(text.match(/[\u4e00-\u9fff]/g));
   const css = readFileSync('public/fonts/fonts.css', 'utf8').split('\n');
-  for (const slug of ['mashanzheng', 'notoserifsc-400', 'notoserifsc-600', 'notoserifsc-900']) {
+  for (const slug of ['notoserifsc-400', 'notoserifsc-600']) {
     const have = new Set<number>();
     for (const line of css.filter((l) => l.includes(`/${slug}-`))) {
       for (const [, a, b] of line.matchAll(/U\+([0-9a-f]+)(?:-([0-9a-f]+))?/gi)) {

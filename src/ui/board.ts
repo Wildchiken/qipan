@@ -1,7 +1,8 @@
-// 棋盘：纸面和棋线用 SVG 画，棋子用 HTML 圆片画（可以叠多层柔和投影，质感更好）。
+// 棋盘：棋线用 SVG 画；黑白子是同一支笔画的（public/ink/stones.webp）：黑子洇满，白子留白。
 // 手机上手指会挡住落点，所以默认"两步落子"：第一次点只放一个半透明的预览子，
 // 并用十字线标出所在的行列；可以按住拖动调整；再点一次预览子或按"落子"才真正下。
 
+import { water } from './flow.ts';
 import { s } from './dom.ts';
 import { playStone } from './sound.ts';
 import { settings } from '../store/settings.ts';
@@ -69,60 +70,6 @@ export function starPoints(size: number): [number, number][] {
 
 /** 棋盘四周留白（格），坐标字写在留白里 */
 const M = 1.05;
-let uid = 0;
-
-// 纸纹：两层分形噪声。实时 SVG 滤镜每次重画都要在 CPU 上重算（Safari 换页时一帧能卡上百毫秒），
-// 所以整站只算一次，画成位图，所有棋盘贴同一张（纸纹跟着棋盘实际大小走，不分路数）。
-const FIBER_SPAN = 16.1;
-const FIBER_PX = 768;
-const FIBER =
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${FIBER_PX}" height="${FIBER_PX}" viewBox="0 0 ${FIBER_SPAN} ${FIBER_SPAN}">` +
-  `<filter id="f" x="0" y="0" width="100%" height="100%">` +
-  `<feTurbulence type="fractalNoise" baseFrequency="0.32" numOctaves="3" seed="7" result="m"/>` +
-  `<feColorMatrix in="m" values="0 0 0 0 .42 0 0 0 0 .33 0 0 0 0 .2 0 0 0 .08 0" result="mo"/>` +
-  `<feTurbulence type="fractalNoise" baseFrequency="20" numOctaves="2" seed="3" result="g"/>` +
-  `<feColorMatrix in="g" values="0 0 0 0 .35 0 0 0 0 .28 0 0 0 0 .18 0 0 0 .07 0" result="gr"/>` +
-  `<feMerge><feMergeNode in="mo"/><feMergeNode in="gr"/></feMerge></filter>` +
-  `<rect width="${FIBER_SPAN}" height="${FIBER_SPAN}" filter="url(#f)"/></svg>`;
-let fiberURL = '';
-let fiberStarted = false;
-const fiberWaiting = new Set<SVGImageElement>();
-
-/** 先把纸纹做好：启动后空闲时调用，换页时就不用现算 */
-export function prepareFiber(): void {
-  if (fiberStarted || typeof Image === 'undefined' || typeof document === 'undefined') return;
-  fiberStarted = true;
-  const done = (url: string) => {
-    fiberURL = url;
-    for (const im of fiberWaiting) im.setAttribute('href', url);
-    fiberWaiting.clear();
-  };
-  const svgURL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(FIBER)}`;
-  const img = new Image();
-  img.onload = () => {
-    try {
-      const c = document.createElement('canvas');
-      c.width = c.height = FIBER_PX;
-      const g = c.getContext('2d');
-      if (!g) throw new Error('no canvas');
-      g.drawImage(img, 0, 0);
-      c.toBlob((b) => done(b ? URL.createObjectURL(b) : svgURL), 'image/png');
-    } catch {
-      done(svgURL);
-    }
-  };
-  img.src = svgURL;
-}
-
-function fiberLayer(span: number): SVGImageElement {
-  const im = s('image', { x: -M, y: -M, width: span, height: span, class: 'board-fiber', preserveAspectRatio: 'none' }) as SVGImageElement;
-  if (fiberURL) im.setAttribute('href', fiberURL);
-  else {
-    fiberWaiting.add(im);
-    prepareFiber();
-  }
-  return im;
-}
 
 export class BoardView {
   readonly el: HTMLDivElement;
@@ -142,14 +89,11 @@ export class BoardView {
   private prevLast = -1;
   private readonly size: number;
   private readonly opts: BoardOptions;
-  private readonly uid: string;
 
   constructor(size: number, opts: BoardOptions = {}) {
     this.size = size;
     this.opts = opts;
     this.state = { stones: new Uint8Array(size * size), last: -1, turn: null };
-    const id = `b${++uid}`;
-    this.uid = id;
     const span = size - 1 + M * 2;
     this.el = document.createElement('div');
     this.el.className = 'board';
@@ -157,21 +101,7 @@ export class BoardView {
     this.el.style.setProperty('--span', String(span));
     this.svg = s('svg', { viewBox: `${-M} ${-M} ${span} ${span}`, role: 'img', 'aria-label': 'board' });
 
-    const defs = s('defs');
-    defs.innerHTML = `
-      <filter id="${id}-bleed" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="0.12"/></filter>
-      <radialGradient id="${id}-glow" cx="50%" cy="46%" r="75%">
-        <stop offset="0%" stop-color="#fffaf0" stop-opacity="0.35"/>
-        <stop offset="70%" stop-color="#fffaf0" stop-opacity="0"/>
-        <stop offset="100%" stop-color="#6b4f28" stop-opacity="0.06"/>
-      </radialGradient>`;
-    this.svg.append(defs);
-    this.svg.append(
-      s('rect', { x: -M, y: -M, width: span, height: span, class: 'board-bg' }),
-      fiberLayer(span),
-      s('rect', { x: -M, y: -M, width: span, height: span, class: 'board-glow', fill: `url(#${id}-glow)` }),
-      s('rect', { x: -0.38, y: -0.38, width: size - 1 + 0.76, height: size - 1 + 0.76, class: 'frame' }),
-    );
+    this.svg.append(s('rect', { x: -M, y: -M, width: span, height: span, class: 'board-bg' }));
     let grid = '';
     for (let i = 1; i < size - 1; i++) grid += `M0 ${i}H${size - 1}M${i} 0V${size - 1}`;
     this.svg.append(
@@ -198,15 +128,14 @@ export class BoardView {
     this.marksEl.className = 'layer marks';
     this.el.append(this.svg, this.stonesEl, this.marksEl);
     this.applyLook();
-    if (!opts.still) this.bindPointer();
+    if (!opts.still) {
+      this.bindPointer();
+    }
   }
 
-  /** 棋盘样式、棋子样式、坐标开关（设置改了以后调用） */
+  /** 坐标开关（设置改了以后调用） */
   applyLook(): void {
-    const st = settings();
-    this.el.dataset.board = st.board;
-    this.el.dataset.stones = st.stones;
-    this.el.classList.toggle('show-coords', st.coords && !this.opts.still);
+    this.el.classList.toggle('show-coords', settings().coords && !this.opts.still);
   }
 
   update(state: BoardState): void {
@@ -267,10 +196,30 @@ export class BoardView {
   private stone(c: number, i: number, cls = ''): HTMLDivElement {
     const d = document.createElement('div');
     d.className = `st ${c === BLACK ? 'b' : 'w'}${cls ? ' ' + cls : ''}`;
-    d.setAttribute('style', this.pos(i));
+    // 五种墨滴里挑一种，再转个角度：按格子定，重画时不变
+    d.setAttribute('style', `${this.pos(i)};--v:${(i * 7) % 5};--r:${(i * 137) % 360}deg`);
     d.dataset.i = String(i);
     return d;
   }
+
+  /** 落子、提子、悔棋：在背后那片水里落墨 */
+  private pour(fresh: number, stones: ArrayLike<number>): void {
+    const was = this.was;
+    this.was = Array.from(stones);
+    const flow = this.opts.still ? null : water();
+    if (!flow?.alive || !was.length || !this.el.isConnected) return;
+    const gone = was.flatMap((c, i) => (c && !stones[i] ? [i] : []));
+    if (fresh < 0 && (!gone.length || gone.length > 3)) return;
+    const b = this.el.getBoundingClientRect();
+    if (!b.width) return;
+    const cell = b.width / (this.size + 1.1);
+    const at = (i: number): [number, number, number] => [b.left + ((i % this.size) + 1.05) * cell, b.top + (Math.floor(i / this.size) + 1.05) * cell, cell * 0.92];
+    for (const i of gone.slice(0, 8)) flow.dissolve(...at(i), was[i] === BLACK);
+    if (fresh >= 0) stones[fresh] === BLACK ? flow.drop(...at(fresh)) : flow.rinse(...at(fresh));
+  }
+
+  private readonly born = new Map<number, number>();
+  private was: number[] = [];
 
   private draw(): void {
     const { stones, last, winLine, numbers, turn } = this.state;
@@ -293,11 +242,18 @@ export class BoardView {
       this.prevLast = last;
     }
 
+    const now = performance.now();
+    for (let i = 0; i < stones.length; i++) if (!stones[i]) this.born.delete(i);
+    if (fresh >= 0) this.born.set(fresh, now);
+
     const frag = document.createDocumentFragment();
     for (let i = 0; i < stones.length; i++) {
       const c = stones[i];
       if (!c) continue;
-      const el = this.stone(c, i, i === fresh ? 'drop' : '');
+      // 刚落的子还在从纸里显出来，这时棋盘重画（对手应了一手）也接着原来的进度走，不掐断
+      const age = i === fresh ? 0 : now - (this.born.get(i) ?? -1e9);
+      const el = this.stone(c, i, age < 900 ? 'drop' : '');
+      if (age > 0 && age < 900) el.style.setProperty('--age', `${-Math.round(age)}ms`);
       const num = numbers?.[i];
       if (num) {
         const label = document.createElement('span');
@@ -308,10 +264,11 @@ export class BoardView {
       frag.append(el);
     }
     this.stonesEl.append(frag);
+    this.pour(fresh, stones);
 
     this.el.classList.toggle('over', !!winLine?.length);
     if (winLine?.length) {
-      // 朱砂线走在棋子下面，只在子与子之间露出；五颗子中心各点一粒朱砂
+      // 一笔墨走在棋子下面，只在子与子之间露出；五颗子中心各点一粒
       const a = winLine[0];
       const b = winLine[winLine.length - 1];
       const ax = a % n, ay = Math.floor(a / n), bx = b % n, by = Math.floor(b / n);
@@ -319,16 +276,14 @@ export class BoardView {
       const dy = Math.sign(by - ay) * 0.45;
       const len = Math.hypot(bx - ax, by - ay) + 0.9;
       const ends = { x1: ax - dx, y1: ay - dy, x2: bx + dx, y2: by + dy };
-      // 朱砂线下面再晕开一道淡淡的墨
       this.winG.append(
-        s('line', { ...ends, class: 'win-bleed', filter: `url(#${this.uid}-bleed)` }),
         s('line', { ...ends, class: 'win-stroke', style: `--len:${len.toFixed(2)}` }),
       );
       const inLine = new Set(winLine);
       for (const el of this.stonesEl.children) if (inLine.has(Number((el as HTMLElement).dataset.i))) el.classList.add('in-line');
       winLine.forEach((i, k) => {
         const dot = document.createElement('span');
-        dot.className = 'win-dot';
+        dot.className = `win-dot ${stones[i] === BLACK ? 'on-b' : 'on-w'}`;
         dot.setAttribute('style', `${this.pos(i)};animation-delay:${(0.75 + k * 0.06).toFixed(2)}s`);
         this.marksEl.append(dot);
       });
@@ -386,7 +341,7 @@ export class BoardView {
 
     if (last >= 0 && stones[last] && !numbers && !winLine?.length && (this.state.keepLast || !this.state.notes?.length)) {
       const m = document.createElement('span');
-      m.className = 'last-mark';
+      m.className = `last-mark ${stones[last] === BLACK ? 'on-b' : 'on-w'}`;
       m.setAttribute('style', this.pos(last));
       this.marksEl.append(m);
     }
@@ -409,12 +364,16 @@ export class BoardView {
   }
 
   private idxFromEvent(e: PointerEvent): number {
+    return this.idxAt(e.clientX, e.clientY);
+  }
+
+  private idxAt(clientX: number, clientY: number): number {
     // 按棋盘在屏幕上实际的位置和大小换算（放大、换页动画里的缩放都算进去）
     const r = this.svg.getBoundingClientRect();
     if (!r.width || !r.height) return -1;
     const n = this.size;
     const S = n - 1 + M * 2;
-    const pt = { x: -M + ((e.clientX - r.left) / r.width) * S, y: -M + ((e.clientY - r.top) / r.height) * S };
+    const pt = { x: -M + ((clientX - r.left) / r.width) * S, y: -M + ((clientY - r.top) / r.height) * S };
     if (pt.x < -0.6 || pt.y < -0.6 || pt.x > n - 0.4 || pt.y > n - 0.4) return -1;
     const x = Math.min(n - 1, Math.max(0, Math.round(pt.x)));
     const y = Math.min(n - 1, Math.max(0, Math.round(pt.y)));

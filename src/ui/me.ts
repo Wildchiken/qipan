@@ -2,13 +2,14 @@
 
 import { FULL_LEVELS } from '../go/katago/engine.ts';
 import { h } from './dom.ts';
-import { selectSeg } from './home.ts';
+import { selectSeg } from './controls.ts';
 import { icon } from './icons.ts';
 import { makeBackup, parseBackup, restoreBackup } from '../store/backup.ts';
+import { moonScene } from './scroll.ts';
 import { tabBar } from './tabbar.ts';
 import { getLang, levelName, setLang, t, type Lang } from '../i18n.ts';
 import { cleanName } from '../shared/protocol.ts';
-import { NAME_MAX, settings, updateSettings, type BoardStyle, type Settings } from '../store/settings.ts';
+import { NAME_MAX, settings, updateSettings, type Settings } from '../store/settings.ts';
 import { listRecords, outcome } from '../store/records.ts';
 import { levelStat, type AIGame } from '../modes/turning.ts';
 import { fullLevelName, goLevelName } from '../go/view.ts';
@@ -206,39 +207,6 @@ export class MeScreen implements Screen {
     return rows.length ? h('section', { class: 'me-sec' }, h('p', { class: 'sec-title', text: t('meLevels') }), ...rows) : null;
   }
 
-  private boards(): HTMLElement {
-    const cur = settings().board;
-    const card = (v: BoardStyle, label: string) =>
-      h(
-        'button',
-        {
-          type: 'button',
-          class: v === cur ? 'board-pick on' : 'board-pick',
-          'aria-pressed': v === cur ? 'true' : 'false',
-          'data-board': v,
-          on: {
-            click: (e: MouseEvent) => {
-              const btn = e.currentTarget as HTMLElement;
-              for (const b of btn.parentElement!.children) {
-                b.classList.toggle('on', b === btn);
-                b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
-              }
-              this.set({ board: v });
-            },
-          },
-        },
-        h('span', { class: `swatch ${v}` }, h('span', { class: 'sw-b' }), h('span', { class: 'sw-w' })),
-        h('span', { class: 'pick-label', text: label }),
-      );
-    return h(
-      'section',
-      { class: 'me-sec' },
-      h('p', { class: 'sec-title', text: t('boardStyle') }),
-      h('div', { class: 'board-picks' }, card('paper', t('boardPaper')), card('wood', t('boardWood')), card('night', t('boardNight'))),
-      h('p', { class: 'set-sub board-note', text: t('boardBoth') }),
-    );
-  }
-
   /** 备份成一个文件（只在本机生成，不上传） */
   private exportBackup(): void {
     const d = new Date();
@@ -309,11 +277,10 @@ export class MeScreen implements Screen {
     const st = settings();
     const levels = this.levels();
     this.el.replaceChildren(
-      this.header(),
+      moonScene(), this.header(),
       this.ratingCard(),
       ...(levels ? [levels] : []),
       h('p', { class: 'me-note', text: t('meNote') }),
-      this.boards(),
       h(
         'section',
         { class: 'set-list' },
@@ -321,10 +288,6 @@ export class MeScreen implements Screen {
         this.sw(t('soundSetting'), null, 'sound'),
         this.sw(t('vibrate'), t('vibrateSub'), 'vibrate'),
         this.sw(t('showCoords'), null, 'coords'),
-        this.seg(t('stoneStyle'), st.stones, [
-          { value: 'yunzi', text: t('stonesYunzi') },
-          { value: 'flat', text: t('stonesFlat') },
-        ], (v) => this.set({ stones: v })),
         this.seg(t('theme'), st.theme, [
           { value: 'system', text: t('themeSystem') },
           { value: 'light', text: t('themeLight') },

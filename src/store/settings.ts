@@ -3,8 +3,6 @@
 import { isCoarsePointer } from '../ui/dom.ts';
 import { cleanName } from '../shared/protocol.ts';
 
-export type BoardStyle = 'paper' | 'wood' | 'night';
-export type StoneStyle = 'yunzi' | 'flat';
 export type Theme = 'system' | 'light' | 'dark';
 
 export interface Settings {
@@ -12,8 +10,6 @@ export interface Settings {
   confirm: boolean;
   vibrate: boolean;
   coords: boolean;
-  board: BoardStyle;
-  stones: StoneStyle;
   theme: Theme;
   /** 联机时给对方看的名字；没取过是 null */
   nickname: string | null;
@@ -39,8 +35,6 @@ function defaults(): Settings {
     confirm: readLegacyFlag('qipan.confirm') ?? isCoarsePointer(),
     vibrate: true,
     coords: false,
-    board: 'paper',
-    stones: 'yunzi',
     theme: 'system',
     nickname: null,
   };
@@ -57,8 +51,6 @@ function load(): Settings {
       confirm: typeof s.confirm === 'boolean' ? s.confirm : base.confirm,
       vibrate: typeof s.vibrate === 'boolean' ? s.vibrate : base.vibrate,
       coords: typeof s.coords === 'boolean' ? s.coords : base.coords,
-      board: s.board === 'wood' || s.board === 'night' ? s.board : 'paper',
-      stones: s.stones === 'flat' ? 'flat' : 'yunzi',
       theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system',
       nickname: cleanName(s.nickname),
     };
@@ -99,7 +91,7 @@ export function applyTheme(): void {
   root.dataset.theme = dark ? 'dark' : 'light';
   const meta = document.querySelector('meta[name="theme-color"]:not([media])') ?? document.createElement('meta');
   meta.setAttribute('name', 'theme-color');
-  meta.setAttribute('content', dark ? '#141310' : '#f1eadb');
+  meta.setAttribute('content', dark ? '#101315' : '#f3f5f5');
   if (!meta.parentNode) document.head.append(meta);
 }
 

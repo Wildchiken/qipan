@@ -1,4 +1,4 @@
-// 统一的空状态 / 出错状态：一角棋盘、一颗孤零零的子、一圈淡墨，下面一句毛笔字和说明，再给一个能做的事。
+// 统一的空状态 / 出错状态：一角棋盘、一颗孤零零的子，下面一句话和说明，再给一个能做的事。
 // 用在：没有这个页面、棋谱链接打不开、棋谱不在本机、连不上服务器、还没有棋谱。
 
 import { h } from './dom.ts';
@@ -11,10 +11,8 @@ export function inkScene(): SVGSVGElement {
   let lines = '';
   for (let i = 0; i < 5; i++) lines += `M${20 + i * 20} 10V84M10 ${14 + i * 18}H120`;
   svg.innerHTML =
-    `<circle cx="70" cy="48" r="30" class="ink-wash"/>` +
     `<path d="${lines}" class="ink-grid"/>` +
-    `<circle cx="80" cy="50" r="8" class="ink-stone"/>` +
-    `<circle cx="77.5" cy="47.5" r="2.4" class="ink-shine"/>`;
+    `<circle cx="80" cy="50" r="8" class="ink-stone"/>`;
   return svg;
 }
 

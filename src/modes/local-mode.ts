@@ -15,6 +15,7 @@ export function startNewLocalGame(): void {
 }
 
 export class LocalMode implements Screen {
+  readonly back = '/';
   readonly el: HTMLElement;
   private readonly screen: GameScreen;
   private moves: number[] = [];

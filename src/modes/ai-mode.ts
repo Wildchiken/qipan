@@ -71,6 +71,7 @@ const pickColor = (choice: ColorChoice): Color =>
   choice === 'black' ? BLACK : choice === 'white' ? WHITE : Math.random() < 0.5 ? BLACK : WHITE;
 
 export class AIMode implements Screen {
+  readonly back = '/';
   readonly el: HTMLElement;
   private readonly screen: GameScreen;
   private readonly ai = new WorkerClient<AIRequest>(() => new Worker(new URL('../ai/worker.ts', import.meta.url), { type: 'module' }));

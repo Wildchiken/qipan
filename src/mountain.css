@@ -1,0 +1,1146 @@
+/* 一座山：背后的山、首页、导航、棋盘和棋子、终局。样稿见 docs/设计稿/重置/20-一角.html。
+   横屏（宽高比 ≥ 6/5）和竖屏是两座不同的山，和 src/ui/peak.ts 里的 isWide 是同一条线。 */
+
+/* ---------- 山 ---------- */
+
+#peak {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* 会流的水墨都画在这一张上（src/ui/flow.ts）。下面两个框只说明山摆在哪 */
+.flow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 不会流的浏览器：画好的山直接放进框里 */
+#peak:not(.flat) > div:not(.spare) {
+  visibility: hidden;
+}
+
+#peak canvas:not(.flow) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+:root[data-theme='dark'] #peak.flat > div,
+:root[data-theme='dark'] #peak .spare {
+  filter: grayscale(1) invert(1);
+}
+
+#app {
+  position: relative;
+  z-index: 1;
+}
+
+.peak-home {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+[data-peak='home'] .peak-home {
+  opacity: 1;
+}
+
+/* 画得太慢时顶上的那一张 */
+.peak-home.spare {
+  background: url(/ink/m-home.webp) 0 0 / 100% 100%;
+  mix-blend-mode: multiply;
+}
+
+.peak-end {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+[data-peak='end'] .peak-end {
+  opacity: 1;
+}
+
+[data-peak='end'] .peak-end.pale {
+  opacity: 0.5;
+}
+
+@media (min-aspect-ratio: 6/5) {
+  .peak-home.spare {
+    background-image: url(/ink/d-home.webp);
+  }
+}
+
+/* ---------- 字 ---------- */
+
+/* 能点的字：没有框，按下去淡一下。手指点得到的范围不小于 44px */
+.word {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: left;
+  white-space: nowrap;
+  transition: opacity 0.2s;
+}
+
+.word:active,
+.act:active,
+.tab:active {
+  opacity: 0.4;
+}
+
+.word.strong,
+.word[aria-checked='true'],
+.word[aria-current='page'] {
+  font-weight: 600;
+}
+
+.word[aria-checked='false'],
+.word.quiet {
+  color: var(--ink-2);
+}
+
+/* ---------- 导航 ---------- */
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  padding: 4px max(24px, calc(50% - 256px)) calc(8px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--paper) 72%, transparent);
+}
+
+/* 首页的导航没有底，字与字之间的空处不挡下面的东西 */
+.home > .tabbar {
+  background: none;
+  pointer-events: none;
+}
+
+.home:not(.in) > .tabbar > .tab {
+  pointer-events: auto;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 44px;
+  color: var(--ink-2);
+  font-size: 15px;
+  transition: opacity 0.2s;
+}
+
+.tab.on {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tab-mark {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 16px;
+  height: 2px;
+  margin-left: -8px;
+  border-radius: 1px;
+  background: var(--ink);
+  opacity: 0;
+}
+
+.tab.on .tab-mark {
+  opacity: 1;
+}
+
+.tab-dot {
+  position: absolute;
+  top: 11px;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+/* 对局、等待、教程里专心做一件事，不放导航 */
+.game > .tabbar,
+.match > .tabbar,
+.learn > .tabbar {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .tabbar {
+    left: auto;
+    bottom: auto;
+    top: 0;
+    gap: 28px;
+    padding: 26px 40px 10px;
+    background: none;
+  }
+
+  .tab {
+    font-size: 17px;
+  }
+
+  .page {
+    padding-top: 72px;
+    padding-bottom: 56px;
+  }
+}
+
+/* 飞着的棋盘垫一层纸：经过列表、山的时候，底下的字和墨不从格子里透上来 */
+.tx-fly.board,
+.tx-fly.rec-art,
+.tx-fly.pz-art {
+  background: var(--paper);
+}
+
+/* 纸的边柔开，不像一张硬卡片 */
+.tx-fly.board {
+  box-shadow: 0 0 22px 14px var(--paper);
+}
+
+.st.tx-stone {
+  position: fixed;
+  z-index: 41;
+}
+
+@media (hover: hover) {
+  .word:hover,
+  .tab:hover,
+  .act:not(:disabled):hover {
+    color: var(--ink);
+  }
+
+  .word.quiet:hover,
+  .word[aria-checked='false']:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.35em;
+  }
+}
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 0 22px;
+}
+
+.setup-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+/* ---------- 棋盘和棋子 ---------- */
+
+.board .frame {
+  display: none;
+}
+
+.board .grid {
+  stroke-width: calc(0.03 * var(--span, 16.1) / 16.1);
+  opacity: 0.42;
+}
+
+.board .grid-edge {
+  stroke-width: calc(0.045 * var(--span, 16.1) / 16.1);
+  opacity: 0.62;
+}
+
+.board .star {
+  opacity: 0.72;
+}
+
+/* 黑白子是同一支笔画的（scripts/ink/paint.mjs）：黑子是洇满的一滴墨，白子是同样一滴墨被清水推开、
+   中间留白。左列黑、右列白，五行是五种轮廓，子占一格图的 63%。夜里换成月光画的那一张 */
+:root {
+  --stones: url(/ink/stones.webp);
+}
+
+:root[data-theme='dark'] {
+  --stones: url(/ink/stones-night.webp);
+}
+
+:is(.st, .avatar, .me-avatar, .choice-mark:not(.plus))::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -29.4%;
+  background: var(--stones) 0 calc(var(--v, 0) * 25%) / 200% 500%;
+  transform: rotate(var(--r, 0deg));
+}
+
+:is(.st, .avatar).w::before,
+.choice-mark.white::before {
+  background-position-x: 100%;
+}
+
+:is(.st, .avatar, .me-avatar, .choice-mark:not(.plus)) {
+  isolation: isolate;
+  background: none;
+  box-shadow: none;
+}
+
+:is(.avatar, .me-avatar, .choice-mark:not(.plus)) {
+  position: relative;
+}
+
+/* 并排的两颗轮廓不同，角度也不同 */
+:is(.avatar).w::before,
+.choice-mark.white::before {
+  --v: 1;
+  --r: 74deg;
+}
+
+.st .num {
+  position: relative;
+}
+
+.st.b .num {
+  color: #f3f5f5;
+}
+
+.st.w .num {
+  color: #0d1011;
+}
+
+/* 落子：墨（白子是清水）先落进背后那片水里散开（flow.ts），子跟着从中心洇出来，黑白一样。
+   --age 是已经走了多久：棋盘中途重画时接着走 */
+@property --soak {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 110%;
+}
+
+.st.drop {
+  animation: none;
+}
+
+.st.drop::before {
+  -webkit-mask: radial-gradient(circle, #000 calc(var(--soak) - 26%), transparent var(--soak));
+  mask: radial-gradient(circle, #000 calc(var(--soak) - 26%), transparent var(--soak));
+  animation: soak 0.72s cubic-bezier(0.16, 0.7, 0.3, 1) var(--age, 0ms) both;
+}
+
+.st.drop::after {
+  content: none;
+}
+
+@keyframes soak {
+  from {
+    --soak: 6%;
+    opacity: 0.55;
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    --soak: 110%;
+  }
+}
+
+:root[data-theme='dark'] .terr.b {
+  background: #0a0c0d;
+  box-shadow: 0 0 0 1px rgba(230, 234, 235, 0.7);
+}
+
+/* 点画在和子一样大的框里：框的边会对齐到整像素，直接缩小的圆点会被压扁 */
+.last-mark,
+.win-dot {
+  width: calc(100% * 0.92 / var(--span, 16.1));
+  background: radial-gradient(circle closest-side, currentColor calc(var(--dot) - 2%), transparent calc(var(--dot) + 2%));
+  box-shadow: none;
+}
+
+.last-mark {
+  --dot: 18.5%;
+}
+
+.win-dot {
+  --dot: 21.5%;
+}
+
+.on-b {
+  color: #f3f5f5;
+}
+
+.on-w {
+  color: #0d1011;
+}
+
+/* 小棋盘上的子只有几个像素：同一个意思，一边是实的，一边是圈，外沿一样大 */
+.mini-bg {
+  fill: transparent;
+}
+
+.mini-b {
+  fill: #0d1011;
+}
+
+.mini-w {
+  r: 0.415;
+  fill: #fff;
+  stroke: #0d1011;
+  stroke-width: 0.09;
+}
+
+:root[data-theme='dark'] .mini-grid {
+  stroke: #dfe5e7;
+}
+
+:root[data-theme='dark'] .mini-b {
+  r: 0.415;
+  fill: #080a0b;
+  stroke: #dfe5e7;
+  stroke-width: 0.09;
+}
+
+:root[data-theme='dark'] .mini-w {
+  r: 0.46;
+  fill: #ecf0f1;
+  stroke: none;
+}
+
+/* ---------- 对局 ---------- */
+
+.avatar,
+.avatar.b,
+.avatar.w {
+  width: 30px;
+  height: 30px;
+  font-size: 0;
+}
+
+.act {
+  font-size: 15px;
+  justify-content: center;
+  min-height: 44px;
+  transition: opacity 0.2s;
+}
+
+.act .ic {
+  display: none;
+}
+
+.act.on {
+  font-weight: 600;
+}
+
+/* ---------- 终局 ---------- */
+
+.game > .bar,
+.game > .game-body {
+  transition: opacity 0.55s ease;
+}
+
+.game.finishing > .bar,
+.game.finishing > .game-body {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.finale {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+}
+
+.st.fin-stone {
+  position: fixed;
+}
+
+/* 山色深的地方，黑子外面留一圈纸白，看得清是五颗 */
+.st.fin-stone.b {
+  box-shadow:
+    0 0 0 0.05em color-mix(in srgb, var(--paper) 85%, transparent),
+    0 0 0.3em 0.1em color-mix(in srgb, var(--paper) 60%, transparent);
+}
+
+.fin-text {
+  position: absolute;
+  left: 28px;
+  right: 24px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  opacity: 0;
+  transition: opacity 0.6s ease-out;
+}
+
+.finale.grown .fin-text {
+  opacity: 1;
+}
+
+.finale:not(.grown) .fin-text {
+  pointer-events: none;
+}
+
+.fin-text h2 {
+  margin: 0;
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.03em;
+}
+
+.fin-text p {
+  margin-top: 6px;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+
+.fin-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 26px;
+  margin-top: 12px;
+}
+
+@media (min-aspect-ratio: 6/5) {
+  .finale.beside .fin-text {
+    left: var(--fin-l);
+    right: auto;
+    max-width: var(--fin-w);
+    bottom: 6.4dvh;
+  }
+
+  .fin-text h2 {
+    font-size: clamp(30px, 7dvh, 68px);
+  }
+
+  .fin-text p,
+  .fin-acts .word {
+    font-size: clamp(14px, 2.15dvh, 22px);
+  }
+
+  .fin-acts {
+    gap: 0 clamp(20px, 2.6vw, 42px);
+    margin-top: 2dvh;
+  }
+}
+
+/* ---------- 其余各页：没有框、没有底色，靠字的轻重和一根细线分开 ---------- */
+
+/* 胜、负、和：一个字，赢了重，输了轻 */
+.stamp,
+.stamp.sm,
+.stamp.sm.hollow,
+.stamp.sm.two,
+.stamp.sm.grey {
+  width: auto;
+  min-width: 36px;
+  height: auto;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+  writing-mode: horizontal-tb;
+  transform: none;
+}
+
+.stamp.sm.hollow,
+.stamp.sm.grey,
+.stamp.sm.two {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+.stamp.sm.two {
+  font-size: 16px;
+}
+
+.card:not(.sheet),
+.pz-card,
+.pz-done,
+.rating-card,
+.learn-task,
+.confirm-bar,
+.card.joined {
+  background: none;
+  box-shadow: none;
+  border-top: 1px solid var(--rule-2);
+  border-bottom: 1px solid var(--rule-2);
+  border-radius: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.btn {
+  border-radius: 2px;
+}
+
+.line-btn,
+.segmented,
+.act {
+  border-width: 1px;
+}
+
+.line-btn {
+  border-color: var(--rule-2);
+}
+
+.chips {
+  gap: 22px;
+}
+
+.chips .chip {
+  height: 44px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink-2);
+  font-size: 16px;
+}
+
+.chips .chip.on {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.me-avatar {
+  color: #f3f5f5;
+  border-radius: 50%;
+}
+
+.pz-ch,
+.pz-art,
+.rec-art {
+  background: none;
+  box-shadow: none;
+}
+
+.pz-ch {
+  box-shadow: inset 0 0 0 1px var(--rule-2);
+}
+
+.pz-ch.cur {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.pz-ch.done {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.result-title {
+  font-weight: 600;
+}
+
+.result.anim .result-head,
+.result.anim .result-title,
+.result.anim .end-buttons > .btn,
+.result.anim .end-buttons .btn-row .btn {
+  animation-delay: 0.35s;
+}
+
+.review-bar {
+  box-shadow: none;
+}
+
+/* 标题和"电脑 · 初级"说的是同一件事，只留给读屏；有规则说明的（围棋、联机）照常写 */
+.game:not(.analysis) .bar-mid:not(:has(.bar-sub:not([hidden]))) .title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.bar-mid {
+  flex: 1;
+}
+
+.status.urgent::before {
+  content: none;
+}
+
+.strip {
+  border-top-color: transparent;
+}
+
+.strip .mv.empty {
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+}
+
+.take-stamp {
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  .board-wrap {
+    padding: 0;
+  }
+
+  .player,
+  .player.bottom,
+  .side-col {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+
+  .side-col .actions {
+    grid-auto-columns: auto;
+    justify-content: space-between;
+  }
+}
+
+@media (min-width: 1024px) {
+  .game:not(.analysis) .board-col:has(.player) {
+    max-width: calc(100dvh - 216px);
+  }
+
+  .who .name {
+    font-size: 19px;
+  }
+
+  .who .sub,
+  .status {
+    font-size: 15px;
+  }
+
+  .status.urgent {
+    font-size: 19px;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 30px;
+  }
+
+  .act {
+    border: 0;
+    font-size: 18px;
+  }
+
+  .strip .mv {
+    padding: 0;
+    font-size: 16px;
+  }
+
+  .strip .mv.cur {
+    background: none;
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .strip .mv:hover {
+    background: none;
+  }
+
+  .strip,
+  .strip-label {
+    border-color: transparent;
+  }
+}
+
+/* 分析页的点评：和别处一样，一根细线，不垫底色 */
+.an-card {
+  background: none;
+  border-radius: 0;
+  padding: 12px 0;
+}
+
+.page.records .stamp {
+  text-align: right;
+}
+
+/* ---------- 横过来的手机：左右两栏，标题不折行 ---------- */
+
+@media (min-width: 600px) and (max-width: 1023.98px) and (max-height: 500px) {
+  .page {
+    padding-top: 56px;
+  }
+
+  .learn {
+    max-width: none;
+    padding: 12px 24px;
+  }
+
+  .learn-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'board text' 'board side';
+    grid-template-rows: auto 1fr;
+    gap: 0 24px;
+  }
+
+  .learn-text {
+    grid-area: text;
+    padding: 8px 0 12px;
+  }
+
+  .learn-text h1 {
+    font-size: 24px;
+  }
+
+  .learn-body > .board-wrap {
+    grid-area: board;
+    width: 100%;
+    max-width: calc(100dvh - 72px);
+    justify-self: center;
+  }
+
+  .learn-side {
+    grid-area: side;
+    padding: 0;
+  }
+
+  /* 对手和自己的名字放到棋盘右边，上下让给棋盘 */
+  .game:not(.analysis) .board-col:has(.player) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 1fr 1fr;
+    gap: 0 16px;
+    max-width: none;
+  }
+
+  .game:not(.analysis) .board-col:has(.player) > .board-wrap {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    width: min(calc(100dvh - 72px), 46vw);
+  }
+
+  .game:not(.analysis) .board-col > .player {
+    grid-column: 2;
+    grid-row: 1;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-self: start;
+    height: auto;
+    min-width: 0;
+  }
+
+  .game .board-col > .player .status {
+    flex: 0 0 100%;
+    text-align: left;
+  }
+
+  .game:not(.analysis) .board-col > .player.bottom {
+    grid-row: 2;
+    align-self: end;
+  }
+
+  .game:not(.analysis) .board-col:not(:has(.player)) {
+    max-width: calc(100dvh - 104px);
+  }
+
+  .pz-head {
+    align-items: center;
+    padding: 0 0 4px;
+  }
+
+  .pz-head h1 {
+    font-size: 24px;
+    white-space: nowrap;
+  }
+
+  .pz-kicker,
+  .pz-goal span {
+    display: none;
+  }
+}
+
+/* ---------- 长卷：几个标签页顶上的画（src/ui/scroll.ts） ---------- */
+
+.art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+:root[data-theme='dark'] .art {
+  filter: invert(1);
+}
+
+/* 画好了，从子那里洇开 */
+.art.fresh {
+  -webkit-mask: radial-gradient(circle farthest-corner at var(--cx, 50%) var(--cy, 50%), #000 calc(var(--soak) - 30%), transparent var(--soak));
+  mask: radial-gradient(circle farthest-corner at var(--cx, 50%) var(--cy, 50%), #000 calc(var(--soak) - 30%), transparent var(--soak));
+  animation: art-soak 1.3s cubic-bezier(0.25, 0.6, 0.3, 1) both;
+}
+
+@keyframes art-soak {
+  from {
+    --soak: 4%;
+  }
+  to {
+    --soak: 132%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art.fresh {
+    animation: none;
+    -webkit-mask: none;
+    mask: none;
+  }
+}
+
+.scene {
+  position: absolute;
+  top: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+.scene > .st {
+  left: var(--cx);
+  top: var(--cy);
+}
+
+.scene.water {
+  width: 250px;
+  height: 150px;
+  --cx: 64%;
+  --cy: 70%;
+}
+
+.scene.water > .st {
+  width: 27px;
+  font-size: 27px;
+  margin-top: -44px;
+}
+
+.scene.moon {
+  width: 340px;
+  height: 170px;
+  --cx: 68.2%;
+  --cy: 43.5%;
+}
+
+.scene.moon > .st {
+  width: 46px;
+  font-size: 46px;
+}
+
+.page.me .me-head {
+  padding-top: 142px;
+}
+
+.range {
+  display: flex;
+  margin: 2px -22px 0;
+  padding: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.range::-webkit-scrollbar {
+  display: none;
+}
+
+.peak {
+  position: relative;
+  flex: none;
+  height: 172px;
+  color: var(--ink-2);
+  text-decoration: none;
+  transition: opacity 0.2s;
+}
+
+/* 相邻两座的山脚叠在一起，连成一片 */
+.peak + .peak {
+  margin-left: -76px;
+}
+
+.peak .art {
+  height: 195px;
+}
+
+.peak.pale .art {
+  opacity: 0.5;
+}
+
+.peak > .st {
+  width: 11px;
+  font-size: 11px;
+}
+
+.peak > small {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  text-align: center;
+  font-size: 12px;
+}
+
+.peak:active {
+  opacity: 0.6;
+}
+
+.range-hint {
+  margin-top: 18px;
+}
+
+/* 赢了到山长出来之间：棋盘下面先空着，结果只写一次 */
+.game .side-col {
+  transition: opacity 0.2s ease;
+}
+
+.game.settling .side-col {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 山那一页也能直接点返回 */
+.game.finishing > .bar {
+  opacity: 1;
+  pointer-events: none;
+  position: relative;
+  z-index: 26;
+}
+
+.game.finishing > .bar > .icon-btn {
+  pointer-events: auto;
+}
+
+.game.finishing > .bar > :not(.icon-btn) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 屏幕比这一页宽：画的边不在屏幕边上，两侧柔开；标题上面也多留了一截 */
+@media (min-width: 768px) {
+  .scene.water {
+    top: 26px;
+  }
+
+  .scene.moon {
+    -webkit-mask: linear-gradient(90deg, #000 80%, transparent);
+    mask: linear-gradient(90deg, #000 80%, transparent);
+  }
+
+  .range {
+    -webkit-mask: linear-gradient(90deg, transparent, #000 5%, #000 92%, transparent);
+    mask: linear-gradient(90deg, transparent, #000 5%, #000 92%, transparent);
+  }
+}
+
+/* ---------- 沿着山脊重走一盘棋 ---------- */
+
+.ridge-track {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ridge-track path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.ridge-hit {
+  stroke: transparent;
+  stroke-width: 68;
+  pointer-events: stroke;
+  touch-action: none;
+  cursor: grab;
+}
+
+.ridge-ink {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.fin-stone {
+  pointer-events: none;
+}
+
+.st.walker {
+  left: 0;
+  top: 0;
+  width: 15px;
+  font-size: 15px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fin-hint {
+  opacity: 0.8;
+}
+
+.fin-at {
+  position: absolute;
+  left: 28px;
+  bottom: calc(112px + env(safe-area-inset-bottom));
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+}
+
+.finale.beside .fin-at {
+  left: var(--fin-l);
+  bottom: 22dvh;
+}
+
+.walking .ridge-hit {
+  cursor: grabbing;
+}
+
+.walking .ridge-ink {
+  opacity: 0.55;
+}
+
+.finale.walking :is(.walker, .fin-at) {
+  opacity: 1;
+}
+
+.finale.walking .fin-text,
+.finale.walking .fin-stone {
+  opacity: 0;
+  transition: none;
+}
+
+/* 棋盘淡淡地回来，只有格线和子；别的先不出来 */
+.game.walking > .game-body {
+  opacity: 1;
+  /* 子盖在山脊线上面 */
+  position: relative;
+  z-index: 26;
+  transition: opacity 0.18s;
+}
+
+.game.walking :is(.player, .side-col) {
+  opacity: 0;
+}

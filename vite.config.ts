@@ -43,6 +43,25 @@ function offline(): Plugin {
   };
 }
 
+// 样式表从 <head> 挪到第一帧要画的东西后面：浏览器不用等它就能先画出纸色和主页交过来的那颗子（index.html 的 .relay）。
+// 它仍在页面内容和 #peak 前面，所以不会先闪一下没样式的字。
+function firstPaint(): Plugin {
+  return {
+    name: 'qipan-first-paint',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const links = html.match(/^\s*<link rel="stylesheet"[^>]*>\n/gm) ?? [];
+        const mark = /^\s*<!-- 样式表放在这里[^\n]*\n/m;
+        if (!links.length || !mark.test(html)) throw new Error('index.html 里找不到样式表或放它的位置');
+        for (const l of links) html = html.replace(l, '');
+        return html.replace(mark, () => links.join(''));
+      },
+    },
+  };
+}
+
 // 开发时 `npm run dev` 只跑前端；联机功能要用 `npm run cf:dev`（构建后由 wrangler 在本机同时跑前端和对局服务器）。
 // 如果同时开着 wrangler dev（8787 端口），这里把 /api 转过去，前端热更新也能联机。
 export default defineConfig({
@@ -53,5 +72,5 @@ export default defineConfig({
   },
   worker: { format: 'es' },
   build: { target: 'es2022', sourcemap: true },
-  plugins: [offline()],
+  plugins: [firstPaint(), offline()],
 });

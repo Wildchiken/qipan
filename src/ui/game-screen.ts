@@ -5,13 +5,15 @@ import { BoardView, type BoardNote, numbersFromMoves, stonesFromMoves } from './
 import { h } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 import { tabBar, type Tab } from './tabbar.ts';
-import { getLang, setLang, t } from '../i18n.ts';
+import { getLang, t, toggleLang } from '../i18n.ts';
 import { onSettingsChange, settings, updateSettings } from '../store/settings.ts';
 import { SIZE, BLACK, coordName, type Color, type GameResult } from '../game/rules.ts';
 import { playCapture, playJoin, playResult, playTick } from './sound.ts';
 import { listRecords } from '../store/records.ts';
 import { makeQr } from './qr.ts';
 import { emptyState } from './empty.ts';
+import { Finale } from './finale.ts';
+import { prepareEnd } from './peak.ts';
 
 export interface PlayerLine {
   label: string;
@@ -148,6 +150,8 @@ export class GameScreen {
   private menuOpen = false;
   private stamped = false;
   private takeKey = -1;
+  private finale: Finale | null = null;
+  private finaleTimer = 0;
   private asking: { text: string; yes: string; onYes: () => void } | null = null;
   private readonly offSettings: () => void;
 
@@ -222,8 +226,55 @@ export class GameScreen {
 
   dispose(): void {
     clearInterval(this.clockTimer);
+    clearTimeout(this.finaleTimer);
+    this.finale?.release();
     document.removeEventListener('click', this.closeMenu, true);
     this.offSettings();
+  }
+
+  /** 五子连成：棋盘散去，五颗子原地长成一座山（看完可以回到棋盘） */
+  private startFinale(vm: GameViewModel, from?: DOMRect[] | null): void {
+    const line = vm.result?.line;
+    if (this.finale) return;
+    if (!line || !this.el.isConnected || !this.board.el.querySelector('.stones .st')) return this.el.classList.remove('settling');
+    // 退场动画会把别的子淡掉，不影响五颗子的位置
+    const f = new Finale({
+      line,
+      size: this.size,
+      board: this.board.el,
+      title: vm.resultText ?? '',
+      sub: [vm.resultSub, vm.record].filter(Boolean).join(getLang() === 'zh' ? '，' : ' · '),
+      lost: vm.perspective !== undefined && vm.result!.winner !== vm.perspective,
+      actions: (vm.endActions ?? []).filter((a) => a.id !== 'delete'),
+      from,
+      total: vm.moves.length,
+      onWalk: (n) => this.showMove(n),
+      onStay: (n) => {
+        this.endFinale();
+        this.lookAt(n);
+      },
+      onClose: () => this.endFinale(),
+    });
+    this.finale = f;
+    this.el.append(f.el);
+    this.el.classList.add('finishing');
+    f.play();
+  }
+
+  /** 下完以后再看一次那座山；棋谱的群山里点开的一盘，直接停在山上 */
+  openFinale(from?: DOMRect[] | null): void {
+    const vm = this.vm;
+    if (!vm?.result?.line?.length) return this.el.classList.remove('finishing');
+    this.showMove(vm.moves.length);
+    prepareEnd(this.board.el, vm.result.line, this.size, vm.moves);
+    this.startFinale(vm, from);
+  }
+
+  private endFinale(): void {
+    clearTimeout(this.finaleTimer);
+    this.el.classList.remove('finishing', 'settling', 'walking');
+    this.finale?.close();
+    this.finale = null;
   }
 
   /** 在页面里问一句（不用系统弹窗，手机和微信里更可靠） */
@@ -249,6 +300,7 @@ export class GameScreen {
 
   render(vm: GameViewModel): void {
     if (!vm.result) {
+      this.endFinale();
       this.stamped = false;
       this.sawLive = true;
     }
@@ -397,21 +449,12 @@ export class GameScreen {
         class: 'menu-item',
         role: 'menuitem',
         text: t('language'),
-        on: { click: () => setLang(getLang() === 'zh' ? 'en' : 'zh') },
+        on: { click: toggleLang },
       }),
     );
     if (this.opts.nav) {
       this.menuEl.append(h('button', { type: 'button', class: 'menu-item', role: 'menuitem', text: t('moreSettings'), on: { click: () => this.opts.nav?.('/me') } }));
     }
-  }
-
-  /** 结果印章上的字 */
-  private seal(vm: GameViewModel): string {
-    const r = vm.result;
-    if (!r) return '';
-    if (r.winner === 0) return '和';
-    if (vm.perspective !== undefined) return r.winner === vm.perspective ? '胜' : '负';
-    return r.winner === BLACK ? '黑胜' : '白胜';
   }
 
   private renderPlayer(el: HTMLElement, p: PlayerLine): void {
@@ -648,25 +691,24 @@ export class GameScreen {
     }
 
     if (vm.result) {
-      const seal = this.seal(vm);
       // 只有在这个页面上刚下完才盖章、出声；重新打开一盘已经结束的棋不再演一遍
       const anim = !this.stamped && !vm.replay && this.sawLive;
       this.stamped = true;
-      // 印章压下去的那一下，棋盘跟着一震
-      if (anim && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        this.boardWrap.classList.remove('thud');
-        void this.boardWrap.offsetWidth;
-        this.boardWrap.classList.add('thud');
-        setTimeout(() => this.boardWrap.classList.remove('thud'), 1800);
-      }
-      if (anim) {
-        // 矮屏手机放不下棋盘 + 结果 + 复盘条：等棋盘震完，平滑地把结果卷进来（只卷不够的那一截）
+      const five = !!vm.result.line?.length;
+      if (anim && five) prepareEnd(this.board.el, vm.result.line!, this.size, vm.moves);
+      // 结果只在山那一页写一次：这之前棋盘下面先空着，不写了又擦
+      if (anim && five) this.el.classList.add('settling');
+      if (anim && five) this.finaleTimer = window.setTimeout(() => this.vm && this.startFinale(this.vm), 1150);
+      if (anim && !five) {
+        // 矮屏手机放不下棋盘 + 结果 + 复盘条：平滑地把结果卷进来（只卷不够的那一截）
         setTimeout(() => {
           const end = this.panelEl.getBoundingClientRect().bottom;
           if (this.el.isConnected && end > innerHeight + 1) {
             window.scrollBy({ top: end - innerHeight + 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
           }
         }, 700);
+      }
+      if (anim) {
         const r = vm.result;
         const kind = r.winner === 0 ? 'draw' : vm.perspective === undefined || r.winner === vm.perspective ? 'win' : 'loss';
         setTimeout(() => playResult(kind), 1050);
@@ -678,7 +720,6 @@ export class GameScreen {
           h(
             'div',
             { class: 'result-head' },
-            h('span', { class: `stamp ${seal === '负' ? 'hollow' : seal === '和' ? 'grey' : ''}${seal.length > 1 ? ' two' : ''}`, 'aria-hidden': 'true', text: seal }),
             h(
               'div',
               null,
@@ -688,7 +729,7 @@ export class GameScreen {
             ),
           ),
           vm.coach ?? null,
-          vm.endActions?.length ? this.endButtons(vm.endActions) : null,
+          vm.endActions?.length ? this.endButtons(five ? [...vm.endActions, { id: 'see-mountain', label: t('seeMountain'), onClick: () => this.openFinale() }] : vm.endActions) : null,
         ),
       );
     }

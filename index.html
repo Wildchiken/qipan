@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f1eadb" />
+    <meta name="theme-color" content="#f3f5f5" />
     <title>手谈 · 五子棋和围棋，免登录打开就下</title>
     <meta
       name="description"
@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-title" content="手谈" />
-    <!-- 分享链接时的预览（微信、Telegram、X、Slack 等）。图片由 docs/门面/banner.html 截图生成 -->
+    <!-- 分享链接时的预览（微信、Telegram、X、Slack 等）。图片由 scripts/ink/icons.mjs 生成 -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="手谈" />
     <meta property="og:title" content="手谈 —— 五子棋和围棋，免登录打开就下" />
@@ -32,6 +32,31 @@
         } catch (e) {}
         var dark = t === 'dark' || (t === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        // 背后那座山先出来：首页是浓的，别的页面淡
+        document.documentElement.dataset.peak = /^\/(go(\/capture)?)?\/?$/.test(location.pathname) ? 'home' : 'far';
+      })();
+    </script>
+    <!-- 从 Mostone 主页点过来（#from=mostone&x=&y=&r=&t=）：主页最后一帧是纸色和一颗黑子，这里第一帧照着画，
+         主脚本到了再交给山脊上那颗真的（src/ui/relay.ts）。有一项不对就当没这回事 -->
+    <script>
+      (function () {
+        if (!/^#from=mostone(&|$)/.test(location.hash)) return;
+        var q = new URLSearchParams(location.hash.slice(1));
+        history.replaceState(history.state, '', location.pathname + location.search);
+        var num = function (k) { var s = q.get(k); return s && /^\d+(\.\d+)?$/.test(s) ? Number(s) : -1; };
+        var x = num('x'), y = num('y'), r = num('r'), t = q.get('t');
+        if (x < 0 || x > 1 || y < 0 || y > 1 || r < 4 || r > 200 || (t !== 'light' && t !== 'dark')) return;
+        if (!/^\/(go\/?)?$/.test(location.pathname) || location.search || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+        var root = document.documentElement;
+        // 带墨边的子是一张图：现在就去取，取到之前由纯色的那颗撑着
+        var img = new Image();
+        img.fetchPriority = 'high';
+        img.src = root.dataset.theme === 'dark' ? '/ink/stones-night.webp' : '/ink/stones.webp';
+        window.__relay = { x: x, y: y, r: r, t: t, img: img };
+        root.dataset.relay = t;
+        root.style.setProperty('--relay-x', x * 100 + '%');
+        root.style.setProperty('--relay-y', y * 100 + '%');
+        root.style.setProperty('--relay-d', r * 2 + 'px');
       })();
     </script>
     <!-- 主脚本没载入（网站刚更新，手里还是旧页面；或者断网）：自动刷新一次，还不行就给一个重试按钮，不停在启动画面 -->
@@ -54,20 +79,31 @@
       }, true);
     </script>
     <style>
-      html { background: #f1eadb; }
-      html[data-theme='dark'] { background: #141310; }
+      html { background: #f3f5f5; }
+      html[data-theme='dark'] { background: #101315; }
+      .relay { display: none; }
+      html[data-relay] .relay { display: block; position: fixed; inset: 0; z-index: 40; pointer-events: none; background: #f3f5f5; }
+      html[data-relay='dark'] .relay { background: #101315; }
+      .relay-dot { box-sizing: border-box; border-radius: 50%; background: #1b1d1e; }
+      .relay-dot.dark { border: calc(var(--relay-d) * 0.05) solid #c9cccc; background: #0b0d0e; }
+      .relay .relay-dot { position: absolute; left: var(--relay-x); top: var(--relay-y); width: var(--relay-d); height: var(--relay-d); transform: translate(-50%, -50%); }
+      html[data-relay='dark'] .relay .relay-dot { border: calc(var(--relay-d) * 0.05) solid #c9cccc; background: #0b0d0e; }
       .boot { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; }
-      .boot i { width: 44px; height: 44px; border-radius: 4px; background: #b5382a; opacity: 0; animation: boot-in 0.6s 0.25s ease-out forwards; }
-      .boot button { padding: 14px 22px; border: 0; border-radius: 3px; background: #b5382a; color: #f7f1e4; font: inherit; }
-      @keyframes boot-in { to { opacity: 0.85; } }
-      @media (prefers-reduced-motion: reduce) { .boot i { animation: none; opacity: 0.85; } }
+      .boot button { padding: 14px 22px; border: 0; border-radius: 3px; background: #0d1011; color: #f3f5f5; font: inherit; }
     </style>
     <!-- 字体：自己托管的裁剪版（只含用到的字，国内也能加载），见 public/fonts/ -->
     <link rel="stylesheet" href="/fonts/fonts.css" />
   </head>
   <body>
+    <div class="relay" aria-hidden="true"><i class="relay-dot"></i></div>
+    <!-- 样式表放在这里（vite.config.ts 挪过来的），不拖住上面那一帧 -->
+    <div id="peak" aria-hidden="true">
+      <canvas class="flow"></canvas>
+      <div class="peak-home"></div>
+      <div class="peak-end"></div>
+    </div>
     <div id="app">
-      <div class="boot" aria-hidden="true"><i></i></div>
+      <div class="boot" aria-hidden="true"></div>
       <noscript>手谈需要开启 JavaScript 才能运行。Shoutan needs JavaScript to run.</noscript>
     </div>
     <script type="module" src="/src/main.ts"></script>

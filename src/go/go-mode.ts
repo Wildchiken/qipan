@@ -86,9 +86,9 @@ export function saveGoSettings(s: GoSettings): void {
   writeJSON(SETTINGS_KEY, s);
 }
 
-/** 从对局页返回到哪：下过正式围棋的人，吃子有自己的小页 */
+/** 这一盘是从哪页进来的：吃子回到吃子那一处，完整围棋回围棋首页 */
 export function goHomePath(target: number): string {
-  return target && loadGoSettings().played ? '/go/capture' : '/go';
+  return target ? '/go/capture' : '/go';
 }
 
 /** 从首页开始新的一盘：记住选项，丢掉旧对局 */
@@ -112,6 +112,9 @@ export function unfinishedGo(kind: GoKind, full: boolean): { moves: number[]; si
 }
 
 export class GoMode implements Screen {
+  get back(): string {
+    return goHomePath(this.cfg.target);
+  }
   readonly el: HTMLElement;
   private readonly screen: GameScreen;
   private readonly ai: WorkerClient<GoAIRequest> | null;

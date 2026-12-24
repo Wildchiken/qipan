@@ -5,8 +5,9 @@ import { icon } from './icons.ts';
 import { miniBoard } from './board.ts';
 import { tabBar } from './tabbar.ts';
 import { t } from '../i18n.ts';
+import { waterScene } from './scroll.ts';
 import { dailyDone, lastWeek, missedIds, solvedIds, streak } from '../store/puzzles.ts';
-import { chapterCount, chapterOf, dailyPuzzle, loadPuzzles, type Puzzle, type PuzzleGame, type PuzzleKind, type PuzzleLevel } from '../puzzles/data.ts';
+import { chapterCount, chapterOf, dailyPuzzle, withPuzzles, type Puzzle, type PuzzleGame, type PuzzleKind, type PuzzleLevel } from '../puzzles/data.ts';
 import { LESSONS } from '../puzzles/lessons.ts';
 import { levelText, movesText, puzzleGoal, puzzleTitle } from './puzzle-screen.ts';
 import type { Navigate, Screen } from '../modes/types.ts';
@@ -19,7 +20,7 @@ export class PuzzlesScreen implements Screen {
   constructor(private readonly nav: Navigate) {
     this.render();
     // 没下载下来：先只显示学棋那部分，点进题目时会再试
-    loadPuzzles().then(
+    withPuzzles(
       (all) => {
         if (this.disposed) return;
         this.all = all;
@@ -79,7 +80,7 @@ export class PuzzlesScreen implements Screen {
         h('span', { class: 'pz-card-title', text: daily ? `${puzzleTitle(daily)} · ${movesText(daily)}` : '…' }),
         h('span', { class: 'pz-card-sub', text: daily ? `${daily.game === 'gomoku' ? t('gameGomoku') : t('pzGameGo')} · ${levelText(daily.level)} · ${puzzleGoal(daily)}` : '' }),
       ),
-      done ? h('span', { class: 'stamp sm', text: '解' }) : icon('arrow'),
+      done ? h('span', { class: 'stamp sm', text: t('sealSolved') }) : icon('arrow'),
     );
 
     const week = lastWeek();
@@ -165,6 +166,7 @@ export class PuzzlesScreen implements Screen {
 
     this.el.replaceChildren(
       h('header', { class: 'page-head' }, h('h1', { text: t('tabPuzzles') }), h('p', { class: 'muted', text: t('pzSub') })),
+      waterScene(n),
       dailyCard,
       streakRow,
       ...(mistakes ? [mistakes] : []),

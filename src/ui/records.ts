@@ -2,6 +2,7 @@
 
 import { h } from './dom.ts';
 import { miniBoard } from './board.ts';
+import { hasPeak, rangeScene } from './scroll.ts';
 import { tabBar } from './tabbar.ts';
 import { emptyState } from './empty.ts';
 import { levelName, t } from '../i18n.ts';
@@ -33,10 +34,10 @@ export function recordRuleText(r: GameRecord): string {
 
 export function recordSeal(r: GameRecord): { text: string; cls: string } {
   const o = outcome(r);
-  if (o === 'win') return { text: '胜', cls: 'stamp sm' };
-  if (o === 'loss') return { text: '负', cls: 'stamp sm hollow' };
-  if (o === 'draw') return { text: '和', cls: 'stamp sm grey' };
-  return { text: o === 'black' ? '黑胜' : '白胜', cls: 'stamp sm two' };
+  if (o === 'win') return { text: t('sealWin'), cls: 'stamp sm' };
+  if (o === 'loss') return { text: t('sealLoss'), cls: 'stamp sm hollow' };
+  if (o === 'draw') return { text: t('sealDraw'), cls: 'stamp sm grey' };
+  return { text: t(o === 'black' ? 'sealBlack' : 'sealWhite'), cls: 'stamp sm two' };
 }
 
 export class RecordsScreen implements Screen {
@@ -102,6 +103,7 @@ export class RecordsScreen implements Screen {
       );
     });
 
+    const range = rangeScene(list, this.nav, recordTitle) ?? (list.some((r) => r.game !== 'go') && !all.some(hasPeak) ? h('p', { class: 'muted range-hint', text: t('rangeHint') }) : null);
     this.el.replaceChildren(
       h(
         'header',
@@ -109,6 +111,7 @@ export class RecordsScreen implements Screen {
         h('h1', { text: t('tabRecords') }),
         h('p', { class: 'muted', text: t('recordsSummary', { n: all.length, w: win, l: loss, d: draw }) }),
       ),
+      ...(range ? [range] : []),
       h('div', { class: 'chips' }, chip('all', t('filterAll')), chip('ai', t('computerShort')), chip('online', t('onlineShort')), chip('local', t('localShort')), chip('go', t('gameGo'))),
       rows.length
         ? h('div', { class: 'rec-list' }, ...rows)

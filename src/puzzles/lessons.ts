@@ -136,7 +136,7 @@ export const LESSONS: Record<PuzzleGame, Lesson[]> = {
         zh: '棋子上下左右相邻的空点，是它的"气"。对方把一颗子的气全部堵住，就把它从棋盘上拿掉，叫"提子"。',
         en: 'The empty points right next to a stone (up, down, left, right) are its "liberties". Fill all of them and the stone is captured and removed.',
       },
-      task: { zh: '标红的白子只剩一口气了，下在那里把它提掉。', en: 'The marked white stone has one liberty left. Play there to capture it.' },
+      task: { zh: '圈起来的白子只剩一口气了，下在那里把它提掉。', en: 'The marked white stone has one liberty left. Play there to capture it.' },
       done: { zh: '提掉了。下"吃子"时，先吃够约定子数的一方赢。', en: 'Captured. In capture Go, the first to capture the agreed number wins.' },
       size: 9,
       b: ['D5', 'F5', 'E6'],
