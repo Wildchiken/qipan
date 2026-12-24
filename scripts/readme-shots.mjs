@@ -1,13 +1,19 @@
-// 用无头 Chromium（CDP）给 README 拍截图和录对局动图
-// 先开着本机服务（http://localhost:8788），再运行：node scripts/readme-shots.mjs <输出目录>
-// 需要 Playwright 缓存里的 chrome-headless-shell；拍完用 ffmpeg 转成 docs/门面 里的 jpg 和 gif
-import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+// 用无头 Chromium（CDP）给中英文 README 拍图，直接写进 docs/门面/zh 和 docs/门面/en：
+//   home-light.jpg、home-dark.jpg 首页；play.gif 一盘五子棋下到成山；lab.jpg AI 分析；go.jpg 围棋首页（深色）
+// 先开着本机服务（http://localhost:8788），再运行：node scripts/readme-shots.mjs zh（或 en）
+// 需要 Playwright 缓存里的 chrome-headless-shell，和 ffmpeg
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-const OUT = process.argv[2];
+const LANG = process.argv[2] === 'en' ? 'en' : 'zh';
+const DEST = `docs/门面/${LANG}`;
+mkdirSync(DEST, { recursive: true });
+const OUT = mkdtempSync(join(tmpdir(), 'readme-'));
 const BASE = 'http://localhost:8788';
 const BIN = `${process.env.HOME}/Library/Caches/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
-const PORT = 9338;
+const PORT = LANG === 'en' ? 9339 : 9338;
 mkdirSync(OUT, { recursive: true });
 mkdirSync(`${OUT}/frames`, { recursive: true });
 
@@ -63,80 +69,57 @@ async function shot(name, fmt = 'png') {
 const TAP = `
   window.__tap = (x, y) => { const svg = document.querySelector('.game .board svg'); const m = svg.getScreenCTM(); const p = svg.createSVGPoint(); p.x = x; p.y = y; const q = p.matrixTransform(m);
     const el = document.querySelector('.game .board'); for (const type of ['pointerdown','pointerup']) el.dispatchEvent(new PointerEvent(type, { clientX: q.x, clientY: q.y, bubbles: true, pointerId: 1, button: 0, isPrimary: true, pointerType: 'mouse' })); };`;
-const fresh = (extra = '') => `localStorage.clear(); localStorage.setItem('qipan.lang','zh'); localStorage.setItem('qipan.settings', JSON.stringify({confirm:false, sound:false, vibrate:false, theme:'system', board:'paper', stones:'yunzi', coords:false, nickname:'小石'})); ${extra} return 1;`;
+const fresh = (extra = '') => `localStorage.clear(); localStorage.setItem('qipan.lang','${LANG}'); localStorage.setItem('qipan.settings', JSON.stringify({confirm:false, sound:false, vibrate:false, theme:'system', board:'paper', stones:'yunzi', coords:false, nickname:'小石'})); ${extra} return 1;`;
 
-// —— 1. 手机：五子棋对局（浅色），复盘分析 ——
-await setup(390, 844, 2, false, true);
-await go('/');
-await js(fresh());
-await go('/', 2500);
-await shot('m-home-light.png');
-const GAME = [[7,7],[8,8],[6,8],[6,6],[8,6],[9,9],[5,9],[4,10],[9,5]];
-const startLocal = `document.querySelector('[data-mode=local]').click(); return 1;`;
-async function play(moves, gap) {
-  for (const [x, y] of moves) { await js(`__tap(${x},${y}); return 1;`); await sleep(gap); }
+const ff = (...a) => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...a]);
+const jpg = async (name, width) => {
+  await shot(`${name}.png`);
+  ff('-i', `${OUT}/${name}.png`, '-vf', `scale=${width}:-2:flags=lanczos`, '-q:v', '3', `${DEST}/${name}.jpg`);
+};
+const at = (x, y) => y * 15 + x;
+
+// —— 首页：电脑，浅色和深色 ——
+for (const dark of [false, true]) {
+  await setup(1440, 810, 2, dark, false);
+  await go('/');
+  await js(fresh());
+  await go('/', 2600);
+  await jpg(dark ? 'home-dark' : 'home-light', 1800);
 }
-await js(startLocal);
-// 先走近棋墩，再进棋盘
-await sleep(1900);
+
+// —— 一盘五子棋：下到连五，长成一座山 ——
+const GAME = [[7, 7], [8, 8], [6, 8], [6, 6], [8, 6], [9, 9], [5, 9], [4, 10], [9, 5]];
+await setup(390, 844, 2, false, true);
+await go('/local', 1600);
 await js(TAP + 'return 1;');
-let frame = 0;
 await send('Page.startScreencast', { format: 'png', everyNthFrame: 1, maxWidth: 780, maxHeight: 1688 });
-await sleep(800);
-await play(GAME, 750);
-await sleep(3600);
+await sleep(700);
+for (const [x, y] of GAME) {
+  await js(`__tap(${x},${y}); return 1;`);
+  await sleep(640);
+}
+await sleep(3400);
 await send('Page.stopScreencast');
 await sleep(300);
-writeFileSync(`${OUT}/frames/times.json`, JSON.stringify(casted));
-await shot('m-game-end-light.png');
-// 复盘分析
-await js(`[...document.querySelectorAll('.finale button, .end-buttons button')].find(b=>/复盘|Analy/.test(b.textContent))?.click(); return 1;`);
-await sleep(5000);
-await js(`[...document.querySelectorAll('button')].find(b=>/败着/.test(b.textContent) && b.textContent.length < 20)?.click(); return 1;`);
-await sleep(800);
-await shot('m-analysis-light.png');
+const line = casted.map((t, i) => `file 'c${String(i).padStart(4, '0')}.png'\nduration ${(casted[i + 1] !== undefined ? casted[i + 1] - t : 2.4).toFixed(4)}`);
+writeFileSync(`${OUT}/frames/list.txt`, `${line.join('\n')}\nfile 'c${String(casted.length - 1).padStart(4, '0')}.png'\n`);
+ff('-f', 'concat', '-safe', '0', '-i', `${OUT}/frames/list.txt`, '-vf', 'fps=15,scale=420:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=48:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle', `${DEST}/play.gif`);
 
-// —— 2. 手机深色：吃子围棋 ——
-await setup(390, 844, 2, true, true);
-await go('/go');
-await js(`localStorage.setItem('qipan.lastGame','go'); return 1;`);
-await go('/go', 2500);
-await shot('m-go-home-dark.png');
-await js(`if (!document.querySelector('.by-pic [data-action=start-ai]')) document.querySelector('[data-mode=capture]').click(); await new Promise(r=>setTimeout(r,900)); (document.querySelector('.by-pic [data-action=start-ai]')).click(); return 1;`);
+// —— AI 分析：导入一盘，停在胜负还没定的地方 ——
+const LONG = [[7, 7], [8, 6], [6, 6], [8, 8], [8, 7], [6, 7], [7, 6], [5, 6], [7, 5], [7, 8], [9, 8], [7, 4], [6, 5], [5, 5], [8, 5], [9, 5], [6, 3], [5, 4], [5, 3], [9, 7]];
+await go('/', 600);
+await js(`localStorage.setItem('qipan.lab.gomoku', JSON.stringify({ v: 1, size: 15, mode: 'turn', boards: {}, line: { size: 15, base: 0, black: null, white: null, rule: 'free', openEnd: 0, at: 9, branch: [], plies: ${JSON.stringify(LONG.map(([x, y], k) => [at(x, y), (k % 2) + 1]))} } })); return 1;`);
+await go('/analyze', 1500);
+for (let i = 0; i < 80 && (await js(`return /算曲线|Drawing/.test(document.querySelector('.lab-curve').textContent)`)); i++) await sleep(250);
 await sleep(1500);
-await js(TAP + 'return 1;');
-for (const [x, y] of [[4, 4], [3, 3], [5, 5], [2, 4], [4, 2], [6, 3]]) {
-  const before = await js(`return document.querySelectorAll('.game .board .st').length`);
-  await js(`__tap(${x},${y}); return 1;`);
-  for (let i = 0; i < 30; i++) {
-    await sleep(100);
-    const n = await js(`return document.querySelectorAll('.game .board .st').length`);
-    if (n !== before && n !== before + 1) break;
-    if (n >= before + 2) break;
-  }
-  await sleep(500);
-  if (await js(`return !!document.querySelector('.finale, .end-buttons')`)) break;
-}
-await js(`document.querySelector('[data-action=libs]')?.click(); return 1;`);
-await sleep(600);
-await shot('m-go-dark.png');
+await jpg('lab', 600);
 
-// —— 3. 电脑：同屏对局下到一半，浅色、深色 ——
-await setup(1440, 900, 1, false, false);
-await js(`localStorage.setItem('qipan.lastGame','gomoku'); localStorage.removeItem('qipan.local'); return 1;`);
-await go('/', 2500);
-await shot('d-home-light.png');
-await js(startLocal);
-// 先走近棋墩，再进棋盘
-await sleep(1900);
-await js(TAP + 'return 1;');
-await play(GAME.slice(0, 7), 350);
-await sleep(800);
-await shot('d-game-light.png');
-await setup(1440, 900, 1, true, false);
-await sleep(800);
-await shot('d-game-dark.png');
+// —— 围棋首页，深色 ——
+await setup(390, 844, 2, true, true);
+await go('/go', 2600);
+await jpg('go', 600);
 
 ws.close();
 proc.kill();
-console.log('frames', casted.length);
+await sleep(300);
+rmSync(OUT, { recursive: true, force: true });

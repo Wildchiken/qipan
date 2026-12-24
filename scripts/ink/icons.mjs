@@ -37,5 +37,6 @@ const og = shoot('og', 1200, 630, `<img src="${pub}/ink/d-home.webp" style="widt
   <p style="position:absolute;left:84px;bottom:112px;font-size:44px;font-weight:600">五子棋和围棋</p>
   <p style="position:absolute;left:84px;bottom:66px;font-size:27px;color:#4d575c">不用登录，打开就下</p>${stone(808, 336, 66)}`);
 ff(og, 'public/og.jpg', '-q:v', '3');
-ff(og, 'docs/门面/banner.jpg', '-q:v', '2');
+// GitHub 仓库的分享图（在仓库设置里手动上传）
+ff(og, 'docs/门面/social-preview.png', '-vf', 'scale=1280:-2:flags=lanczos,crop=1280:640');
 rmSync(tmp, { recursive: true, force: true });

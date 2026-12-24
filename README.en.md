@@ -1,73 +1,40 @@
-<p align="center"><img src="docs/门面/banner.jpg" alt="Shoutan: Gomoku & Go, no sign-up, open and play" width="100%"></p>
-
 <p align="center">
-  <b>Shoutan</b> (手谈, "hand talk", a classical name for playing Go): no-login web Gomoku and Go · open the page and play, with precise stone placement on phones<br>
-  <a href="https://shoutan.mostone.net"><b>Play online</b></a> · <a href="README.md">中文</a> · ink-painting look · Chinese / English · light / dark
+  <a href="https://shoutan.mostone.net">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/门面/en/home-dark.jpg">
+      <img src="docs/门面/en/home-light.jpg" alt="The Shoutan home page: an ink landscape where five stops on the ridge are the five computer levels" width="100%">
+    </picture>
+  </a>
 </p>
 
-<p align="center">
-  <img src="docs/门面/play.gif" alt="A game of Gomoku: moves, five in a row, the finished game becomes a mountain" width="300">
-</p>
-
-| Home (phone) | Game over | Capture Go (dark) | Game review |
-|:-:|:-:|:-:|:-:|
-| <img src="docs/门面/m-home-light.jpg" width="200"> | <img src="docs/门面/m-game-end-light.jpg" width="200"> | <img src="docs/门面/m-go-dark.jpg" width="200"> | <img src="docs/门面/m-analysis-light.jpg" width="200"> |
+<h3 align="center">Gomoku and Go in your browser. No sign-up.</h3>
 
 <p align="center">
-  <img src="docs/门面/d-home-light.jpg" alt="Home on desktop" width="49%">
-  <img src="docs/门面/d-game-dark.jpg" alt="Game on desktop (dark)" width="49%">
+  <a href="https://shoutan.mostone.net"><b>Play now →</b></a> &nbsp;·&nbsp; <a href="README.md">中文</a>
 </p>
 
-> The screenshots show the Chinese interface; switch to English with the button at the top of the home page.
+*Shoutan* (手谈, “hand talk”) is an old Chinese name for playing Go: a conversation held with the hands. Get five in a row in Gomoku and the game grows into a mountain, with the winning five standing on its ridge.
 
-## What you can do
+<p align="center">
+  <img src="docs/门面/en/play.gif" alt="A game of Gomoku: five in a row grows into a mountain" width="32%">
+  <img src="docs/门面/en/lab.jpg" alt="AI analysis: drag along the win-rate curve" width="32%">
+  <img src="docs/门面/en/go.jpg" alt="Go home page, dark" width="32%">
+</p>
 
-**Gomoku (five in a row)**
-- Play the computer: five levels. The engine runs in your browser, not on the server.
-- Play a friend: send a link and they join by opening it. Clocks, takebacks, draw offers and rematches; a third visitor watches.
-- Quick match: play a stranger, paired by a local rating, under renju rules (forbidden moves plus the Swap2 opening).
-- Game review: the computer marks good moves, doubtful moves and blunders, draws a win-rate curve, and lets you try alternatives from any move.
-- AI analysis: set up any position, or import a game (one you played, a share link, an SGF file or coordinates), drag along its win-rate curve and try other moves from any point. Works for full Go too.
-- Game links and share images: the whole game is encoded in the link. The server stores nothing, so links never expire.
+- **Play the computer.** Five levels, from a beginner that slips up to a master. Go on 9×9, 13×13 and 19×19, powered by KataGo.
+- **Play people.** Send a friend a link, or get matched with a stranger.
+- **Understand a game.** The computer points out good moves and blunders. Import a game record and try other moves from any point.
+- **Learn from zero.** Thirteen short lessons and over 400 puzzles, with a new one every day.
+- **Play anywhere.** Install it on your phone and play the computer offline.
 
-**Capture Go** (the beginner's way into Go: first to capture the agreed number of stones wins)
-- 7×7 and 9×9 boards; first to capture 1, 3 or 5 stones.
-- Play the computer (three levels), a friend by link, or two players on one screen.
-- Liberty hints: groups with one liberty left get an ink ring and their last liberty a dashed circle; before you move it tells you how many stones the move would capture.
+## Run it yourself
 
-**Full Go** (Chinese area scoring, komi 7.5)
-- 9×9, 13×13 and 19×19; play the computer (the KataGo network running in your browser, four levels) or two players on one screen.
-- Two passes end the game; the computer marks dead stones first and you can tap to fix them. Territory is drawn on the board.
-- Game review: the computer estimates win rate and score for every position, marks good moves, doubtful moves and mistakes with a suggested move, and lets you try alternatives.
-- About 8 MB downloads the first time; after that it works offline.
-
-## Tech
-
-- Front end: Vite and plain TypeScript, no UI framework.
-- Back end: one Cloudflare Worker. Online rooms and the matchmaking lobby are Durable Objects with SQLite storage, and it all runs on the free plan.
-- Tests: Vitest unit tests plus online smoke-test scripts.
-- The screenshots and the GIF above are taken automatically by `scripts/readme-shots.mjs` with a headless browser. The banner, icons and share image come from `scripts/ink/icons.mjs`.
-
-## Run it locally
-
-Needs Node.js 22.18 or later (scripts run `.ts` files directly).
+Needs Node.js 22.18 or later. Then open http://localhost:8787.
 
 ```bash
-npm install
+npm install && npm run cf:dev
 ```
 
-The whole site, web pages and online server, at http://localhost:8787:
+Deployment, tests and code layout are in the [developer notes](docs/开发说明.md) (in Chinese).
 
-```bash
-npm run cf:dev
-```
-
-```bash
-npm test
-```
-
-Deploying to Cloudflare (`npx wrangler login`, then `npm run deploy`) and the rest of the developer notes are in the [Chinese README](README.md).
-
-## License
-
-[AGPL-3.0](LICENSE). You may use, change and host it yourself. If you run a modified version as a website for others, you must publish your modified source code as well.
+<sub>[AGPL-3.0](LICENSE): use and change it freely; if you run a modified version as a website for others, publish its source too. The Go engine comes from [KataGo](https://github.com/lightvector/KataGo).</sub>
