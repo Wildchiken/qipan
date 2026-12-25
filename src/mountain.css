@@ -1251,14 +1251,14 @@
   color: var(--ink);
 }
 
-:is(.text-btn, .lab-import, .home .aside) .ic {
+:is(.text-btn, .lab-import, .lab-deep, .home .aside) .ic {
   display: block;
   width: auto;
   height: auto;
   margin: 0;
 }
 
-:is(.text-btn, .lab-import, .home .aside) .ic svg {
+:is(.text-btn, .lab-import, .lab-deep, .home .aside) .ic svg {
   display: block;
   width: 1.15em;
   height: 1.15em;

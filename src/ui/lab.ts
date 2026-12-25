@@ -1,6 +1,6 @@
 // AI 分析（/analyze、/go/analyze）：一张空棋盘随便摆，电脑一直替"下一颗子的颜色"算——
 // 上面一条是谁占优，棋盘上 1、2、3 是推荐的点，下面写着各自的胜率，点一下就下在那里。
-// 五子棋用自己的引擎，围棋用 KataGo（完整围棋规则）。都在本机算，换一个局面就停掉重来。
+// 五子棋先用自己的引擎马上给结果，Rapfi（src/lab/rapfi/）下载好以后换成它；围棋用 KataGo。都在本机算，换一个局面就停掉重来。
 
 import { BoardView, type BoardNote } from './board.ts';
 import { h } from './dom.ts';
@@ -12,6 +12,7 @@ import { BLACK, SIZE, WHITE, coordName, forbiddenAt, type Color } from '../game/
 import { onSettingsChange } from '../store/settings.ts';
 import { readJSON, writeJSON, type Navigate, type Screen } from '../modes/types.ts';
 import { KataClient } from '../go/katago/client.ts';
+import { DeepClient } from '../lab/rapfi/client.ts';
 import { FULL_SIZES, PASS, isLegal } from '../go/rules.ts';
 import { leadText } from '../go/view.ts';
 import { cachedAnalysis, saveAnalysis } from '../store/analysis-cache.ts';
@@ -111,9 +112,12 @@ export class LabScreen implements Screen {
   private failed = false;
   /** 点了"AI 下一手"但还没算出来：算出来就下 */
   private wantMove = false;
+  /** 正拖着曲线走，停下来才算 */
+  private pausing = false;
   private readonly cache = new Map<string, LabResult>();
   private worker: Worker | null = null;
   private readonly kata: KataClient | null;
+  private readonly deep: DeepClient | null;
   private token = 0;
   private boardKey = '';
   private readonly offSettings: () => void;
@@ -131,6 +135,7 @@ export class LabScreen implements Screen {
   private readonly backBtn: HTMLButtonElement;
   private verdict!: HTMLElement;
   private state!: HTMLElement;
+  private readonly deepBtn: HTMLButtonElement;
   private head!: HTMLElement;
   private retry!: HTMLButtonElement;
   private rows: Row[] = [];
@@ -152,6 +157,8 @@ export class LabScreen implements Screen {
     this.freeSize = this.size;
     if (ok && saved.line) this.restore(saved.line);
     this.kata = game === 'go' ? new KataClient() : null;
+    this.deep = game === 'gomoku' ? new DeepClient(() => this.onDeep()) : null;
+    this.deepBtn = h('button', { type: 'button', class: 'lab-deep', hidden: true, on: { click: () => this.deep?.start() } });
     this.importBtn = h('button', { type: 'button', class: 'lab-import', on: { click: () => this.openImport() } });
     this.backBtn = h('button', { type: 'button', class: 'lab-back', on: { click: () => this.goTo(this.at) } });
 
@@ -210,6 +217,7 @@ export class LabScreen implements Screen {
     this.worker?.terminate();
     this.worker = null;
     this.kata?.dispose();
+    this.deep?.dispose();
     this.stopCurve();
     clearTimeout(this.timer);
     document.removeEventListener('paste', this.onPaste);
@@ -235,6 +243,59 @@ export class LabScreen implements Screen {
     if (!l) this.boards[this.size] = pack(this.plies);
     const line = l ? { size: l.size, plies: pack(l.plies), base: l.base, black: l.black, white: l.white, rule: l.rule, openEnd: l.openEnd, at: this.at, branch: pack(this.branch) } : undefined;
     writeJSON(KEY(this.game), { v: 1, size: this.freeSize, mode: this.mode, own: this.showOwn, boards: this.boards, line } satisfies Saved);
+  }
+
+  // ---------- 深度分析 ----------
+
+  /** 职业规则的谱不用它：没装职业规则的棋力数据，它会把禁手当好棋 */
+  private get deepOn(): boolean {
+    return this.deep?.state === 'ready' && this.line?.rule !== 'renju';
+  }
+
+  private onDeep(): void {
+    const { state } = this.deep!;
+    // 算到一半坏了（比如手机内存不够）：换回自己的引擎接着算
+    if (state === 'off' && this.busy && !this.worker && !this.pausing) return this.think();
+    if (state !== 'ready') return this.renderDeep();
+    // 准备好了：眼前的局面和曲线都重算一遍，旧结果先留在屏幕上
+    this.cache.clear();
+    if (this.deepOn && !this.pausing) this.think(0, true);
+    if (!this.curveBusy) this.deepCurve();
+    this.renderDeep();
+  }
+
+  /** 曲线先粗后细：粗的画完以后，再一手手换成深的 */
+  private deepCurve(): void {
+    const l = this.line;
+    if (!l || !this.deepOn) return;
+    const bad = this.bad;
+    this.deep!.curve(l.plies, l.base, (n, black) => {
+      if (this.line !== l) return;
+      const k = n - l.base;
+      this.rate[k] = black;
+      if (k === this.total) {
+        this.bad = [];
+        for (let i = 1; i <= k; i++) this.markBad(i);
+      } else this.bad = bad;
+      this.renderCurve();
+    });
+  }
+
+  /** 手机上等人点了才下载；下载中写进度；没下成可以再试。平时这个按钮不在 */
+  private renderDeep(): void {
+    const d = this.deep;
+    this.state.textContent = this.stateText();
+    this.deepBtn.hidden = !d || d.state === 'ready' || this.line?.rule === 'renju';
+    if (!d || this.deepBtn.hidden) return;
+    this.state.textContent = '';
+    this.deepBtn.disabled = d.state === 'loading';
+    const text = d.state === 'loading' ? t('labDeepLoading', { p: Math.round(d.progress * 100) }) : d.state === 'off' ? t('labDeepRetry') : t('labDeepOpen');
+    if (this.deepBtn.lastChild?.textContent !== text) this.deepBtn.replaceChildren(icon(d.state === 'off' ? 'again' : 'import'), h('span', { text }));
+  }
+
+  private stateText(): string {
+    if (this.busy && this.result) return t('labRefining');
+    return this.deepOn && this.result ? t('labDeep') : '';
   }
 
   // ---------- 导入的一盘 ----------
@@ -354,6 +415,7 @@ export class LabScreen implements Screen {
   }
 
   private stopCurve(): void {
+    this.deep?.stopCurve();
     this.curveWorker?.terminate();
     this.curveWorker = null;
     this.curveKata?.dispose();
@@ -374,6 +436,7 @@ export class LabScreen implements Screen {
     const finish = () => {
       this.stopCurve();
       this.render();
+      this.deepCurve();
     };
     if (this.game === 'gomoku') {
       const put = (nt: MoveNote, start: number) => {
@@ -556,6 +619,7 @@ export class LabScreen implements Screen {
 
   private stop(): void {
     this.token++;
+    this.pausing = false;
     this.kata?.cancel();
     if (this.busy) {
       this.worker?.terminate();
@@ -565,7 +629,7 @@ export class LabScreen implements Screen {
   }
 
   /** 局面变了：停掉旧的，从头算新的 */
-  private think(wait = 0): void {
+  private think(wait = 0, keep = false): void {
     this.stop();
     clearTimeout(this.timer);
     const my = this.token;
@@ -573,14 +637,16 @@ export class LabScreen implements Screen {
     const key = `${this.size}:${c}:${this.plies.map((p) => `${p.i}${p.c === BLACK ? 'b' : 'w'}`).join(',')}`;
     this.failed = false;
     this.wantMove = false;
-    this.result = this.cache.get(key) ?? null;
+    const known = this.cache.get(key);
+    this.result = known ?? (keep ? this.result : null);
     const over = this.game === 'gomoku' && (!!gomokuFive(this.plies) || this.plies.length >= SIZE * SIZE);
-    if (this.result || over) {
+    if (known || over) {
       this.render();
       return;
     }
     this.busy = true;
     if (wait) {
+      this.pausing = true;
       this.timer = window.setTimeout(() => {
         this.save();
         const want = this.wantMove;
@@ -621,6 +687,8 @@ export class LabScreen implements Screen {
           this.render();
         })
         .catch(fail);
+    } else if (this.deepOn) {
+      this.deep!.lab(this.plies, c, on);
     } else {
       this.worker ??= new Worker(new URL('../lab/gomoku-worker.ts', import.meta.url), { type: 'module' });
       this.worker.onmessage = (e: MessageEvent<LabResult>) => on(e.data);
@@ -666,8 +734,10 @@ export class LabScreen implements Screen {
     this.state = h('span', { class: 'lab-state' });
     this.evalEl.replaceChildren(
       h('div', { class: 'lab-row' }, this.pctB, h('div', { class: 'lab-bar', 'aria-hidden': 'true' }, this.fill), this.pctW),
-      h('div', { class: 'lab-row' }, this.verdict, this.state),
+      h('div', { class: 'lab-row' }, this.verdict, this.state, this.deepBtn),
     );
+
+    this.renderDeep();
 
     this.setEl.replaceChildren(
       this.seg(
@@ -796,7 +866,8 @@ export class LabScreen implements Screen {
       if (r?.blackLead !== undefined && Math.abs(r.blackLead) >= 0.75) text += ` · ${leadText(r.blackLead)}`;
     }
     this.verdict.textContent = text;
-    this.state.textContent = this.busy && p !== undefined ? t('labRefining') : '';
+    if (this.deep) this.renderDeep();
+    else this.state.textContent = this.busy && p !== undefined ? t('labRefining') : '';
   }
 
   private renderList(over: boolean): void {

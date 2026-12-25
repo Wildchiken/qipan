@@ -37,4 +37,4 @@ npm install && npm run cf:dev
 
 Deployment, tests and code layout are in the [developer notes](docs/开发说明.md) (in Chinese).
 
-<sub>[AGPL-3.0](LICENSE): use and change it freely; if you run a modified version as a website for others, publish its source too. The Go engine comes from [KataGo](https://github.com/lightvector/KataGo).</sub>
+<sub>[AGPL-3.0](LICENSE): use and change it freely; if you run a modified version as a website for others, publish its source too. The Go engine comes from [KataGo](https://github.com/lightvector/KataGo); deep Gomoku analysis from [Rapfi](https://github.com/dotb1ue/rapfi) (GPL-3.0).</sub>

@@ -37,4 +37,4 @@ npm install && npm run cf:dev
 
 部署、测试和代码结构见[开发说明](docs/开发说明.md)。
 
-<sub>[AGPL-3.0](LICENSE)：可以自由使用和修改；改过的版本做成网站给别人用，也要公开源代码。围棋电脑来自 [KataGo](https://github.com/lightvector/KataGo)。</sub>
+<sub>[AGPL-3.0](LICENSE)：可以自由使用和修改；改过的版本做成网站给别人用，也要公开源代码。围棋电脑来自 [KataGo](https://github.com/lightvector/KataGo)，五子棋深度分析来自 [Rapfi](https://github.com/dotb1ue/rapfi)（GPL-3.0）。</sub>

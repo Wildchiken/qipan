@@ -3921,6 +3921,41 @@ a.btn[aria-disabled='true'] {
   color: var(--ink-3);
 }
 
+/* 开启深度分析：图标加字，看得出能点；手指点得到的范围比字大 */
+.lab-deep {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.2s;
+}
+
+.lab-deep[hidden] {
+  display: none;
+}
+
+.lab-deep::after {
+  content: '';
+  position: absolute;
+  inset: -10px -12px;
+}
+
+.lab-deep:active {
+  opacity: 0.4;
+}
+
+.lab-deep:disabled {
+  color: var(--ink-3);
+}
+
 .lab-head {
   display: flex;
   align-items: center;
