@@ -16,6 +16,8 @@ export interface FinaleOptions {
   /** 本人输了：山淡一些 */
   lost: boolean;
   actions: ActionDef[];
+  /** 按钮上面一句：对方想再来一局、对方走了 */
+  note?: string;
   onClose: () => void;
   /** 从棋谱的群山里点开：五颗子从那座小山上飞过来 */
   from?: DOMRect[] | null;
@@ -39,6 +41,10 @@ export class Finale {
   private readonly walker = h('span', { class: 'st b walker', 'aria-hidden': 'true' });
   private readonly svg = document.createElementNS(NS, 'svg');
   private ridge: [number, number][] = [];
+  private readonly sub = h('p');
+  private readonly note = h('p', { class: 'fin-note' });
+  private readonly acts = h('div', { class: 'fin-acts' });
+  private shown = '';
 
   constructor(private readonly o: FinaleOptions) {
     const { five } = ridgeOf(o.line, o.size);
@@ -64,15 +70,28 @@ export class Finale {
         'div',
         { class: 'fin-text' },
         h('h2', { text: o.title }),
-        h('p', { text: o.sub }),
+        this.sub,
         walked ? null : h('p', { class: 'fin-hint', text: t('ridgeHint') }),
-        deeds([...o.actions, { id: 'see-board', label: t('seeBoard'), onClick: () => o.onClose() }]),
+        this.note,
+        this.acts,
       ),
     );
+    this.update(o.sub, o.actions, o.note);
     addEventListener('resize', this.place);
     this.svg.addEventListener('pointerdown', this.grab);
     // 浏览器对曲线上的 touch-action 不作数，会当成滚页面把手势收走：按下时就拦住
     this.svg.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  }
+
+  /** 这一页盖着的时候，对方可能走了、想再来一局，等级分也可能刚算好：跟着变 */
+  update(sub: string, actions: ActionDef[], note = ''): void {
+    this.sub.textContent = sub;
+    this.note.textContent = note;
+    this.note.hidden = !note;
+    const key = actions.map((a) => `${a.id}|${a.label}|${!!a.primary}|${!!a.disabled}`).join();
+    if (key === this.shown) return;
+    this.shown = key;
+    this.acts.replaceChildren(deeds([...actions, { id: 'see-board', label: t('seeBoard'), onClick: () => this.o.onClose() }]));
   }
 
   /** 山脊就是这盘棋的时间：左头是第一手，右头是最后一手 */

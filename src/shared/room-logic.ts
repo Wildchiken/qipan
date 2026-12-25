@@ -532,6 +532,10 @@ function act(s: RoomState, pid: string, msg: ClientMsg, now: number): boolean {
       return true;
     }
     case 'undo': {
+      if (s.status === 'playing' && s.undo === seat) {
+        s.undo = null;
+        return true;
+      }
       if (s.status !== 'playing' || s.undo || !undoAllowed(s, seat)) return false;
       s.undo = seat;
       return true;
@@ -551,6 +555,11 @@ function act(s: RoomState, pid: string, msg: ClientMsg, now: number): boolean {
       return true;
     }
     case 'draw': {
+      // 自己提的，对方还没回：再发一次就是收回
+      if (s.status === 'playing' && s.draw === seat) {
+        s.draw = null;
+        return true;
+      }
       if (s.status !== 'playing' || s.draw || s.opening || s.scoring) return false;
       s.draw = seat;
       return true;

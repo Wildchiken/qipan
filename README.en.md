@@ -2,7 +2,7 @@
   <a href="https://shoutan.mostone.net">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/门面/en/home-dark.jpg">
-      <img src="docs/门面/en/home-light.jpg" alt="The Shoutan home page: an ink landscape where five stops on the ridge are the five computer levels" width="100%">
+      <img src="docs/门面/en/home-light.jpg" alt="The Shoutan home page: an ink landscape where six stops on the ridge are the six computer levels" width="100%">
     </picture>
   </a>
 </p>
@@ -21,7 +21,7 @@
   <img src="docs/门面/en/go.jpg" alt="Go home page, dark" width="32%">
 </p>
 
-- **Play the computer.** Five levels, from a beginner that slips up to a master. Go on 9×9, 13×13 and 19×19, powered by KataGo.
+- **Play the computer.** Six levels, from a beginner that slips up to a grandmaster you’ll rarely beat. Go on 9×9, 13×13 and 19×19, powered by KataGo.
 - **Play people.** Send a friend a link, or get matched with a stranger.
 - **Understand a game.** The computer points out good moves and blunders. Import a game record and try other moves from any point.
 - **Learn from zero.** Thirteen short lessons and over 400 puzzles, with a new one every day.

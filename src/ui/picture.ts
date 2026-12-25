@@ -3,6 +3,7 @@
 // 山不在这里：它是现场画的，在 #peak 里（peak.ts），两边按同样的比例摆。
 
 import { h } from './dom.ts';
+import { ripple } from './ripple.ts';
 
 export type Place = 'match' | 'capture' | 'friend' | 'local' | 'lab';
 type Slot = 'water' | 'friend' | 'local' | 'lab';
@@ -25,10 +26,16 @@ const TAKE: Men = [[3, 2, 1], [2, 2, 0], [3, 1, 0], [4, 2, 0], [3, 3, 0]];
 
 const src = (name: string) => `/ink/home/${name}.webp`;
 /** 只有一种棋才用得到的画：先不下载，轮到它或者闲下来再取（Picture.need） */
-const ONLY: Record<string, 'gomoku' | 'go'> = { boat: 'gomoku', boat2: 'gomoku', desk: 'gomoku', mirror: 'gomoku', cut: 'go', 'desk-go': 'go', 'mirror-go': 'go' };
+const ONLY: Record<string, 'gomoku' | 'go'> = { hull: 'gomoku', hull2: 'gomoku', ripple: 'gomoku', ripple2: 'gomoku', desk: 'gomoku', mirror: 'gomoku', cut: 'go', 'desk-go': 'go', 'mirror-go': 'go' };
 const img = (name: string) => h('img', { ...(ONLY[name] ? { 'data-name': name } : { src: src(name) }), alt: '', draggable: 'false' });
 const man = (cls = '') => h('i', { class: `pst ${cls}` });
 const span = (cls: string, ...kids: (Node | null)[]) => h('span', { class: cls }, ...kids);
+
+/** 船的倒影：船往上浮，它往下走 */
+const sea = (name: string, white: boolean) => {
+  const i = img(name);
+  return span('sea', i, ripple(i, white));
+};
 
 /** 斜着看的棋盘上一个交叉点在图里的位置。和画棋盘时（docs/设计稿/重置/）用的是同一个算法 */
 function spot(el: HTMLElement, x: number, y: number, m: number, up: number, high: number): HTMLElement {
@@ -47,7 +54,7 @@ const good = (list: readonly (readonly [number, number])[], m: number, cls: stri
 
 const DRAW: Record<Slot, (part?: Place) => HTMLElement[]> = {
   water: (only) => [
-    ...(only === 'capture' ? [] : [span('a2', span('bob', img('boat2'), man('w'))), span('a1', span('bob', img('boat'), man()))]),
+    ...(only === 'capture' ? [] : [span('a2', sea('ripple2', true), span('bob', img('hull2'), man('w'))), span('a1', sea('ripple', false), span('bob', img('hull'), man()))]),
     ...(only === 'match' ? [] : [span('e0', img('cut'), ...TAKE.map(([x, y, w], i) => spot(h('i', { class: `x x${i}` }, man(w ? 'w' : '')), x, y, 5, 66, 330)))]),
   ],
   friend: () => [span('b0', img('slope-d')), span('b1', img('pav')), man('b2'), man('w b3'), span('b4', img('guest'))],

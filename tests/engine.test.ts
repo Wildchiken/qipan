@@ -34,7 +34,7 @@ describe('AI 基本功', () => {
 
   it('能成五就成五（中级以上必然，初级也不会漏）', () => {
     // 白刚下完，轮到黑
-    for (const level of [2, 3, 4, 5]) {
+    for (const level of [2, 3, 4, 5, 6]) {
       const e = engineAt(blackFour);
       const m = e.choose(BLACK, LEVELS[level - 1], mulberry32(level));
       expect([at(4, 7), at(9, 7)]).toContain(m);
@@ -47,7 +47,7 @@ describe('AI 基本功', () => {
       [5, 6, 7, 8].map((x) => at(x, 7)),
       [at(4, 7), at(0, 0), at(14, 0)],
     );
-    for (const level of [3, 4, 5]) {
+    for (const level of [3, 4, 5, 6]) {
       const e = engineAt(moves);
       expect(e.choose(WHITE, LEVELS[level - 1], mulberry32(level))).toBe(at(9, 7));
     }
@@ -56,7 +56,7 @@ describe('AI 基本功', () => {
   it('对方活三要从里侧挡住，挡完对方不再有活四点', () => {
     // 黑：(5,7)(6,7)(7,7) 两头都空；轮到白
     const moves = interleave([5, 6, 7].map((x) => at(x, 7)), [at(0, 0), at(14, 14)]);
-    for (const level of [3, 4, 5]) {
+    for (const level of [3, 4, 5, 6]) {
       const e = engineAt(moves);
       const m = e.choose(WHITE, LEVELS[level - 1], mulberry32(level));
       expect([at(4, 7), at(8, 7)]).toContain(m);
@@ -72,7 +72,7 @@ describe('AI 基本功', () => {
     const moves = interleave(blacks, whites);
     expect(colorOfMove(moves.length)).toBe(BLACK);
     expect(engineAt(moves).findVcf(BLACK)).toBe(at(7, 7));
-    for (const level of [3, 4, 5]) {
+    for (const level of [3, 4, 5, 6]) {
       expect(engineAt(moves).choose(BLACK, LEVELS[level - 1], mulberry32(level))).toBe(at(7, 7));
     }
   });
@@ -92,7 +92,7 @@ describe('AI 基本功', () => {
     const played = [...moves];
     for (let i = 0; i < 10; i++) {
       const c = colorOfMove(played.length);
-      played.push(engineAt(played).choose(c, LEVELS[4], mulberry32(i)));
+      played.push(engineAt(played).choose(c, LEVELS[5], mulberry32(i)));
       const r = replay(played).result;
       if (r) {
         expect(r.winner).toBe(BLACK);
@@ -131,9 +131,9 @@ describe('AI 基本功', () => {
 
   it('开局：执黑下天元，执白贴着下', () => {
     const e = new Engine(SIZE);
-    expect(e.choose(BLACK, LEVELS[4])).toBe(at(7, 7));
+    expect(e.choose(BLACK, LEVELS[5])).toBe(at(7, 7));
     e.setPosition([at(7, 7)]);
-    const m = e.choose(WHITE, LEVELS[4], mulberry32(1));
+    const m = e.choose(WHITE, LEVELS[5], mulberry32(1));
     const [x, y] = [m % SIZE, Math.floor(m / SIZE)];
     expect(Math.max(Math.abs(x - 7), Math.abs(y - 7))).toBe(1);
   });

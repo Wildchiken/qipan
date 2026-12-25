@@ -9,7 +9,7 @@ it('提前取的字体都在', () => {
 
 it('首页的画文件都在，只属于一种棋的画都真的用到', () => {
   const code = readFileSync('src/ui/picture.ts', 'utf8');
-  const used = [...code.matchAll(/img\('([\w-]+)'\)/g), ...code.matchAll(/src: '\/ink\/home\/([\w-]+)\.webp'/g)].map((x) => x[1]);
+  const used = [...code.matchAll(/(?:img|sea)\('([\w-]+)'/g), ...code.matchAll(/src: '\/ink\/home\/([\w-]+)\.webp'/g)].map((x) => x[1]);
   expect(used.length).toBeGreaterThan(10);
   for (const n of used) expect(existsSync(`public/ink/home/${n}.webp`), n).toBe(true);
   const table = /const ONLY[^=]*= \{([^}]+)\}/.exec(code)![1];

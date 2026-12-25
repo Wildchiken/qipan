@@ -11,6 +11,7 @@ import type { ActionDef } from './game-screen.ts';
 const ICONS: Record<string, IconName> = {
   again: 'again',
   rematch: 'again',
+  'call-friend': 'share',
   analysis: 'analysis',
   review: 'records',
   share: 'share',

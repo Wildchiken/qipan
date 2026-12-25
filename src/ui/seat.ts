@@ -14,10 +14,13 @@ export function hillAt(W: number, H: number): { y: number; w: number; h: number 
   return H < 700 ? { y: 58, w: W, h: H * 0.49 } : { y: Math.max(H * 0.055, 48), w: W, h: H * 0.55 };
 }
 
-/** 山脊上的一点：v 从 0（入门）到 4（大师），返回在山图里的比例 */
+/** 电脑一共几级：山脊上有几处落脚点就是几级 */
+export const LEVEL_COUNT = HOME.wide.stops.length;
+
+/** 山脊上的一点：v 从 0（第一级）到 LEVEL_COUNT − 1（山顶），返回在山图里的比例 */
 export function ridge(v: number, wide: boolean): [number, number] {
   const s = wide ? HOME.wide.stops : HOME.tall.stops;
-  const i = Math.max(0, Math.min(3, Math.floor(v)));
+  const i = Math.max(0, Math.min(LEVEL_COUNT - 2, Math.floor(v)));
   const t = v - i;
   return [s[i][0] + (s[i + 1][0] - s[i][0]) * t, s[i][1] + (s[i + 1][1] - s[i][1]) * t];
 }
@@ -41,7 +44,7 @@ function read(key: string): Record<string, unknown> {
   }
 }
 
-/** 打开首页会看到什么：哪种棋、第几级（0–4）、执白吗、深色吗。直接读存档，不带上整个对局的代码 */
+/** 打开首页会看到什么：哪种棋、第几级（从 0 起）、执白吗、深色吗。直接读存档，不带上整个对局的代码 */
 export function savedLook(): { go: boolean; v: number; white: boolean; dark: boolean } {
   let go = false;
   try {
@@ -54,7 +57,7 @@ export function savedLook(): { go: boolean; v: number; white: boolean; dark: boo
   const { theme } = read('qipan.settings');
   return {
     go,
-    v: Number.isInteger(level) && level >= 1 && level <= 5 ? level - 1 : 0,
+    v: Number.isInteger(level) && level >= 1 && level <= LEVEL_COUNT ? level - 1 : 0,
     white: !go && s.color === 'white',
     dark: theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches),
   };

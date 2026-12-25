@@ -49,3 +49,17 @@ export function s<K extends keyof SVGElementTagNameMap>(
 
 /** 触屏设备（手指点不准，默认开启落子确认） */
 export const isCoarsePointer = (): boolean => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
+/** 复制一段字；浏览器不给剪贴板时用老办法 */
+export async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const box = h('textarea', { style: 'position:fixed;opacity:0' });
+    box.value = text;
+    document.body.append(box);
+    box.select();
+    document.execCommand?.('copy');
+    box.remove();
+  }
+}

@@ -24,11 +24,11 @@ import type { ColorChoice } from './ai-mode.ts';
 import { delay, type Navigate, type Screen } from './types.ts';
 import { ensureNickname } from '../ui/name-sheet.ts';
 import { settings } from '../store/settings.ts';
-import { saveRecord } from '../store/records.ts';
+import { listRecords, saveRecord } from '../store/records.ts';
 import { finishedGameActions } from './game-source.ts';
 import { durationText } from './format.ts';
 import { playerId, randomId, saveRating } from '../store/player.ts';
-import { h } from '../ui/dom.ts';
+import { copyText, h } from '../ui/dom.ts';
 import { SIZE } from '../game/rules.ts';
 import { KOMI, PASS, groupAt, countArea, isFull, isLegal, type GoCfg } from '../go/rules.ts';
 import { GoTimeline, ghostHint, goGameTitle, goWinText, marginText, takeStampText } from '../go/view.ts';
@@ -98,10 +98,13 @@ export class OnlineMode implements Screen {
   private disposed = false;
   /** 每一盘第一次看到它在进行中的时间（算用时） */
   private readonly gameStart = new Map<number, number>();
+  private readonly gameEnd = new Map<number, number>();
   private readonly saved = new Set<number>();
   /** 快捷短语气泡 */
   private readonly bubbles: Partial<Record<Seat, { text: string; timer: number }>> = {};
   private saidAt = 0;
+  /** 已经把链接再发给走掉的朋友 */
+  private called: '' | 'copied' | 'sent' = '';
   /** 禁手点缓存（同一局面不重复算） */
   private bannedKey = '';
   private bannedCache: number[] = [];
@@ -246,6 +249,8 @@ export class OnlineMode implements Screen {
       }
       if (msg.t === 'state') {
         this.view = msg as RoomView;
+        const me = this.mySeat;
+        if (me && this.view.online[otherSeat(me)]) this.called = '';
         const go = this.view.cfg.go;
         if (go && !this.goTl) this.goTl = new GoTimeline(go.size);
         this.useBoard(go?.size ?? SIZE);
@@ -304,12 +309,16 @@ export class OnlineMode implements Screen {
 
   /** 记开局时间；一盘结束时存进对局记录（只存自己下的，观战和取消的不存） */
   private track(v: RoomView): void {
-    if (!this.gameStart.has(v.game)) this.gameStart.set(v.game, Date.now());
+    // 进来时已经下完的，不知道是什么时候开始的
+    if (!this.gameStart.has(v.game) && v.status !== 'ended') this.gameStart.set(v.game, Date.now());
+    if (v.status === 'ended' && !this.gameEnd.has(v.game)) this.gameEnd.set(v.game, Date.now());
     const seat = this.mySeat;
     const mine = seat && v.ratings?.[seat];
     if (mine) saveRating({ r: mine.r, n: mine.n });
     if (v.status !== 'ended' || !v.result || !seat || this.saved.has(v.game) || v.result.reason === 'aborted') return;
     this.saved.add(v.game);
+    // 下完后又进来的：早就存过了，别把当时的时间冲掉
+    if (!this.gameStart.has(v.game) && listRecords().some((r) => r.id === `${this.roomId}-${v.game}`)) return;
     const opp = otherSeat(seat);
     saveRecord({
       id: `${this.roomId}-${v.game}`,
@@ -334,6 +343,32 @@ export class OnlineMode implements Screen {
     if (this.ws?.readyState !== WebSocket.OPEN) return;
     this.ws.send(JSON.stringify(msg));
     this.pulse?.check();
+  }
+
+  /** 请对方答应一件事：先在自己这边写上，不等服务器回话 */
+  private request(kind: 'undo' | 'draw' | 'rematch'): void {
+    const v = this.view;
+    const seat = this.mySeat;
+    if (!v || !seat || this.conn !== 'open') return;
+    if (kind !== 'rematch') this.view = { ...v, [kind]: v[kind] === seat ? null : seat };
+    else if (!v.rematch[otherSeat(seat)]) this.view = { ...v, rematch: { ...v.rematch, [seat]: true } };
+    this.send({ t: kind });
+    this.render();
+  }
+
+  /** 把这个房间的链接再发给朋友：手机弹系统分享，别的复制 */
+  private callFriend(): void {
+    const url = this.shareUrl;
+    const v = this.view;
+    const seat = this.mySeat;
+    // 下完了的：顺便记下想再来一局，他一进来就看到
+    if (v?.status === 'ended' && seat && !v.rematch[seat]) this.request('rematch');
+    const said = (how: 'copied' | 'sent') => {
+      this.called = how;
+      this.render();
+    };
+    if (typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches) return void navigator.share({ title: t('siteName'), text: t('shareText'), url }).then(() => said('sent'), () => undefined);
+    void copyText(url).then(() => said('copied'));
   }
 
   private get mySeat(): Seat | null {
@@ -437,6 +472,14 @@ export class OnlineMode implements Screen {
     this.render();
   }
 
+  private get calledKey(): Key {
+    return this.called === 'sent' ? 'friendSent' : 'friendCopied';
+  }
+
+  private callAction(): ActionDef {
+    return { id: 'call-friend', label: t(this.called ? 'callAgain' : 'callFriend'), primary: true, icon: 'share', onClick: () => this.callFriend() };
+  }
+
   /** Swap2 轮到我做选择时的选项 */
   private openingChoices(v: RoomView, seat: Seat): GameViewModel['choices'] {
     if (v.actor !== seat || (v.opening !== 'choose' && v.opening !== 'choose2')) return null;
@@ -505,7 +548,7 @@ export class OnlineMode implements Screen {
     sub += ` · ${t('movesCount', { n: moves })}`;
     if (seat) {
       const t0 = this.gameStart.get(v.game);
-      if (t0 && this.saved.has(v.game)) sub += ` · ${t('timeUsed', { t: durationText(Date.now() - t0) })}`;
+      if (t0 && this.saved.has(v.game)) sub += ` · ${t('timeUsed', { t: durationText((this.gameEnd.get(v.game) ?? Date.now()) - t0) })}`;
       const rt = v.ratings?.[seat];
       if (rt?.d !== undefined) sub += ` · ${t('ratingChange', { r: rt.r, d: rt.d >= 0 ? `+${rt.d}` : String(rt.d) })}`;
     }
@@ -597,7 +640,7 @@ export class OnlineMode implements Screen {
       if (v.undo) {
         notice =
           v.undo === seat
-            ? { text: t('undoRequested') }
+            ? { text: t(v.online[opp] ? 'undoRequested' : 'askedAway'), actions: [{ id: 'undo-back', label: t('takeBack'), onClick: () => this.request('undo') }] }
             : {
                 text: t('undoAsked'),
                 actions: [
@@ -608,7 +651,7 @@ export class OnlineMode implements Screen {
       } else if (v.draw) {
         notice =
           v.draw === seat
-            ? { text: t('drawOffered') }
+            ? { text: t(v.online[opp] ? 'drawOffered' : 'askedAway'), actions: [{ id: 'draw-back', label: t('takeBack'), onClick: () => this.request('draw') }] }
             : {
                 text: t('drawAsked'),
                 actions: [
@@ -638,29 +681,27 @@ export class OnlineMode implements Screen {
         const left = Math.max(0, Math.ceil((awayMs - (Date.now() - this.receivedAt)) / 1000));
         notice = { text: t('awayCountdown', { s: left }) };
       } else if (v.seated[opp] && !v.online[opp]) {
-        notice = { text: t('opponentOffline') };
+        notice = this.isMatch ? { text: t('opponentOffline') } : { text: t(this.called ? this.calledKey : 'opponentOffline'), actions: [this.callAction()] };
       } else if (full && v.actor === seat && moves[moves.length - 1] === PASS) {
         notice = { text: t('goOtherPassed') };
       }
     } else if (v && seat && v.status === 'ended' && v.result?.reason !== 'aborted') {
-      if (v.rematch[seat]) notice = { text: t('rematchOffered') };
-      else if (v.rematch[otherSeat(seat)]) {
-        notice = {
-          text: t('rematchAsked'),
-          actions: [{ id: 'accept-rematch', label: t('accept'), primary: true, onClick: () => this.send({ t: 'rematch' }) }],
-        };
-      }
+      if (!v.online[otherSeat(seat)]) notice = { text: t(this.isMatch ? 'matchLeft' : this.called ? this.calledKey : 'friendLeft') };
+      else if (!v.rematch[seat] && v.rematch[otherSeat(seat)]) notice = { text: t('rematchAsked') };
     }
     if (v && v.spectators > 0 && !notice && !choices) notice = { text: t('spectators', { n: v.spectators }) };
 
     const r = v?.result ?? null;
     const rt = v && r ? this.resultTexts(v, seat) : null;
 
+    // 断线时发不出去的按钮都灰着，不让人白点
+    const offline = this.conn !== 'open';
     const actions: ActionDef[] = [];
     const resign: ActionDef = {
       id: 'resign',
       label: t('resign'),
       icon: 'resign',
+      disabled: offline,
       onClick: () => this.screen.ask(t('confirmResign'), t('resign'), () => this.send({ t: 'resign' })),
     };
     if (seat && v?.scoring) actions.push(resign);
@@ -670,8 +711,8 @@ export class OnlineMode implements Screen {
           id: 'undo',
           label: t('requestUndo'),
           icon: 'undo',
-          onClick: () => this.send({ t: 'undo' }),
-          disabled: !!v.undo || !!v.opening || !moves.some((_, i) => colorOfMove(i) === seatColor(seat)),
+          onClick: () => this.request('undo'),
+          disabled: offline || !!v.undo || !!v.opening || !moves.some((_, i) => colorOfMove(i) === seatColor(seat)),
         });
       }
       if (full) actions.push({ id: 'pass', label: t('goPass'), icon: 'pass', onClick: () => this.pass(), disabled: !this.canMove() });
@@ -681,16 +722,21 @@ export class OnlineMode implements Screen {
           id: 'draw',
           label: t('offerDraw'),
           icon: 'draw',
-          onClick: () => this.screen.ask(t('drawConfirm'), t('offerDraw'), () => this.send({ t: 'draw' })),
-          disabled: !!v.draw || !!v.opening,
+          onClick: () => this.screen.ask(t('drawConfirm'), t('offerDraw'), () => this.request('draw')),
+          disabled: offline || !!v.draw || !!v.opening,
         },
         resign,
       );
     }
     const endActions: ActionDef[] = [];
     const aborted = r?.reason === 'aborted';
-    if (seat && v && !aborted && !v.rematch[seat]) {
-      endActions.push({ id: 'rematch', label: t('rematch'), primary: true, onClick: () => this.send({ t: 'rematch' }) });
+    // 最该点的那一笔，写的就是现在的情形：再来一局、等对方同意、同意、叫朋友回来
+    if (seat && v && !aborted) {
+      const opp = otherSeat(seat);
+      if (v.online[opp]) {
+        const label = t(v.rematch[seat] ? 'rematchWait' : v.rematch[opp] ? 'rematchYes' : 'rematch');
+        endActions.push({ id: 'rematch', label, primary: true, disabled: v.rematch[seat] || offline, onClick: () => this.request('rematch') });
+      } else if (!this.isMatch) endActions.push({ ...this.callAction(), primary: true, disabled: offline });
     }
     if (seat && v && this.saved.has(v.game)) {
       const fin = finishedGameActions(`${this.roomId}-${v.game}`, () => this.el, this.nav);
@@ -701,7 +747,9 @@ export class OnlineMode implements Screen {
     }
     if (v?.cfg.kind === 'match') {
       const tc = v.cfg.tc ?? 'none';
-      endActions.push({ id: 'match-again', label: t('quickMatch'), primary: endActions.length === 0, onClick: () => this.nav(`/match?tc=${encodeURIComponent(tc)}`) });
+      const left = !!seat && !aborted && !v.online[otherSeat(seat)];
+      if (left) for (const a of endActions) a.primary = false;
+      endActions.push({ id: 'match-again', label: t('quickMatch'), primary: left || endActions.length === 0, onClick: () => this.nav(`/match?tc=${encodeURIComponent(tc)}`) });
     }
     endActions.push({ id: 'home', label: t('home'), onClick: () => this.nav(this.homePath) });
 

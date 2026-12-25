@@ -274,18 +274,19 @@
   opacity: 0.5;
 }
 
-.world .a2 img {
+.world .a2 :is(img, canvas) {
   transform: scaleX(-1);
 }
 
 .world .bob {
   position: relative;
   display: block;
+  aspect-ratio: 3 / 2;
   transform-origin: 50% 66%;
   animation: bob 5.2s ease-in-out infinite alternate;
 }
 
-.world .a2 .bob {
+.world .a2 :is(.bob, .sea) {
   animation-duration: 6.6s;
   animation-delay: -2s;
 }
@@ -298,6 +299,38 @@
 
 .world .a2 .bob .pst {
   left: 16.5%;
+}
+
+/* 倒影和船照着水面对称：一个往上，一个往下 */
+.world .sea {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 66%;
+  animation: bob-under 5.2s ease-in-out infinite alternate;
+}
+
+.world .sea :is(img, canvas) {
+  position: absolute;
+  left: 0;
+  top: 63.1%;
+  width: 100%;
+}
+
+.world .sea img {
+  visibility: hidden;
+}
+
+:root[data-theme='dark'] .world canvas {
+  filter: invert(1);
+}
+
+@keyframes bob-under {
+  from {
+    transform: translateY(1.1%) rotate(1.1deg);
+  }
+  to {
+    transform: translateY(-1.1%) rotate(-1.2deg);
+  }
 }
 
 @keyframes bob {
@@ -686,7 +719,7 @@
 
 /* ---------- 山和字 ---------- */
 
-/* 山脊整条都能点；字和点只是标出五级在哪 */
+/* 山脊整条都能点；字和点只是标出每一级在哪 */
 .world .ridge {
   inset: 0;
   pointer-events: none;
@@ -1008,12 +1041,12 @@
     margin: 0;
   }
 
-  /* 平时只标两头和现在这一级；按住棋子时五级都出来 */
+  /* 平时只标两头和现在这一级；按住棋子时都出来 */
   .world .ridge .level {
     transition: opacity 0.25s;
   }
 
-  .world:not(:has(.ridge-stone.held)) .ridge .lane:not(:nth-last-child(1), :nth-last-child(5)) .level:not([aria-checked='true'], .close, :focus-visible) {
+  .world:not(:has(.ridge-stone.held)) .ridge .lane:not(:nth-last-child(1), :nth-last-child(6)) .level:not([aria-checked='true'], .close, :focus-visible) {
     opacity: 0;
   }
 }
@@ -1291,7 +1324,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .world .bob,
+  .world :is(.bob, .sea),
   .here .b3 {
     animation: none;
   }

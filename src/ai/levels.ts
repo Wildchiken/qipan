@@ -1,5 +1,5 @@
-// 五档难度。前两档是"看一步、会犯错"的贪心走法，给新手赢的机会；
-// 后三档是 alpha-beta 搜索。中级、高级像人一样偶尔走神（slip），大师每一手都认真算。
+// 六档难度。前两档是"看一步、会犯错"的贪心走法，给新手赢的机会；
+// 后四档是 alpha-beta 搜索。中级、高级、大师像人一样偶尔走神（slip），越往上越少；宗师每一手都算到底。
 // 各档的强弱是用四种水平的模拟玩家量出来的：node scripts/level-check.ts，数字见 docs/开发说明.md。
 
 export interface LevelConfig {
@@ -94,8 +94,23 @@ export const LEVELS: readonly LevelConfig[] = [
     slipBlock3: 0.15,
     minDelayMs: 250,
   },
+  // 算得比高级深、几乎不走神，一盘里大约有一次机会：能赢，但要抓得住
   {
     level: 5,
+    mode: 'search',
+    depth: 6,
+    width: 12,
+    timeMs: 1500,
+    vcf: 10,
+    vcfNodes: 10000,
+    safety: true,
+    safetyTries: 6,
+    slip: 0.08,
+    slipBlock3: 0,
+    minDelayMs: 200,
+  },
+  {
+    level: 6,
     mode: 'search',
     depth: 10,
     width: 13,
@@ -108,7 +123,7 @@ export const LEVELS: readonly LevelConfig[] = [
   },
 ];
 
-/** 不是给人挑的档：每一手都算到底、不走神，又比大师快。给"提示"、做题的防守方和出题用 */
+/** 不是给人挑的档：每一手都算到底、不走神，又比宗师快。给"提示"、做题的防守方和出题用 */
 export const STEADY: LevelConfig = { level: 4, mode: 'search', depth: 6, width: 11, timeMs: 1200, vcf: 12, vcfNodes: 6000, safety: true, safetyTries: 6, minDelayMs: 0 };
 
 export const HINT_LEVEL: LevelConfig = { ...STEADY, timeMs: 1000 };

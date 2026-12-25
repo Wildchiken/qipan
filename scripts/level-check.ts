@@ -2,7 +2,7 @@ import { levelConfig } from '../src/ai/levels.ts';
 import { replay } from '../src/game/rules.ts';
 import { Engine, F_FIVE, F_WIN, F_43, F_33, F_FOUR, mulberry32 } from '../src/ai/engine.ts';
 // 用四种水平的模拟玩家和五子棋每一档下，量难度合不合适。模拟玩家会看漏、会走神，和电脑的选点方法无关。
-// 用法：node scripts/level-check.ts [每格盘数，默认 60]（大师每格只下 6 盘，慢）
+// 用法：node scripts/level-check.ts [每格盘数，默认 60] [只量哪种玩家，可以四个同时开]（宗师每格只下 6 盘，慢）
 //
 // 看得见的概率：own5 自己能连五；b4 挡冲四；b3 挡活三；my43 自己的双杀；op43 对方的双杀点；vcf 算连续冲四的深度；noise 选点的随意程度
 const P = {
@@ -41,11 +41,12 @@ const games = Number(process.argv[2]) || 60;
 const rng = mulberry32(20261225);
 const engine = new Engine(15);
 const eyes = new Engine(15);
-console.log('玩家赢的比例（双方轮流执黑）\n| | 1 档 | 2 档 | 3 档 | 4 档 | 5 档 |\n|---|---|---|---|---|---|');
+console.log('玩家赢的比例（双方轮流执黑）\n| | 1 档 | 2 档 | 3 档 | 4 档 | 5 档 | 6 档 |\n|---|---|---|---|---|---|---|');
 for (const who of Object.keys(P) as Who[]) {
+  if (process.argv[3] && who !== process.argv[3]) continue;
   const row: string[] = [];
-  for (let level = 1; level <= 5; level++) {
-    const n = level === 5 ? 6 : games;
+  for (let level = 1; level <= 6; level++) {
+    const n = level === 6 ? 6 : games;
     let won = 0;
     for (let k = 0; k < n; k++) {
       const moves: number[] = [];

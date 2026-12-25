@@ -1346,3 +1346,18 @@
     transform: translateY(-2px);
   }
 }
+
+/* 山那一页按钮上面的一句：对方想再来一局、对方走了 */
+.fin-text .fin-note {
+  margin-top: 14px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.fin-text .fin-note + .fin-acts .deeds {
+  margin-top: 8px;
+}
+
+.stroke-btn:disabled {
+  opacity: 0.45;
+}

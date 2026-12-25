@@ -40,7 +40,7 @@ interface SavedGame {
 export function loadAISettings(): AISettings {
   const s = readJSON<AISettings>(SETTINGS_KEY);
   return {
-    level: s && s.level >= 1 && s.level <= 5 ? s.level : 1,
+    level: s && s.level >= 1 && s.level <= LEVELS.length ? s.level : 1,
     color: s && ['black', 'white', 'random'].includes(s.color) ? s.color : 'black',
   };
 }

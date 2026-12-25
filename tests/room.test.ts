@@ -76,6 +76,18 @@ describe('房间：自由规则', () => {
     expect(apply(timed, A, { t: 'undo' }, 0)).toBe(false);
   });
 
+  it('悔棋、求和提了以后，对方没回之前可以收回', () => {
+    const s = friendRoom();
+    play(s, at(7, 7));
+    for (const t of ['undo', 'draw'] as const) {
+      expect(apply(s, A, { t }, 0)).toBe(true);
+      expect(s[t]).toBe('black');
+      expect(apply(s, A, { t }, 0)).toBe(true);
+      expect(s[t]).toBeNull();
+    }
+    expect(s.moves).toHaveLength(1);
+  });
+
   it('求和：对方同意就和棋，不记比分', () => {
     const s = friendRoom();
     play(s, at(7, 7));

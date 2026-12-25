@@ -2,7 +2,7 @@
   <a href="https://shoutan.mostone.net">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/门面/zh/home-dark.jpg">
-      <img src="docs/门面/zh/home-light.jpg" alt="手谈的首页：一幅水墨山水，山脊上的五个落脚点是电脑的五档难度" width="100%">
+      <img src="docs/门面/zh/home-light.jpg" alt="手谈的首页：一幅水墨山水，山脊上的六个落脚点是电脑的六档难度" width="100%">
     </picture>
   </a>
 </p>
@@ -21,7 +21,7 @@
   <img src="docs/门面/zh/go.jpg" alt="围棋首页，深色" width="32%">
 </p>
 
-- **和电脑下**：五档难度，从会犯错的入门到大师；围棋有 9、13、19 路，用的是 KataGo。
+- **和电脑下**：六档难度，从会犯错的入门到几乎赢不了的宗师；围棋有 9、13、19 路，用的是 KataGo。
 - **和人下**：发个链接约朋友，或者快速匹配一位陌生人。
 - **看懂一盘棋**：电脑逐手指出好棋和败着；也能导入棋谱，从任意一手试别的下法。
 - **从零学起**：十三课入门，四百多道题，每天一道新的。

@@ -246,9 +246,8 @@ export class GameScreen {
       size: this.size,
       board: this.board.el,
       title: vm.resultText ?? '',
-      sub: [vm.resultSub, vm.record].filter(Boolean).join(getLang() === 'zh' ? '，' : ' · '),
+      ...this.finaleWords(vm),
       lost: vm.perspective !== undefined && vm.result!.winner !== vm.perspective,
-      actions: (vm.endActions ?? []).filter((a) => a.id !== 'delete'),
       from,
       total: vm.moves.length,
       onWalk: (n) => this.showMove(n),
@@ -262,6 +261,14 @@ export class GameScreen {
     this.el.append(f.el);
     this.el.classList.add('finishing');
     f.play();
+  }
+
+  private finaleWords(vm: GameViewModel): { sub: string; actions: ActionDef[]; note?: string } {
+    return {
+      sub: [vm.resultSub, vm.record].filter(Boolean).join(getLang() === 'zh' ? '，' : ' · '),
+      actions: (vm.endActions ?? []).filter((a) => a.id !== 'delete'),
+      note: vm.notice?.text,
+    };
   }
 
   /** 下完以后再看一次那座山；棋谱的群山里点开的一盘，直接停在山上 */
@@ -313,6 +320,10 @@ export class GameScreen {
       this.sawLive = true;
     }
     this.vm = vm;
+    if (this.finale) {
+      const w = this.finaleWords(vm);
+      this.finale.update(w.sub, w.actions, w.note);
+    }
     if (vm.result) this.asking = null;
     if (vm.moves.length !== this.reviewMoves) {
       this.reviewAt = null;

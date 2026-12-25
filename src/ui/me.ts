@@ -1,6 +1,7 @@
 // "我的"：昵称和本机设置。不注册，全部存在这台设备上。
 
 import { playStone } from './sound.ts';
+import { LEVELS } from '../ai/levels.ts';
 import { FULL_LEVELS } from '../go/katago/engine.ts';
 import { h } from './dom.ts';
 import { selectSeg } from './controls.ts';
@@ -188,7 +189,7 @@ export class MeScreen implements Screen {
   private levels(): HTMLElement | null {
     const recs = listRecords();
     const games: [AIGame, string, number, (l: number) => string][] = [
-      ['gomoku', t('gameGomoku'), 5, levelName],
+      ['gomoku', t('gameGomoku'), LEVELS.length, levelName],
       ['capture', t('goTitle'), 3, goLevelName],
       ['full', t('gameGo'), FULL_LEVELS.length, fullLevelName],
     ];

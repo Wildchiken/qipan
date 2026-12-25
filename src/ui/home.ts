@@ -1,4 +1,4 @@
-// 首页：一幅画。山是和电脑下：山脊上五处落脚点是电脑的五级，棋子停在哪一级就是哪一级，点山或点"和电脑下"开局；
+// 首页：一幅画。山是和电脑下：山脊上六处落脚点是电脑的六级，棋子停在哪一级就是哪一级，点山或点"和电脑下"开局；
 // 江上的船是快速匹配，亭子是约朋友，棋墩是同屏双人，水里的棋盘是 AI 分析（画在 src/ui/picture.ts）。
 // 点哪处就走近哪处：要先选几样的，在画旁边选（/?at=match、/?at=friend、/go/capture），不用选的直接进去。
 // 五子棋（/）和围棋（/go）是同一页，换棋种、走近、退回都不重建页面（main.ts 直接叫 turn）。
@@ -9,7 +9,7 @@ import { icon, type IconName } from './icons.ts';
 import { tabBar } from './tabbar.ts';
 import { goHome, segmented, store } from './controls.ts';
 import { isWide, ridgeAt } from './peak.ts';
-import { hillAt, stoneAt } from './seat.ts';
+import { LEVEL_COUNT, hillAt, stoneAt } from './seat.ts';
 import { Picture, pictureOf, type Place } from './picture.ts';
 import { listRecords } from '../store/records.ts';
 import { getLang, levelName, t, toggleLang } from '../i18n.ts';
@@ -34,6 +34,8 @@ const FRIEND_CFG_KEY = 'qipan.friend.cfg';
 const MATCH_TC_KEY = 'qipan.match.tc';
 /** 不用先选什么的几处：走到跟前就进去，走这么久 */
 const WALK_MS = 700;
+/** 山顶那一级是第几处 */
+const TOP = LEVEL_COUNT - 1;
 
 interface Unfinished {
   path: string;
@@ -81,7 +83,7 @@ export function homeKind(path: string): HomeKind | null {
   return path === '/' ? 'gomoku' : path === '/go' ? 'go' : path === '/go/capture' ? 'capture' : null;
 }
 
-/** 棋子停在山脊的第几处（0–4）：上次选的难度 */
+/** 棋子停在山脊的第几处（从 0 起）：上次选的难度 */
 export const savedSeat = (kind: HomeKind): number => (kind === 'gomoku' ? loadAISettings().level : loadGoSettings().fullLevel) - 1;
 
 export class HomeScreen implements Screen {
@@ -96,7 +98,7 @@ export class HomeScreen implements Screen {
 
   private readonly pic = new Picture(null, (p) => this.pick(p));
   private readonly stone = h('span', { class: 'st b ridge-stone wander', 'aria-hidden': 'true' });
-  private readonly levelBtns = [1, 2, 3, 4, 5].map((n) =>
+  private readonly levelBtns = Array.from({ length: LEVEL_COUNT }, (_, i) => i + 1).map((n) =>
     h('button', { type: 'button', class: 'level', role: 'radio', 'data-level': n, on: { click: () => this.setLevel(n), keydown: (e: KeyboardEvent) => this.levelKey(e, n) } }),
   );
   private readonly dots = this.levelBtns.map(() => h('i', { class: 'dot' }));
@@ -117,7 +119,7 @@ export class HomeScreen implements Screen {
   private beside: HTMLElement | null = null;
   readonly el = h('main', { class: 'page home' }, this.pic.el, this.away);
 
-  /** 棋子此刻在山脊的第几处（0 入门 – 4 大师） */
+  /** 棋子此刻在山脊的第几处（0 是山脚那一级） */
   private v = 0;
   private raf = 0;
   private walking = 0;
@@ -248,7 +250,7 @@ export class HomeScreen implements Screen {
     const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
     if (!d) return;
     e.preventDefault();
-    const next = clamp(n + d, 1, 5);
+    const next = clamp(n + d, 1, LEVEL_COUNT);
     this.setLevel(next);
     this.levelBtns[next - 1].focus();
   }
@@ -288,12 +290,12 @@ export class HomeScreen implements Screen {
     const nearest = (x: number, y: number): [number, number] => {
       let best = 0;
       let d = Infinity;
-      for (let i = -0.2; i <= 4.201; i += 0.04) {
-        const [a, b] = this.xy(clamp(i, -0.2, 4.2));
+      for (let i = -0.2; i <= TOP + 0.201; i += 0.04) {
+        const [a, b] = this.xy(clamp(i, -0.2, TOP + 0.2));
         const k = Math.hypot(x - a, y - b);
         if (k < d) [d, best] = [k, i];
       }
-      return [clamp(best, 0, 4), d];
+      return [clamp(best, 0, TOP), d];
     };
     const free = (e: PointerEvent) => !(e.target as Element).closest('button, .ridge-stone, .slope');
     const aim = (e: PointerEvent): number => {
@@ -588,10 +590,10 @@ export class HomeScreen implements Screen {
       at(this.lanes[i], 4, y + (wide ? -4 * u : en ? -6 : 4));
       this.lanes[i].style.width = `${Math.max(0, x - (wide ? 20 * u : 8) - 4)}px`;
     });
-    const p = [0, 1, 2, 3, 4].map((v) => this.xy(v));
+    const p = this.levelBtns.map((_, v) => this.xy(v));
     const g = wide ? 46 * u : 34;
     const foot = this.hill.y + this.hill.h * (wide ? 0.8 : 0.86);
-    const line = [...p.map(([x, y]) => [x + g, y + g]), [W, p[4][1] + g], [W, foot], [p[0][0] + g * 2, foot]];
+    const line = [...p.map(([x, y]) => [x + g, y + g]), [W, p[TOP][1] + g], [W, foot], [p[0][0] + g * 2, foot]];
     this.slope.style.clipPath = `polygon(${line.map(([x, y]) => `${x.toFixed(0)}px ${y.toFixed(0)}px`).join(', ')})`;
     // 英文标题长：往左让，不出右边
     const gx = Math.min(W * 0.74, en ? W - clamp(50 * u, 27, 62) * 6.8 - 12 : W);
