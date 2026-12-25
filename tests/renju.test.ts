@@ -102,4 +102,12 @@ describe('职业规则的复盘和棋谱链接', async () => {
     expect(old.rule).toBeUndefined();
     expect(old.result).toEqual({ winner: 0, reason: 'agreed' });
   });
+
+  it('和电脑下的职业规则没有摆子开局：链接里也记得住', () => {
+    const moves = [at(7, 7), at(8, 8), at(6, 7), at(5, 5)];
+    const g = decodeGame(encodeGame({ moves, result: { winner: 2, reason: 'resign' }, black: null, white: null, date: Date.now(), rule: 'renju', openEnd: 0 }))!;
+    expect(g.rule).toBe('renju');
+    expect(g.openEnd).toBe(0);
+    expect(g.result?.winner).toBe(2);
+  });
 });

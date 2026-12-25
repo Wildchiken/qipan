@@ -4,7 +4,7 @@
 //   [版本 1][结果][日期 2 字节][手数][每手 1 字节 …][黑方名字长度][名字 UTF-8][白方名字长度][名字]
 // 结果字节：
 //   低 2 位是胜方（0 未结束、1 黑、2 白、3 和棋），第 3 位表示认输（老链接只有这些）；
-//   第 4 位：职业规则；第 5 位：Swap2 加摆了两子（开局到第 5 手，否则到第 3 手）；
+//   第 4 位：职业规则（Swap2 开局）；只有第 5 位：职业规则、没有摆子开局（和电脑下）；两位都有：Swap2 加摆了两子（开局到第 5 手，否则到第 3 手）；
 //   第 6、7 位：别的结束方式（1 超时、2 断线、3 协议和棋）。
 // 日期是 2020-01-01 起的天数。一盘 60 手的棋大约 90 个字符。
 //
@@ -175,7 +175,7 @@ export function encodeGame(g: SharedGame): string {
   out[0] = g.go ? VERSION_GO : VERSION;
   const renju = !g.go && g.rule === 'renju';
   const other = r ? OTHER_ENDS.indexOf(r.reason) + 1 : 0;
-  out[1] = winner | (r?.reason === 'resign' ? 4 : 0) | (renju ? RENJU : 0) | (renju && (g.openEnd ?? 0) >= 5 ? PLACE2 : 0) | (other << 5);
+  out[1] = winner | (r?.reason === 'resign' ? 4 : 0) | (renju ? (g.openEnd === 0 ? PLACE2 : RENJU | ((g.openEnd ?? 0) >= 5 ? PLACE2 : 0)) : 0) | (other << 5);
   // 按本地日期记天数（不带时刻），解码时还原成那天中午，避免时区让日期差一天
   const d = new Date(g.date);
   const day = Math.max(0, Math.min(65535, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - EPOCH) / DAY)));
@@ -219,7 +219,7 @@ export function decodeGame(code: string): SharedGame | null {
   const { black, white } = names;
 
   const flag = bytes[1];
-  const rule: Rule = !go && flag & RENJU ? 'renju' : 'free';
+  const rule: Rule = !go && flag & (RENJU | PLACE2) ? 'renju' : 'free';
   let played: GameResult | null;
   try {
     if (go) {
@@ -242,7 +242,7 @@ export function decodeGame(code: string): SharedGame | null {
   if (go) out.go = go;
   if (rule === 'renju') {
     out.rule = rule;
-    out.openEnd = Math.min(moves.length, flag & PLACE2 ? 5 : 3);
+    out.openEnd = flag & RENJU ? Math.min(moves.length, flag & PLACE2 ? 5 : 3) : 0;
   }
   return out;
 }

@@ -38,14 +38,15 @@ export const RULES: Record<PuzzleGame, { title: Text; intro: Text; sections: Rul
       {
         title: { zh: '自由规则', en: 'Free rule' },
         body: [
-          { zh: '和电脑下、同屏双人、约朋友下默认用自由规则：没有任何限制，连成五子（或更多）就赢。', en: 'Playing the computer, pass-and-play and friend games use the free rule by default: no restrictions, five or more in a row wins.' },
+          { zh: '和电脑下、同屏双人、约朋友下默认用自由规则：没有任何限制，连成五子（或更多）就赢。和电脑下、约朋友下也可以换成职业规则。', en: 'Playing the computer, pass-and-play and friend games use the free rule by default: no restrictions, five or more in a row wins. Computer and friend games can also use the renju rule.' },
         ],
       },
       {
-        title: { zh: '职业规则（快速匹配）', en: 'Renju rule (quick match)' },
+        title: { zh: '职业规则（找真人下）', en: 'Renju rule (quick match)' },
         body: [
           { zh: '先手的黑棋优势很大，所以职业比赛给黑棋加了限制——"禁手"：黑棋不能一手同时做成两个活三（三三）、两个四（四四），也不能连成六颗以上（长连）。棋盘上会用 × 标出禁手点。白棋没有限制。', en: 'Moving first is a big advantage, so in serious play Black has "forbidden moves": no double open-three, no double four, and no line of six or more. Forbidden points are marked with ×. White has no restrictions.' },
-          { zh: '开局用 Swap2：一方先摆三颗子（两黑一白），另一方选执黑、执白，或者再摆两颗让对方选。这样谁也占不到开局的便宜。', en: 'The opening uses Swap2: one player places three stones (two black, one white); the other chooses Black, White, or places two more and lets the first player choose. Nobody gets a free advantage.' },
+          { zh: '禁手也能用来赢：白棋冲四时，黑棋要挡的那一点如果是禁手，黑棋就挡不了。和电脑下选职业规则，可以专门练这个，黑棋先下，没有别的开局规定。', en: 'Forbidden points can also win games: if the only point that blocks a white four is forbidden, Black cannot block it. Practice this by choosing Renju against the computer; Black simply moves first, with no special opening.' },
+          { zh: '找真人下时，开局用 Swap2：一方先摆三颗子（两黑一白），另一方选执黑、执白，或者再摆两颗让对方选。这样谁也占不到开局的便宜。', en: 'Against people, the opening uses Swap2: one player places three stones (two black, one white); the other chooses Black, White, or places two more and lets the first player choose. Nobody gets a free advantage.' },
         ],
       },
       {

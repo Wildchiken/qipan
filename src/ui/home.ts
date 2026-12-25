@@ -13,7 +13,7 @@ import { LEVEL_COUNT, hillAt, stoneAt } from './seat.ts';
 import { Picture, pictureOf, type Place } from './picture.ts';
 import { listRecords } from '../store/records.ts';
 import { getLang, levelName, t, toggleLang } from '../i18n.ts';
-import { replay, type Rule } from '../game/rules.ts';
+import { SIZE, replay, type Rule } from '../game/rules.ts';
 import { loadAISettings, saveAISettings, startNewAIGame, type AISettings, type ColorChoice } from '../modes/ai-mode.ts';
 import { startNewLocalGame } from '../modes/local-mode.ts';
 import { newRoomId } from '../modes/online-mode.ts';
@@ -44,9 +44,9 @@ interface Unfinished {
 
 /** 本机有没有没下完的对局（电脑优先，其次同屏） */
 function unfinishedGomoku(): Unfinished | null {
-  const ai = readJSON<{ moves: number[]; resigned: boolean; level: number }>('qipan.ai.game');
+  const ai = readJSON<{ moves: number[]; resigned: boolean; level: number; rule?: Rule }>('qipan.ai.game');
   try {
-    if (ai?.moves?.length && !ai.resigned && !replay(ai.moves).result) {
+    if (ai?.moves?.length && !ai.resigned && !replay(ai.moves, SIZE, ai.rule).result) {
       return {
         path: '/ai',
         n: ai.moves.length + 1,
@@ -111,8 +111,9 @@ export class HomeScreen implements Screen {
   private readonly startBtn = h('button', { type: 'button', class: 'home-start', 'data-action': 'start-ai', on: { click: () => this.start() } });
   private readonly levelText = h('span', { 'aria-hidden': 'true' });
   private readonly option = h('button', { type: 'button', class: 'pick', on: { click: () => this.nextOption() } });
+  private readonly ruleBtn = h('button', { type: 'button', class: 'pick', 'data-action': 'rule', on: { click: () => this.nextRule() } });
   private readonly more = h('div', { class: 'begin-more' });
-  private readonly begin = h('section', { class: 'begin' }, this.startBtn, h('div', { class: 'begin-row' }, this.levelText, this.option), this.more);
+  private readonly begin = h('section', { class: 'begin' }, this.startBtn, h('div', { class: 'begin-row' }, this.levelText, this.option, this.ruleBtn), this.more);
   private readonly lang = h('button', { type: 'button', class: 'lang', on: { click: toggleLang } });
   private readonly away = h('button', { type: 'button', class: 'icon-btn away', on: { click: () => this.retreat() } }, icon('back'));
   private bar: HTMLElement;
@@ -445,6 +446,22 @@ export class HomeScreen implements Screen {
           store(MATCH_TC_KEY, v);
         }),
         h('p', { class: 'setup-note', text: t('renjuNote') }),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'aside practice',
+            'data-action': 'practice',
+            on: {
+              click: () => {
+                this.setAI({ rule: 'renju' });
+                this.start();
+              },
+            },
+          },
+          t('practiceRenju'),
+          icon('arrow'),
+        ),
       ];
       return [t('quickMatch'), rows, { id: 'start-match', text: t('startMatch'), onClick: () => this.nav(`/match?tc=${encodeURIComponent(this.matchTc)}`, true) }];
     }
@@ -529,6 +546,12 @@ export class HomeScreen implements Screen {
     this.words();
   }
 
+  /** 五子棋：自由规则 ↔ 职业规则 */
+  private nextRule(): void {
+    this.setAI({ rule: this.ai.rule === 'renju' ? 'free' : 'renju' });
+    this.words();
+  }
+
   private words(): void {
     const zh = getLang() === 'zh';
     const go = this.kind !== 'gomoku';
@@ -555,8 +578,13 @@ export class HomeScreen implements Screen {
     this.option.title = go ? t('goBoardSize') : t('yourColor');
     if (go) this.option.replaceChildren(t('goSizeName', { n: this.go.fullSize }));
     else this.option.replaceChildren(...(color === 'random' ? [] : [h('i', { class: white ? 'pst w' : 'pst' })]), t(color === 'black' ? 'colorShortBlack' : white ? 'colorShortWhite' : 'colorShortRandom'));
+    const renju = !go && this.ai.rule === 'renju';
+    this.ruleBtn.hidden = go;
+    this.ruleBtn.title = t('ruleLabel');
+    this.ruleBtn.textContent = t(renju ? 'ruleRenju' : 'ruleFree');
     const aside = this.aside();
-    this.more.replaceChildren(...(aside ? [aside] : []), ...(go && this.needDownload ? [h('p', { class: 'home-note', text: t('goFirstDownload') })] : []));
+    const ban = renju ? h('button', { type: 'button', class: 'aside small', 'data-action': 'ban-rules', on: { click: () => this.nav('/rules/gomoku') } }, t('banShort'), icon('arrow')) : null;
+    this.more.replaceChildren(...(aside ? [aside] : []), ...(ban ? [ban] : []), ...(go && this.needDownload ? [h('p', { class: 'home-note', text: t('goFirstDownload') })] : []));
     this.pic.label('water', go ? 'capture' : 'match', t(go ? 'goPlayCapture' : 'homeMatch'), go ? t('goCaptureNote', { n: this.go.target }) : undefined);
     this.pic.label('friend', 'friend', t('homeFriend'));
     this.pic.label('local', 'local', t('playLocal'));
@@ -596,9 +624,9 @@ export class HomeScreen implements Screen {
     const line = [...p.map(([x, y]) => [x + g, y + g]), [W, p[TOP][1] + g], [W, foot], [p[0][0] + g * 2, foot]];
     this.slope.style.clipPath = `polygon(${line.map(([x, y]) => `${x.toFixed(0)}px ${y.toFixed(0)}px`).join(', ')})`;
     // 英文标题长：往左让，不出右边
-    const gx = Math.min(W * 0.74, en ? W - clamp(50 * u, 27, 62) * 6.8 - 12 : W);
+    const gx = Math.min(W * 0.74, en ? W - clamp(50 * u, 27, 62) * 6.8 - 12 : W, W - this.begin.offsetWidth - 14);
     // 横过来的手机矮：往上让一点，下面几行才放得下
-    const tall = clamp(50 * u, 27, 62) * 1.25 + fl * 3.2 + 12 + (this.kind !== 'gomoku' && this.needDownload ? 21 : 0);
+    const tall = clamp(50 * u, 27, 62) * 1.25 + fl * 3.2 + 20 + ((this.kind === 'gomoku' ? this.ai.rule === 'renju' : this.needDownload) ? 25 : 0);
     // 竖屏：「和电脑下」是一笔墨，靠右压在山脚，拇指正好够到
     const inkW = Math.min(252 * u, W * 0.66);
     set('--bw', `${inkW.toFixed(1)}px`);

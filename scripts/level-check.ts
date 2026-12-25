@@ -1,8 +1,8 @@
 import { levelConfig } from '../src/ai/levels.ts';
-import { replay } from '../src/game/rules.ts';
+import { SIZE, legalFor, replay, type Rule } from '../src/game/rules.ts';
 import { Engine, F_FIVE, F_WIN, F_43, F_33, F_FOUR, mulberry32 } from '../src/ai/engine.ts';
 // 用四种水平的模拟玩家和五子棋每一档下，量难度合不合适。模拟玩家会看漏、会走神，和电脑的选点方法无关。
-// 用法：node scripts/level-check.ts [每格盘数，默认 60] [只量哪种玩家，可以四个同时开]（宗师每格只下 6 盘，慢）
+// 用法：node scripts/level-check.ts [每格盘数，默认 60] [只量哪种玩家，可以四个同时开] [renju 按职业规则]（宗师每格只下 6 盘，慢）
 //
 // 看得见的概率：own5 自己能连五；b4 挡冲四；b3 挡活三；my43 自己的双杀；op43 对方的双杀点；vcf 算连续冲四的深度；noise 选点的随意程度
 const P = {
@@ -15,10 +15,11 @@ type Who = keyof typeof P;
 function human(e: any, moves: number[], who: Who, rng: () => number): number {
   const p = P[who], c = (moves.length % 2 === 0 ? 1 : 2) as 1 | 2, o = (3 - c) as 1 | 2;
   if (!moves.length) return 112;
-  e.setPosition(moves);
+  e.setPosition(moves, rule);
+  const now = replay(moves, SIZE, rule).board;
   const see = (x: number) => rng() < x, taken = new Set(moves);
   const pts: number[] = [];
-  for (let i = 0; i < 225; i++) if (!taken.has(i) && moves.some((m) => Math.max(Math.abs((m % 15) - (i % 15)), Math.abs(((m / 15) | 0) - ((i / 15) | 0))) <= 2)) pts.push(i);
+  for (let i = 0; i < 225; i++) if (!taken.has(i) && legalFor(now, i, c, rule) && moves.some((m) => Math.max(Math.abs((m % 15) - (i % 15)), Math.abs(((m / 15) | 0) - ((i / 15) | 0))) <= 2)) pts.push(i);
   const f = (i: number, k: 1 | 2) => e.flagsAt(i, k) as number;
   const g = (i: number, k: number) => e.pbase[k - 1][e.pad(i)] as number;
   const sc = (i: number) => (g(i, c) + p.def * g(i, o) + 8) * Math.exp((rng() - .5) * 2 * p.noise);
@@ -37,6 +38,7 @@ function human(e: any, moves: number[], who: Who, rng: () => number): number {
   return pick(pts);
 }
 
+const rule: Rule = process.argv[4] === 'renju' ? 'renju' : 'free';
 const games = Number(process.argv[2]) || 60;
 const rng = mulberry32(20261225);
 const engine = new Engine(15);
@@ -50,14 +52,14 @@ for (const who of Object.keys(P) as Who[]) {
     let won = 0;
     for (let k = 0; k < n; k++) {
       const moves: number[] = [];
-      let r = replay(moves).result;
+      let r = replay(moves, SIZE, rule).result;
       while (!r) {
         if (moves.length % 2 === k % 2) moves.push(human(eyes, moves, who, rng));
         else {
-          engine.setPosition(moves);
+          engine.setPosition(moves, rule);
           moves.push(engine.choose((moves.length % 2) + 1 as 1 | 2, levelConfig(level), rng));
         }
-        r = replay(moves).result;
+        r = replay(moves, SIZE, rule).result;
       }
       if (r.winner === (k % 2) + 1) won++;
     }

@@ -1,4 +1,4 @@
-// 五子棋 AI 引擎（自由规则）。
+// 五子棋 AI 引擎。自由规则和职业规则都会（职业规则：黑棋只认正好五子，不能下禁手）。
 //
 // 做法：
 // 1. 棋盘四周各补 4 格"墙"，取某点左右 4 格时不用判断越界。
@@ -9,12 +9,14 @@
 // 4. 搜索：negamax + alpha-beta + 置换表 + 迭代加深；对方冲四时只考虑必挡点并延伸；
 //    对方有活三时只考虑防守点和自己的冲四。高档位另外做 VCF（连续冲四）进攻
 //    和"走完后对方有没有 VCF"的安全检查。
+// 5. 职业规则：黑棋换一张看左右各 5 格的棋型表，长连、四四当场认出来；像三三的点先记着，
+//    真要下的时候再用 rules.ts 精确判定。白棋冲四、黑棋必须挡的那一点是禁手，就是白棋赢。
 
-import { SHAPE, S_FIVE, S_FOUR, S_OPEN_FOUR, S_OPEN_THREE } from './shapes.ts';
+import { SHAPE, S_BAN, S_FIVE, S_FOUR, S_OPEN_FOUR, S_OPEN_THREE, exactShapes } from './shapes.ts';
 import type { LevelConfig } from './levels.ts';
-import type { Color } from '../game/rules.ts';
+import { forbiddenAt, type Color, type Rule } from '../game/rules.ts';
 
-const PAD = 4;
+const PAD = 5;
 const EMPTY = 0;
 const WALL = 3;
 
@@ -25,6 +27,8 @@ export const F_FOUR = 4; // 下这里至少成一个四（冲四或活四）
 export const F_43 = 8; // 四三
 export const F_33 = 16; // 双活三
 export const F_THREE = 32; // 下这里成活三
+const F_BAN = 64; // 黑棋禁手：长连或四四
+const F_MAYBE = 128; // 像三三，要精确判定
 const B_FIVE = 0;
 const B_WIN = 1;
 const B_FOUR = 2;
@@ -33,7 +37,7 @@ const B_33 = 4;
 const FLAG_BITS = 6;
 
 // 各棋型在一个方向上的基础分（S_NONE..S_FIVE）
-const DIR_BASE = Int32Array.from([0, 3, 12, 70, 60, 700, 900, 6000, 20000]);
+const DIR_BASE = Int32Array.from([0, 3, 12, 70, 60, 700, 900, 6000, 20000, 0]);
 const P_FIVE = 10_000_000;
 const P_WIN = 1_000_000;
 const P_43 = 200_000;
@@ -88,6 +92,11 @@ export class Engine {
   private readonly dirs: Int32Array;
   private readonly board: Uint8Array;
   private readonly interior: Int32Array;
+  /** 不带边框的同一张棋盘，精确判定禁手用 */
+  private readonly flat: Uint8Array;
+  /** 职业规则：黑棋有禁手 */
+  private renju = false;
+  private exact: Uint8Array = SHAPE;
   private readonly shape: [Uint8Array, Uint8Array];
   private readonly pscore: [Int32Array, Int32Array];
   private readonly pbase: [Int32Array, Int32Array];
@@ -122,6 +131,7 @@ export class Engine {
     const interior: number[] = [];
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) interior.push((y + PAD) * W + x + PAD);
     this.interior = Int32Array.from(interior);
+    this.flat = new Uint8Array(size * size);
     this.shape = [new Uint8Array(W * W * 4), new Uint8Array(W * W * 4)];
     this.pscore = [new Int32Array(W * W), new Int32Array(W * W)];
     this.pbase = [new Int32Array(W * W), new Int32Array(W * W)];
@@ -153,6 +163,7 @@ export class Engine {
 
   reset(): void {
     for (const p of this.interior) this.board[p] = EMPTY;
+    this.flat.fill(EMPTY);
     this.history.length = 0;
     this.h1 = 0;
     this.h2 = 0;
@@ -175,16 +186,31 @@ export class Engine {
   }
 
   /** moves 是不带边框的下标（0..size*size-1），黑先 */
-  setPosition(moves: readonly number[]): void {
+  setPosition(moves: readonly number[], rule: Rule = 'free'): void {
+    this.setRule(rule);
     this.reset();
     moves.forEach((m, n) => this.place(this.pad(m), n % 2 === 0 ? 1 : 2));
   }
 
   /** 直接摆子（题目用）：黑白各一组，不按手顺 */
-  setStones(black: readonly number[], white: readonly number[]): void {
+  setStones(black: readonly number[], white: readonly number[], rule: Rule = 'free'): void {
+    this.setRule(rule);
     this.reset();
     for (const m of black) this.place(this.pad(m), 1);
     for (const m of white) this.place(this.pad(m), 2);
+  }
+
+  private setRule(rule: Rule): void {
+    this.renju = rule === 'renju';
+    if (this.renju) this.exact = exactShapes();
+  }
+
+  /** c 能不能下在空点 p：只有职业规则的黑棋有不能下的点 */
+  private legal(p: number, c: number): boolean {
+    if (!this.renju || c !== 1) return true;
+    const f = this.pflags[0][p];
+    if (f & F_BAN) return false;
+    return !(f & F_MAYBE) || !forbiddenAt(this.flat, this.unpad(p), this.size);
   }
 
   /** 在当前局面上落一子 / 撤回一子（题目页按步推进用） */
@@ -203,6 +229,15 @@ export class Engine {
   private calcShape(p: number, d: number, c: number): number {
     const b = this.board;
     const o = this.dirs[d];
+    if (this.renju && c === 1) {
+      let code = 0;
+      for (let k = 5; k >= -5; k--) {
+        if (k === 0) continue;
+        const v = b[p + k * o];
+        code = code * 3 + (v > 2 ? 2 : v);
+      }
+      return this.exact[code];
+    }
     let code = 0;
     let v = b[p - 4 * o];
     code += v === EMPTY ? 0 : v === c ? 1 : 2;
@@ -231,6 +266,7 @@ export class Engine {
       let openFours = 0;
       let fours = 0;
       let openThrees = 0;
+      let bans = 0;
       let base = 0;
       for (let d = 0; d < 4; d++) {
         const s = sh[at + d];
@@ -239,12 +275,17 @@ export class Engine {
         else if (s === S_OPEN_FOUR) openFours++;
         else if (s === S_FOUR) fours++;
         else if (s === S_OPEN_THREE) openThrees++;
+        else if (s === S_BAN) bans++;
       }
       let flags = 0;
       let score = base;
       if (fives) {
         flags |= F_FIVE;
         score = P_FIVE;
+      } else if (this.renju && ci === 0 && (bans || openFours + fours >= 2 || openThrees >= 2)) {
+        // 禁手（或很像禁手）：对黑棋没有价值，白棋也不用去防
+        flags = bans || openFours + fours >= 2 ? F_BAN : F_MAYBE;
+        openFours = fours = openThrees = base = score = 0;
       } else if (openFours || fours >= 2) {
         flags |= F_WIN;
         score += P_WIN;
@@ -285,9 +326,10 @@ export class Engine {
   }
 
   private refreshAround(p: number): void {
+    const far = this.renju ? 5 : 4;
     for (let d = 0; d < 4; d++) {
       const o = this.dirs[d];
-      for (let k = -4; k <= 4; k++) {
+      for (let k = -far; k <= far; k++) {
         if (k === 0) continue;
         const q = p + k * o;
         if (this.board[q] !== EMPTY) continue;
@@ -302,6 +344,7 @@ export class Engine {
   private place(p: number, c: number): void {
     this.removePoint(p);
     this.board[p] = c;
+    this.flat[this.unpad(p)] = c;
     const z = p * 2 + c - 1;
     this.h1 ^= this.zob1[z];
     this.h2 ^= this.zob2[z];
@@ -316,6 +359,7 @@ export class Engine {
     if (p === undefined) return;
     const c = this.board[p];
     this.board[p] = EMPTY;
+    this.flat[this.unpad(p)] = EMPTY;
     const z = p * 2 + c - 1;
     this.h1 ^= this.zob1[z];
     this.h2 ^= this.zob2[z];
@@ -364,12 +408,12 @@ export class Engine {
     return best;
   }
 
-  private anyEmpty(): number {
+  private anyEmpty(c: number): number {
     let best = -1;
     let bestDist = Infinity;
     const mid = (this.size - 1) / 2;
     for (const p of this.interior) {
-      if (this.board[p] !== EMPTY) continue;
+      if (this.board[p] !== EMPTY || !this.legal(p, c)) continue;
       const x = (p % this.W) - PAD;
       const y = Math.floor(p / this.W) - PAD;
       const dist = Math.abs(x - mid) + Math.abs(y - mid);
@@ -395,7 +439,7 @@ export class Engine {
     if (n === 1) return this.openingReply(rng);
     const slip = cfg.mode === 'search' && !!cfg.slip && rng() < cfg.slip;
     const p = cfg.mode === 'greedy' ? this.greedy(c, cfg, rng) : slip ? this.greedy(c, { ...SLIP, missBlock3: cfg.slipBlock3 ?? 0 }, rng) : this.search(c, cfg, rng);
-    return p >= 0 ? p : this.anyEmpty();
+    return p >= 0 ? p : this.anyEmpty(c);
   }
 
   /** 第二手：贴着对方第一子下，偏向中心 */
@@ -412,7 +456,7 @@ export class Engine {
       const diag = Math.abs(off) === W + 1 || Math.abs(off) === W - 1;
       opts.push({ p, w: (diag ? 1.2 : 1) / (1 + Math.abs(x - mid) + Math.abs(y - mid)) });
     }
-    if (!opts.length) return this.anyEmpty();
+    if (!opts.length) return this.anyEmpty(2);
     const total = opts.reduce((s, o) => s + o.w, 0);
     let r = rng() * total;
     for (const o of opts) {
@@ -434,11 +478,12 @@ export class Engine {
     const ci = c - 1;
     const oi = 2 - c;
     const ownFive = this.firstFive(ci);
-    const oppFive = this.firstFive(oi);
+    const block = this.firstFive(oi);
+    const oppFive = block >= 0 && this.legal(block, c) ? block : -1;
     if (ownFive >= 0 && rng() >= (cfg.missWin ?? 0)) return ownFive;
     if (oppFive >= 0 && rng() >= (cfg.missBlock4 ?? 0)) return oppFive;
 
-    let cands = this.candidates().filter((p) => p !== ownFive && p !== oppFive);
+    let cands = this.candidates().filter((p) => p !== ownFive && p !== oppFive && this.legal(p, c));
     if (this.cnt[oi][B_WIN] > 0 && rng() >= (cfg.missBlock3 ?? 0)) {
       const defend = cands.filter(
         (p) => this.pflags[ci][p] & (F_FOUR | F_FIVE) || this.pflags[oi][p] & (F_WIN | F_FOUR),
@@ -485,6 +530,7 @@ export class Engine {
     for (const p of this.interior) {
       if (this.board[p] !== EMPTY || this.near[p] === 0) continue;
       if (threat && !(mine[p] & (F_FOUR | F_FIVE)) && !(theirs[p] & (F_WIN | F_FOUR | F_FIVE))) continue;
+      if (!this.legal(p, c)) continue;
       this.scratch[p] = sc[p] + so[p] * 0.85;
       list.push(p);
     }
@@ -523,7 +569,9 @@ export class Engine {
     if (oc[B_FIVE] === 1) {
       if (ply >= MAX_PLY) return this.evaluate(c);
       // 必须挡：只有一个选择，不消耗深度
-      this.place(this.firstFive(oi), c);
+      const q = this.firstFive(oi);
+      if (!this.legal(q, c)) return -(WIN_SCORE - ply - 1);
+      this.place(q, c);
       const v = -this.negamax(depth, -beta, -alpha, o, ply + 1);
       this.unplace();
       return v;
@@ -545,7 +593,8 @@ export class Engine {
 
     const width = ply < 2 ? this.width : Math.max(6, this.width - 2);
     const moves = this.genMoves(c, width);
-    if (!moves.length) return 0;
+    // 对方有活三，能防的点全是禁手
+    if (!moves.length) return oc[B_WIN] > 0 ? -(WIN_SCORE - ply - 3) : 0;
     if (ttMove >= 0) {
       const at = moves.indexOf(ttMove);
       if (at > 0) {
@@ -586,7 +635,7 @@ export class Engine {
     const own = this.firstFive(ci);
     if (own >= 0) return own;
     const opp = this.firstFive(oi);
-    if (opp >= 0) return opp;
+    if (opp >= 0) return this.legal(opp, c) ? opp : (this.genMoves(c, 1)[0] ?? -1);
     const win = this.bestWithFlag(ci, F_WIN);
     if (win >= 0) return win;
     if ((cfg.vcf ?? 0) > 0) {
@@ -781,8 +830,7 @@ export class Engine {
   /**
    * 分析一个局面（轮到 c 走）：最佳点、局势分（c 的角度），以及实际下的那一手 played 的分。
    * 分数和搜索用的是同一把尺子：±WIN_SCORE 附近表示算出了胜负。
-   * banned：这一方不能下的点（职业规则黑棋的禁手），不会被推荐。
-   * 只在这一层排除；往下的搜索仍按自由规则估，是近似。
+   * banned：不要推荐的点（AI 分析找第二、第三手时排除前面的）。禁手不用传，按 setPosition 的规则自己避开。
    */
   analyzePosition(c: Color, playedIdx: number, timeMs = 300, maxDepth = 8, banned?: ReadonlySet<number>): PositionEval {
     const ci = c - 1;
@@ -884,9 +932,13 @@ export class Engine {
     if (this.cnt[oi][B_FIVE] > 0) ok = false;
     else if (this.cnt[ci][B_FIVE] >= 2) ok = true;
     else if (this.cnt[ci][B_FIVE] === 1) {
-      this.place(this.firstFive(ci), 3 - c);
-      ok = this.vcfFrom(c, 20, 30000) >= 0;
-      this.unplace();
+      const q = this.firstFive(ci);
+      if (!this.legal(q, 3 - c)) ok = true;
+      else {
+        this.place(q, 3 - c);
+        ok = this.vcfFrom(c, 20, 30000) >= 0;
+        this.unplace();
+      }
     }
     this.unplace();
     return ok;
@@ -937,9 +989,13 @@ export class Engine {
     if (this.cnt[oi][B_FIVE] > 0) ok = false;
     else if (this.cnt[ci][B_FIVE] >= 2) ok = true;
     else if (this.cnt[ci][B_FIVE] === 1) {
-      this.place(this.firstFive(ci), 3 - c);
-      ok = this.vcfRec(c, depth - 1) >= 0;
-      this.unplace();
+      const q = this.firstFive(ci);
+      if (!this.legal(q, 3 - c)) ok = true;
+      else {
+        this.place(q, 3 - c);
+        ok = this.vcfRec(c, depth - 1) >= 0;
+        this.unplace();
+      }
     }
     this.unplace();
     return ok;

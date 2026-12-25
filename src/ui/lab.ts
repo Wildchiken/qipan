@@ -476,7 +476,7 @@ export class LabScreen implements Screen {
           else this.render();
         };
         w.onerror = finish;
-        w.postMessage({ curve: l.plies, base: l.base });
+        w.postMessage({ curve: l.plies, base: l.base, rule: l.rule });
         this.curveWorker = w;
       }
       return;
@@ -693,7 +693,7 @@ export class LabScreen implements Screen {
       this.worker ??= new Worker(new URL('../lab/gomoku-worker.ts', import.meta.url), { type: 'module' });
       this.worker.onmessage = (e: MessageEvent<LabResult>) => on(e.data);
       this.worker.onerror = fail;
-      this.worker.postMessage({ plies: this.plies, c });
+      this.worker.postMessage({ plies: this.plies, c, rule: this.line?.rule });
     }
     this.render();
   }

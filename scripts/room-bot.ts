@@ -143,11 +143,11 @@ function onMessage(data: unknown): void {
       return;
     }
     const mine = colorOfMove(n);
-    engine.setPosition(v.moves);
+    engine.setPosition(v.moves, v.cfg.rule);
     let idx = engine.choose(mine, levelConfig(level));
     const board = replay(v.moves).board;
     if (idx < 0 || !legalFor(board, idx, mine, v.cfg.rule)) {
-      // 电脑想下的是禁手：换一个能下的点
+      // 没有好点：换一个能下的
       idx = board.findIndex((_, i) => legalFor(board, i, mine, v.cfg.rule));
     }
     if (idx >= 0) send({ t: 'move', idx, n });

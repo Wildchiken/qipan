@@ -4,7 +4,7 @@ import type { AIRequest } from '../ai/worker.ts';
 import { WorkerClient } from '../ai/worker-client.ts';
 import { LEVELS, levelConfig } from '../ai/levels.ts';
 import { levelName, t } from '../i18n.ts';
-import { BLACK, SIZE, WHITE, backTo, canPlay, coordName, colorOfMove, other, replay, type Color, type GameResult } from '../game/rules.ts';
+import { BLACK, SIZE, WHITE, backTo, coordName, colorOfMove, forbiddenPoints, legalFor, other, replay, type Color, type GameResult, type Rule } from '../game/rules.ts';
 import { newRecordId, saveRecord } from '../store/records.ts';
 import { finishedGameActions } from './game-source.ts';
 import { Coach, levelStep, recordLine, retryNotice, type Retry } from './coach.ts';
@@ -19,6 +19,8 @@ export type ColorChoice = 'black' | 'white' | 'random';
 export interface AISettings {
   level: number;
   color: ColorChoice;
+  /** 职业规则：黑棋有禁手，没有摆子开局 */
+  rule: Rule;
 }
 
 const SETTINGS_KEY = 'qipan.ai.settings';
@@ -29,6 +31,8 @@ interface SavedGame {
   level: number;
   human: Color;
   choice: ColorChoice;
+  /** 老存档没有，就是自由规则 */
+  rule?: Rule;
   moves: number[];
   resigned: boolean;
   retry?: Retry;
@@ -42,6 +46,7 @@ export function loadAISettings(): AISettings {
   return {
     level: s && s.level >= 1 && s.level <= LEVELS.length ? s.level : 1,
     color: s && ['black', 'white', 'random'].includes(s.color) ? s.color : 'black',
+    rule: s?.rule === 'renju' ? 'renju' : 'free',
   };
 }
 
@@ -60,7 +65,7 @@ export function startNewAIGame(settings: AISettings): void {
 export function keepOrNewAIGame(): void {
   const s = readJSON<SavedGame>(GAME_KEY);
   try {
-    if (s?.moves?.length && !s.resigned && !replay(s.moves).result) return;
+    if (s?.moves?.length && !s.resigned && !replay(s.moves, SIZE, s.rule).result) return;
   } catch {
     // 存档坏了就开新的
   }
@@ -80,6 +85,7 @@ export class AIMode implements Screen {
   private human: Color = BLACK;
   private level = 2;
   private choice: ColorChoice = 'black';
+  private rule: Rule = 'free';
   private thinking = false;
   private hinting = false;
   private hintMove = -1;
@@ -115,6 +121,7 @@ export class AIMode implements Screen {
       const s = loadAISettings();
       this.level = s.level;
       this.choice = s.color;
+      this.rule = s.rule;
       this.human = pickColor(s.color);
       this.save();
     }
@@ -124,9 +131,10 @@ export class AIMode implements Screen {
 
   private restore(saved: SavedGame): boolean {
     try {
-      const r = replay(saved.moves);
+      this.rule = saved.rule === 'renju' ? 'renju' : 'free';
+      const r = replay(saved.moves, SIZE, this.rule);
       this.moves = [...saved.moves];
-      this.level = Math.min(5, Math.max(1, saved.level));
+      this.level = Math.min(LEVELS.length, Math.max(1, saved.level));
       this.human = saved.human === WHITE ? WHITE : BLACK;
       this.choice = saved.choice ?? 'black';
       this.retry = saved.retry ?? null;
@@ -146,6 +154,7 @@ export class AIMode implements Screen {
       level: this.level,
       human: this.human,
       choice: this.choice,
+      rule: this.rule,
       moves: this.moves,
       resigned: this.result?.reason === 'resign',
       retry: this.retry ?? undefined,
@@ -169,7 +178,7 @@ export class AIMode implements Screen {
   }
 
   private play(idx: number): void {
-    if (!this.humanToMove() || !canPlay(stonesOf(this.moves), idx)) return;
+    if (!this.humanToMove() || !legalFor(replay(this.moves, SIZE, this.rule).board, idx, this.human, this.rule)) return;
     // 不等提示算完：直接让电脑应这一手
     if (this.hinting) this.stopThinking();
     this.hintMove = -1;
@@ -177,9 +186,23 @@ export class AIMode implements Screen {
     this.maybeThink();
   }
 
+  /** 黑棋现在的禁手点。执白的人也看得到：把黑棋逼到那儿就赢了 */
+  private banned(): number[] | null {
+    if (this.rule !== 'renju' || this.result) return null;
+    const key = this.moves.join('.');
+    if (key !== this.bannedKey) {
+      this.bannedKey = key;
+      this.bannedCache = forbiddenPoints(replay(this.moves, SIZE, this.rule).board);
+    }
+    return this.bannedCache;
+  }
+
+  private bannedKey = '';
+  private bannedCache: number[] = [];
+
   private push(idx: number): void {
     this.moves.push(idx);
-    this.result = replay(this.moves).result;
+    this.result = replay(this.moves, SIZE, this.rule).result;
     if (this.result) this.finish();
     this.save();
     this.render();
@@ -196,6 +219,7 @@ export class AIMode implements Screen {
       result: this.result,
       me: this.human,
       level: this.level,
+      ...(this.rule === 'renju' ? { rule: this.rule, openEnd: 0 } : {}),
       retry: this.retry ? true : undefined,
       startedAt: this.startedAt,
       endedAt: this.endedAt,
@@ -209,7 +233,7 @@ export class AIMode implements Screen {
     this.aiError = false;
     this.render();
     const t0 = performance.now();
-    const res = await this.ai.ask({ moves: this.moves, level: this.level });
+    const res = await this.ai.ask({ moves: this.moves, level: this.level, rule: this.rule });
     if (my !== this.token || this.disposed || res.cancelled) return;
     if (res.failed) {
       this.thinking = false;
@@ -239,7 +263,7 @@ export class AIMode implements Screen {
     if (this.result) this.branch({ n: -1, was: null });
     this.moves = backTo(this.moves, this.human);
     this.hintMove = -1;
-    this.result = replay(this.moves).result;
+    this.result = replay(this.moves, SIZE, this.rule).result;
     this.save();
     this.render();
     this.maybeThink();
@@ -251,7 +275,7 @@ export class AIMode implements Screen {
     this.aiError = false;
     this.render();
     const my = this.token;
-    const res = await this.ai.ask({ moves: this.moves, level: 4, hint: true });
+    const res = await this.ai.ask({ moves: this.moves, level: 4, rule: this.rule, hint: true });
     if (my !== this.token || this.disposed || res.cancelled) return;
     this.hinting = false;
     this.aiError = !!res.failed;
@@ -303,7 +327,7 @@ export class AIMode implements Screen {
     this.retry = null;
     if (level !== this.level) {
       this.level = level;
-      saveAISettings({ level, color: this.choice });
+      saveAISettings({ level, color: this.choice, rule: this.rule });
     }
     this.moves = [];
     this.result = null;
@@ -350,9 +374,10 @@ export class AIMode implements Screen {
     const fin = finishedGameActions(this.gameId, () => this.el, this.nav);
     const step = r ? levelStep(r.winner === this.human, r.winner === this.aiColor, this.level, LEVELS.length) : null;
     const again = r ? null : retryNotice(this.retry, this.moves.length, SIZE);
-    const coach = r && r.winner === this.aiColor ? this.coach.card('gomoku', this.moves, SIZE, this.human) : null;
+    const coach = r && r.winner === this.aiColor ? this.coach.card('gomoku', this.moves, SIZE, this.human, this.rule) : null;
     const vm: GameViewModel = {
       title: `${t('playAI')} · ${levelName(this.level)}`,
+      subtitle: this.rule === 'renju' ? t('ruleRenju') : undefined,
       moves: this.moves,
       result: r,
       resultText,
@@ -360,6 +385,8 @@ export class AIMode implements Screen {
       perspective: this.human,
       canPlay: this.humanToMove(),
       turnColor: turn,
+      banned: this.banned(),
+      legend: this.rule === 'renju' && !r ? { ban: true } : null,
       top: {
         label: `${t('computer')} · ${levelName(this.level)}`,
         avatar: t('computerAvatar'),
@@ -412,8 +439,4 @@ export class AIMode implements Screen {
     this.ai.dispose();
     this.screen.dispose();
   }
-}
-
-function stonesOf(moves: readonly number[]): Uint8Array {
-  return replay(moves).board;
 }

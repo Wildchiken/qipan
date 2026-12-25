@@ -21,7 +21,7 @@
   <img src="docs/门面/en/go.jpg" alt="Go home page, dark" width="32%">
 </p>
 
-- **Play the computer.** Six levels, from a beginner that slips up to a grandmaster you’ll rarely beat. Go on 9×9, 13×13 and 19×19, powered by KataGo.
+- **Play the computer.** Six levels, from a beginner that slips up to a grandmaster you’ll rarely beat. Gomoku comes in freestyle or renju (with forbidden moves). Go on 9×9, 13×13 and 19×19, powered by KataGo.
 - **Play people.** Send a friend a link, or get matched with a stranger.
 - **Understand a game.** The computer points out good moves and blunders. Import a game record and try other moves from any point.
 - **Learn from zero.** Thirteen short lessons and over 400 puzzles, with a new one every day.

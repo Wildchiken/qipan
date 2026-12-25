@@ -1,11 +1,13 @@
 // 让两个档位互相下，检查难度是否确实一档比一档强。
 // 用法：node scripts/selfplay.ts 5 3 8   （5 档对 3 档下 8 盘，双方轮流执黑）
+//       node scripts/selfplay.ts 5 3 8 1 renju   （第四个是随机种子，第五个写 renju 就按职业规则下）
 
 import { Engine, mulberry32 } from '../src/ai/engine.ts';
 import { levelConfig } from '../src/ai/levels.ts';
-import { SIZE, colorOfMove, replay, toIndex } from '../src/game/rules.ts';
+import { SIZE, colorOfMove, legalFor, replay, toIndex, type Rule } from '../src/game/rules.ts';
 
-const [a = 5, b = 3, games = 6, seed = 1] = process.argv.slice(2).map(Number);
+const [a = 5, b = 3, games = 6, seed = 1] = process.argv.slice(2, 6).map(Number);
+const rule: Rule = process.argv[6] === 'renju' ? 'renju' : 'free';
 const rng = mulberry32(seed);
 const engine = new Engine(SIZE);
 const stats = {
@@ -23,11 +25,11 @@ for (let g = 0; g < games; g++) {
     const m = toIndex(5 + Math.floor(rng() * 5), 5 + Math.floor(rng() * 5));
     if (!moves.includes(m)) moves.push(m);
   }
-  let result = replay(moves).result;
+  let result = replay(moves, SIZE, rule).result;
   while (!result) {
     const c = colorOfMove(moves.length);
     const level = c === 1 ? blackLevel : whiteLevel;
-    engine.setPosition(moves);
+    engine.setPosition(moves, rule);
     const t0 = performance.now();
     const m = engine.choose(c, levelConfig(level), rng);
     const ms = performance.now() - t0;
@@ -35,8 +37,9 @@ for (let g = 0; g < games; g++) {
     s.ms += ms;
     s.moves++;
     s.maxMs = Math.max(s.maxMs, ms);
+    if (!legalFor(replay(moves, SIZE, rule).board, m, c, rule)) throw new Error('下了禁手');
     moves.push(m);
-    result = replay(moves).result;
+    result = replay(moves, SIZE, rule).result;
   }
   const winnerLevel = result.winner === 1 ? blackLevel : result.winner === 2 ? whiteLevel : 0;
   if (winnerLevel) stats[winnerLevel].wins++;

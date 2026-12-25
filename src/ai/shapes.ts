@@ -111,6 +111,81 @@ export const SHAPE: Uint8Array = (() => {
   return table;
 })();
 
+// ---------- 职业规则的黑棋 ----------
+// 只认正好五子，所以要看到左右各 5 格（第 5 格决定会不会变成长连）。3^10 = 59049 种，第一次用到时才算。
+
+/** 这个方向上就是禁手：长连，或者同一条线上的两个四 */
+export const S_BAN = 9;
+
+let exactTable: Uint8Array | null = null;
+
+export function exactShapes(): Uint8Array {
+  if (exactTable) return exactTable;
+  const SPAN = 11;
+  const MID = 5;
+  const UNSEEN = 255;
+  const table = new Uint8Array(3 ** 10).fill(UNSEEN);
+  const run = (w: number[]): number => {
+    let n = 1;
+    for (let i = MID - 1; i >= 0 && w[i] === OWN; i--) n++;
+    for (let i = MID + 1; i < SPAN && w[i] === OWN; i++) n++;
+    return n;
+  };
+  const look = (w: number[]): number => {
+    let code = 0;
+    for (let i = SPAN - 1; i >= 0; i--) if (i !== MID) code = code * 3 + w[i];
+    if (table[code] !== UNSEEN) return table[code];
+    let res: number;
+    const n = run(w);
+    if (n === 5) res = S_FIVE;
+    else if (n > 5) res = S_BAN;
+    else {
+      const at: number[] = [];
+      for (let i = 0; i < SPAN; i++) {
+        if (w[i] !== EMPTY) continue;
+        w[i] = OWN;
+        if (run(w) === 5) at.push(i);
+        w[i] = EMPTY;
+      }
+      if (at.length === 1) res = S_FOUR;
+      else if (at.length) res = at.length === 2 && at[1] - at[0] === 5 ? S_OPEN_FOUR : S_BAN;
+      else {
+        const seen = new Set<number>();
+        for (let i = 0; i < SPAN; i++) {
+          if (w[i] !== EMPTY) continue;
+          w[i] = OWN;
+          seen.add(look(w));
+          w[i] = EMPTY;
+        }
+        res = seen.has(S_OPEN_FOUR)
+          ? S_OPEN_THREE
+          : seen.has(S_FOUR)
+            ? S_THREE
+            : seen.has(S_OPEN_THREE)
+              ? S_OPEN_TWO
+              : seen.has(S_THREE)
+                ? S_TWO
+                : seen.has(S_OPEN_TWO) || seen.has(S_TWO)
+                  ? S_ONE
+                  : S_NONE;
+      }
+    }
+    table[code] = res;
+    return res;
+  };
+  for (let code = 0; code < table.length; code++) {
+    const w = new Array<number>(SPAN).fill(OWN);
+    let c = code;
+    for (let i = 0; i < SPAN; i++) {
+      if (i === MID) continue;
+      w[i] = c % 3;
+      c = Math.floor(c / 3);
+    }
+    look(w);
+  }
+  return (exactTable = table);
+}
+
 /** 测试和调试用：用字符串描述窗口，例如 "__XX?X___"，? 是中心，X 己方，_ 空，O 被挡 */
 export function shapeOfPattern(pattern: string): number {
   if (pattern.length !== 9 || pattern[4] !== '?') throw new Error('窗口必须是 9 格且中心为 ?');

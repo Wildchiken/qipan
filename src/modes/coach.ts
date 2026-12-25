@@ -2,7 +2,7 @@
 // 卡片自己更新内容，不重画整个对局页（终局的盖章动画正在演）。
 
 import { t } from '../i18n.ts';
-import { coordName, type Color } from '../game/rules.ts';
+import { coordName, type Color, type Rule } from '../game/rules.ts';
 import type { AnalysisMessage, AnalysisRequest } from '../ai/analysis-worker.ts';
 import type { GameAnalysis } from '../ai/analysis.ts';
 import { cachedAnalysis, saveAnalysis } from '../store/analysis-cache.ts';
@@ -33,6 +33,7 @@ export class Coach {
   private game: AIGame = 'gomoku';
   private moves: number[] = [];
   private size = 15;
+  private rule: Rule = 'free';
   private turning: Turning | null = null;
   private status: 'busy' | 'done' | 'failed' = 'busy';
   private seen = 0;
@@ -42,15 +43,16 @@ export class Coach {
   constructor(private readonly hooks: CoachHooks) {}
 
   /** 这盘输了就给出卡片（第一次调用时开始看棋）；棋太短、看不了就没有 */
-  card(game: AIGame, moves: readonly number[], size: number, me: Color): HTMLElement | null {
+  card(game: AIGame, moves: readonly number[], size: number, me: Color, rule: Rule = 'free'): HTMLElement | null {
     if (moves.length < MIN_MOVES) return null;
-    const key = `${game}:${size}:${me}:${moves.join('.')}`;
+    const key = `${game}:${rule}:${size}:${me}:${moves.join('.')}`;
     if (key !== this.key) {
       this.stop();
       this.key = key;
       this.game = game;
       this.moves = [...moves];
       this.size = size;
+      this.rule = rule;
       this.start(me);
     }
     this.paint();
@@ -97,7 +99,7 @@ export class Coach {
   }
 
   private startGomoku(me: Color): void {
-    const cached = cachedAnalysis(this.moves);
+    const cached = cachedAnalysis(this.moves, this.rule);
     if (cached) return this.finish(turningFromNotes(cached.notes, me));
     const a: GameAnalysis = { v: 1, start: 0.5, notes: [] };
     const w = new Worker(new URL('../ai/analysis-worker.ts', import.meta.url), { type: 'module' });
@@ -115,10 +117,10 @@ export class Coach {
       }
       w.terminate();
       this.worker = null;
-      saveAnalysis(this.moves, a);
+      saveAnalysis(this.moves, a, this.rule);
       this.finish(turningFromNotes(a.notes, me));
     };
-    w.postMessage({ moves: this.moves } satisfies AnalysisRequest);
+    w.postMessage({ moves: this.moves, rule: this.rule } satisfies AnalysisRequest);
   }
 
   private startFull(me: Color): void {

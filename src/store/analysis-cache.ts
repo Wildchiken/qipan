@@ -35,8 +35,8 @@ export class AnalysisCache<A extends { v: number; notes: readonly unknown[] }> {
 const movesKey = (moves: readonly number[]) => moves.map((m) => (m < 0 ? 'p' : m.toString(36))).join('.');
 
 const gomoku = new AnalysisCache<GameAnalysis>('qipan.analysis', 40);
-// 职业规则的分析不一样（避开禁手、开局不评），键前面加上规则
-const prefixOf = (rule?: string) => (rule === 'renju' ? 'r:' : '');
+// 职业规则的分析不一样（避开禁手、开局不评），键前面加上规则；r2 是算棋时整盘都按禁手来以后的
+const prefixOf = (rule?: string) => (rule === 'renju' ? 'r2:' : '');
 
 export const cachedAnalysis = (moves: readonly number[], rule?: string): GameAnalysis | null => gomoku.get(prefixOf(rule), moves);
 export const saveAnalysis = (moves: readonly number[], a: GameAnalysis, rule?: string): void => gomoku.set(prefixOf(rule), moves, a);

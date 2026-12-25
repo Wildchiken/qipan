@@ -2,7 +2,7 @@
 // 纯计算，在后台线程里跑（analysis-worker.ts），测试和脚本也直接调用。
 
 import { Engine, F_43, F_FIVE, F_FOUR, F_WIN, WIN_SCORE, type PositionEval } from './engine.ts';
-import { BLACK, colorOfMove, forbiddenPoints, other, replay, type Color, type Rule } from '../game/rules.ts';
+import { BLACK, colorOfMove, other, type Color, type Rule } from '../game/rules.ts';
 
 export type NoteTag = '' | 'good' | 'dubious' | 'bad' | 'miss';
 
@@ -144,17 +144,16 @@ export function analyzeGame(
     const c = colorOfMove(i);
     const opp = other(c);
     const played = moves[i];
-    engine.setPosition(moves.slice(0, i));
+    engine.setPosition(moves.slice(0, i), opts.rule);
     const th = engine.threats(opp);
     const fivePts = engine.fivePoints(opp);
     const playedFlags = engine.flagsAt(played, c);
-    const banned = renju && c === BLACK ? new Set(forbiddenPoints(replay(moves.slice(0, i), undefined, 'renju').board)) : undefined;
-    const e = engine.analyzePosition(c, played, opts.timeMs ?? 260, opts.maxDepth ?? 8, banned);
-    engine.setPosition(moves.slice(0, i));
+    const e = engine.analyzePosition(c, played, opts.timeMs ?? 260, opts.maxDepth ?? 8);
+    engine.setPosition(moves.slice(0, i), opts.rule);
     const bestFlags = e.best >= 0 ? engine.flagsAt(e.best, c) : 0;
     let oppWinsAfter = 0;
     if (th.wins > 0) {
-      engine.setPosition(moves.slice(0, i + 1));
+      engine.setPosition(moves.slice(0, i + 1), opts.rule);
       oppWinsAfter = engine.threats(opp).wins;
     }
     raws.push({ e, rate: winRate(e.score), oppFives: th.fives, oppWins: th.wins, oppWinsAfter, fivePts, playedFlags, bestFlags });

@@ -922,7 +922,7 @@
 .world .begin-row {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 9px;
   color: var(--ink-2);
   font-size: var(--fl);
   line-height: 1.6;
@@ -943,10 +943,38 @@
   white-space: nowrap;
 }
 
+/* 细框：点一下换一个 */
+.home .pick {
+  padding: 0 0.6em;
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent);
+  border-radius: 99px;
+  font-size: calc(var(--fl) * 0.92);
+  transition: border-color 0.2s, transform 0.2s var(--walk);
+}
+
+.home .pick:active {
+  transform: scale(0.95);
+}
+
+@media (hover: hover) {
+  .home .pick:hover {
+    border-color: var(--ink);
+  }
+}
+
+.by-pic .practice {
+  align-self: flex-start;
+  font-size: 15px;
+}
+
+.home .pick[hidden] {
+  display: none;
+}
+
 .world .pick::after {
   content: '';
   position: absolute;
-  inset: 0 -10px -18px;
+  inset: -4px -4px -16px;
 }
 
 .world .pick .pst {
@@ -981,11 +1009,22 @@
   margin-top: 12px;
 }
 
+.home .aside.small {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
 .home-note {
   margin: 0;
   color: var(--ink-2);
   font-size: 13px;
   line-height: 1.6;
+}
+
+@media (min-aspect-ratio: 6/5) {
+  .world .begin-row {
+    margin-top: 6px;
+  }
 }
 
 /* 竖屏：山下最重的一笔就是「和电脑下」，一看就能按；难度在山上已经写着，不再说一遍 */
@@ -1023,10 +1062,15 @@
     transition-duration: 0.08s;
   }
 
+  /* 围棋只有一个选项，放中间；五子棋有两个，靠右，和左边那句错开 */
   .world .begin-row {
     justify-content: center;
-    gap: 22px;
+    gap: 8px;
     font-size: 15px;
+  }
+
+  .world .begin-row:not(:has([data-action='rule'][hidden])) {
+    justify-content: flex-end;
   }
 
   .world .begin-row > span {

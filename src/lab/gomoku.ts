@@ -2,13 +2,14 @@
 
 import { Engine } from '../ai/engine.ts';
 import { winRate } from '../ai/analysis.ts';
-import { BLACK, SIZE, other, type Color } from '../game/rules.ts';
+import { BLACK, SIZE, other, type Color, type Rule } from '../game/rules.ts';
 import type { LabResult, Pick, Ply } from './state.ts';
 
 export interface LabGomokuOptions {
   /** 首选想多久；第二、三手各想它的一半 */
   timeMs?: number;
   maxDepth?: number;
+  rule?: Rule;
 }
 
 const decided = (p: number) => p === 0 || p === 1;
@@ -17,7 +18,7 @@ export function analyzeLab(plies: readonly Ply[], c: Color, onUpdate: (r: LabRes
   const timeMs = opt.timeMs ?? 900;
   const depth = opt.maxDepth ?? 10;
   const of = (x: Color) => plies.filter((p) => p.c === x).map((p) => p.i);
-  engine.setStones(of(1), of(2));
+  engine.setStones(of(1), of(2), opt.rule);
   const result = (picks: Pick[], done: boolean): LabResult => {
     const p = picks[0]?.rate ?? 0.5;
     return { black: c === BLACK ? p : 1 - p, picks: [...picks], done };

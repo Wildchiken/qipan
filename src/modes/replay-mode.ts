@@ -98,7 +98,7 @@ export class ReplayMode implements Screen {
         id: 'again',
         label: t('playAgainLevel'),
         onClick: () => {
-          startNewAIGame({ level: r.level ?? 2, color: r.me === WHITE ? 'white' : 'black' });
+          startNewAIGame({ level: r.level ?? 2, color: r.me === WHITE ? 'white' : 'black', rule: r.rule ?? 'free' });
           this.nav('/ai');
         },
       });
