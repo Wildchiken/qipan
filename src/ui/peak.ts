@@ -160,12 +160,22 @@ const order = (scene: EndScene, vary: number): Coming => ({
   art: paint({ kind: 'end', q: clamp(devicePixelRatio, 1.1, Math.min(2.2, Math.sqrt(2_600_000 / (scene.w * scene.h)))), vary, scene }).catch(() => null),
 });
 
+const samePlace = (a: EndScene, b: EndScene): boolean =>
+  a.w === b.w && Math.abs(a.h - b.h) <= 1 && a.five.every((p, i) => Math.hypot(p[0] - b.five[i][0], p[1] - b.five[i][1]) < 2);
+
 /** 五连的那一刻就开始画，等棋盘散开时已经画好了 */
 export function prepareEnd(board: HTMLElement, line: readonly number[], size: number, moves: readonly number[]): void {
   const scene = sceneOf(board, line, size);
-  coming = scene && order(scene, seedOf(moves));
+  const vary = seedOf(moves);
+  // 同一盘再看一次：山已经画好（或正在画），接着用
+  if (scene && coming && coming.vary === vary && samePlace(coming.scene, scene)) return;
+  // 上一盘的山还留在画布上：先拿走，不然新的画得慢时会先露出旧的
+  water()?.clear(water()!.end);
+  coming = scene && order(scene, vary);
   const mine = coming;
   void mine?.art.then((art) => {
+    // 没画成：下次重新画
+    if (!art && mine === coming) coming = null;
     // 趁画面不动的时候送进显卡
     if (art && mine === coming && document.documentElement.dataset.peak !== 'end') water()?.load(water()!.end, art);
   });

@@ -259,11 +259,23 @@ class Flow {
     if (this.gl) this.upload(s, art);
   }
 
+  /** 换一座山：旧的先拿走，新的没画好之前这里就是空的 */
+  clear(s: Slot): void {
+    s.art = null;
+    s.ms = 0;
+    if (this.gl) {
+      this.gl.deleteTexture(s.ink);
+      this.gl.deleteTexture(s.when);
+      s.ink = s.when = null;
+      this.wake();
+    } else s.el.replaceChildren();
+  }
+
   /** ms 为 0 就直接是画完的样子 */
   bloom(s: Slot, art: Painting, ms: number, wait = 0): void {
     if (s.art !== art) this.load(s, art);
     if (!this.gl) {
-      setTimeout(() => flat(s.el, art), wait);
+      setTimeout(() => s.art === art && flat(s.el, art), wait);
       return;
     }
     s.bloom = ms ? 0 : 1.5;

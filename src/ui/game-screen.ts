@@ -14,7 +14,7 @@ import { listRecords } from '../store/records.ts';
 import { makeQr } from './qr.ts';
 import { emptyState } from './empty.ts';
 import { Finale } from './finale.ts';
-import { prepareEnd } from './peak.ts';
+import { prepareEnd, ridgeOf } from './peak.ts';
 
 export interface PlayerLine {
   label: string;
@@ -269,6 +269,11 @@ export class GameScreen {
     const vm = this.vm;
     if (!vm?.result?.line?.length) return this.el.classList.remove('finishing');
     this.showMove(vm.moves.length);
+    // 页面往下滑过：先回到顶上，不然山尖被屏幕切掉；五颗子从刚才的位置滑过去
+    if (!from && window.scrollY > 0) {
+      from = ridgeOf(vm.result.line, this.size).five.map((i) => (this.board.el.querySelector(`.stones .st[data-i="${i}"]`) ?? this.board.el).getBoundingClientRect());
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
     prepareEnd(this.board.el, vm.result.line, this.size, vm.moves);
     this.startFinale(vm, from);
   }
