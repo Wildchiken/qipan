@@ -81,7 +81,6 @@ export class MatchScreen implements Screen {
           type: 'button',
           class: 'text-btn',
           'data-action': 'rename',
-          text: t('renameShort'),
           on: {
             click: () => {
               this.editingName = true;
@@ -91,7 +90,7 @@ export class MatchScreen implements Screen {
               input?.select();
             },
           },
-        }),
+        }, icon('edit'), t('renameShort')),
       );
     }
     const input = h('input', {
@@ -157,7 +156,7 @@ export class MatchScreen implements Screen {
       'p',
       { class: 'match-name' },
       h('span', { text: t('seekOther', { tc: tcLabel(o.tc), n: o.n }) }),
-      h('button', { type: 'button', class: 'text-btn', 'data-action': 'switch-tc', text: t('seekSwitch'), on: { click: () => this.pick(o.tc) } }),
+      h('button', { type: 'button', class: 'text-btn', 'data-action': 'switch-tc', on: { click: () => this.pick(o.tc) } }, t('seekSwitch'), icon('arrow')),
     );
   }
 
@@ -216,7 +215,7 @@ export class MatchScreen implements Screen {
           ? h('button', { type: 'button', class: 'btn seal-btn wide', 'data-action': 'play-meanwhile', text: t('playMeanwhile'), on: { click: () => this.playMeanwhile() } })
           : h('button', { type: 'button', class: 'btn seal-btn wide', 'data-action': 'search-again', text: t('startMatch'), on: { click: () => matcher.start(this.tc) } }),
         h('button', { type: 'button', class: 'btn line-btn wide', 'data-action': 'cancel-match', text: t('cancel'), on: { click: () => this.nav('/') } }),
-        h('p', { class: 'muted' }, `${t(matcher.active ? 'playMeanwhileSub' : 'ratingDevice')} `, h('button', { type: 'button', class: 'text-btn go-rules', text: t('goRulesLink'), on: { click: () => this.nav('/rules/gomoku') } })),
+        h('p', { class: 'muted' }, `${t(matcher.active ? 'playMeanwhileSub' : 'ratingDevice')} `, h('button', { type: 'button', class: 'text-btn go-rules', on: { click: () => this.nav('/rules/gomoku') } }, t('goRulesLink'), icon('arrow'))),
       ),
     );
   }

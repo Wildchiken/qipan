@@ -171,14 +171,13 @@ export class MeScreen implements Screen {
             type: 'button',
             class: 'text-btn red',
             'data-action': 'rename',
-            text: name ? t('rename') : t('setName'),
             on: {
               click: () => {
                 this.editing = true;
                 this.render();
               },
             },
-          }),
+          }, icon('edit'), name ? t('rename') : t('setName')),
         ),
         h('p', { class: 'muted', text: stats }),
       ),

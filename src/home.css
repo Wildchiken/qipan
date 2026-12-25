@@ -974,7 +974,7 @@
   }
 
   .home-start::before {
-    --m: url('./ink/stroke.webp?inline') center / 100% 100% no-repeat;
+    --m: var(--stroke);
     content: '';
     position: absolute;
     inset: 0;
@@ -1139,17 +1139,6 @@
 
 .by-pic .setup {
   padding: 10px 0 18px;
-}
-
-.by-more {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 22px;
-  margin-top: 6px;
-}
-
-.by-more .word {
-  color: var(--ink-2);
 }
 
 @media (min-width: 560px) and (not (min-aspect-ratio: 6/5)) {

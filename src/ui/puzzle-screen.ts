@@ -442,9 +442,9 @@ export class PuzzleScreen implements Screen {
       foot = h(
         'div',
         { class: 'btn-row pz-actions' },
-        h('button', { type: 'button', class: 'btn line-btn', disabled: this.busy || this.revealed, text: t('pzHint'), on: { click: () => this.showHint() } }),
-        h('button', { type: 'button', class: 'btn text-btn', disabled: this.busy || this.revealed, text: t('pzAnswer'), on: { click: () => this.reveal() } }),
-        s.slow ? h('button', { type: 'button', class: 'btn text-btn', disabled: this.busy || this.revealed, text: t('pzRestart'), on: { click: () => this.start(p) } }) : null,
+        h('button', { type: 'button', class: 'btn text-btn', disabled: this.busy || this.revealed, on: { click: () => this.showHint() } }, icon('hint'), t('pzHint')),
+        h('button', { type: 'button', class: 'btn text-btn', disabled: this.busy || this.revealed, on: { click: () => this.reveal() } }, icon('eye'), t('pzAnswer')),
+        s.slow ? h('button', { type: 'button', class: 'btn text-btn', disabled: this.busy || this.revealed, on: { click: () => this.start(p) } }, icon('again'), t('pzRestart')) : null,
       );
     }
 

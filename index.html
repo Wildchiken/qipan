@@ -71,7 +71,7 @@
         var q = new URLSearchParams(location.hash.slice(1));
         history.replaceState(history.state, '', location.pathname + location.search);
         var num = function (k) { var s = q.get(k); return s && /^\d+(\.\d+)?$/.test(s) ? Number(s) : -1; };
-        var x = num('x'), y = num('y'), r = num('r'), t = q.get('t');
+        var x = num('x'), y = num('y'), r = num('r'), t = q.get('t'), w = num('w'), h = num('h'), white = q.get('s') === 'w';
         if (x < 0 || x > 1 || y < 0 || y > 1 || r < 4 || r > 200 || (t !== 'light' && t !== 'dark')) return;
         if (!/^\/(go\/?)?$/.test(location.pathname) || location.search || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
         var root = document.documentElement;
@@ -79,10 +79,20 @@
         var img = new Image();
         img.fetchPriority = 'high';
         img.src = root.dataset.theme === 'dark' ? '/ink/stones-night.webp' : '/ink/stones.webp';
-        window.__relay = { x: x, y: y, r: r, t: t, img: img };
+        // 按像素接：手机浏览器的工具栏收放会让两边的高度不一样，按比例算就错开了
+        x *= w > 0 ? w : innerWidth;
+        y *= h > 0 ? h : innerHeight;
+        // 主页跳转前棋子在轻轻呼吸，b 是从什么时候开始的：照同一个钟接着吸，不错拍
+        var b = Number(q.get('b')), late = b - Date.now();
+        if (b && late > -60000 && late < 5000) {
+          root.dataset.relayBreath = '';
+          root.style.setProperty('--relay-b', late + 'ms');
+        }
+        window.__relay = { x: x, y: y, r: r, t: t, white: white, img: img };
+        if (white) root.dataset.relayWhite = '';
         root.dataset.relay = t;
-        root.style.setProperty('--relay-x', x * 100 + '%');
-        root.style.setProperty('--relay-y', y * 100 + '%');
+        root.style.setProperty('--relay-x', x + 'px');
+        root.style.setProperty('--relay-y', y + 'px');
         root.style.setProperty('--relay-d', r * 2 + 'px');
       })();
     </script>
@@ -98,7 +108,11 @@
         } catch (err) {
           last = Date.now();
         }
-        if (Date.now() - last > 60000) return location.reload();
+        // 坏的那份可能存在浏览器缓存里：先重新取一次再刷新
+        if (Date.now() - last > 60000) {
+          var again = function () { location.reload(); };
+          return window.fetch ? fetch(el.src || el.href, { cache: 'reload' }).then(again, again) : again();
+        }
         var b = document.querySelector('.boot');
         if (!b) return;
         b.removeAttribute('aria-hidden');
@@ -116,6 +130,11 @@
       .relay-dot.dark { border: calc(var(--relay-d) * 0.05) solid #c9cccc; background: #0b0d0e; }
       .relay .relay-dot { position: absolute; left: var(--relay-x); top: var(--relay-y); width: var(--relay-d); height: var(--relay-d); transform: translate(-50%, -50%); }
       html[data-relay='dark'] .relay .relay-dot { border: calc(var(--relay-d) * 0.05) solid #c9cccc; background: #0b0d0e; }
+      html[data-relay-breath] .relay .relay-dot { animation: relay-breath 0.8s cubic-bezier(0.37, 0, 0.63, 1) var(--relay-b) infinite alternate; }
+      @keyframes relay-breath { to { transform: translate(-50%, -50%) scale(1.06); } }
+      /* 执白：白天是白子一圈墨边，夜里是一颗亮子。和 src/ui/seat.ts 的 DOT 是同一组颜色 */
+      .relay-dot.white, html[data-relay-white] .relay .relay-dot { border: calc(var(--relay-d) * 0.05) solid #1b1d1e; background: #fdfefe; }
+      .relay-dot.dark.white, html[data-relay='dark'][data-relay-white] .relay .relay-dot { border: 0; background: #dfe3e4; }
       .boot { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; }
       .boot button { padding: 14px 22px; border: 0; border-radius: 3px; background: #0d1011; color: #f3f5f5; font: inherit; }
     </style>

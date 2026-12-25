@@ -4,6 +4,7 @@
 // - 字体：用到哪个存哪个（全部预存要 1MB 多，没必要）；换版本时清空重存。
 // - 围棋电脑（KataGo 模型和推理引擎，约 8MB）：第一次下完整围棋时才下载，存进单独的缓存，
 //   换版本也不清（文件名带版本或指纹，换了内容名字就变），只删掉用不到的旧文件。
+// - /relay（主页来问路的小页面）不经过这里。
 // - /api/（联机、匹配）不经过这里，断网时页面自己会提示连不上。
 const VERSION = '__VERSION__';
 const PRECACHE = __PRECACHE__;
@@ -96,7 +97,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || /^\/relay(\.html)?$/.test(url.pathname)) return;
   if (req.mode === 'navigate') {
     event.respondWith(page(req));
     return;

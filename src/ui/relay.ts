@@ -1,4 +1,5 @@
 // 从 Mostone 主页过来的衔接。主页最后一帧是纸色和一颗黑子，index.html 的内联脚本在第一帧照着画了一颗；
+// 主页事先问过棋子停在哪（src/relay-page.ts），所以通常已经在位；没问到、对不上时，
 // 这里把它交给山脊上那颗真的：真子从交来的位置滑到自己的位置，途中从纯色圆换成带墨边的子（执白就换成白子），
 // 落定时荡开两圈，山从它脚下洇开（peak.ts），画和字淡进来。
 // 不挡操作：从第一刻起该点哪就点哪，棋子也能直接拖。
@@ -7,10 +8,12 @@ import { h } from './dom.ts';
 import { isWide, ridgeAt } from './peak.ts';
 
 interface Handed {
+  /** 圆心，屏幕像素 */
   x: number;
   y: number;
   r: number;
   t: 'light' | 'dark';
+  white: boolean;
   /** 棋子的图，内联脚本已经在取了 */
   img: HTMLImageElement;
 }
@@ -37,7 +40,7 @@ export function takeRelay(): Relay | null {
     cover?.remove();
     return null;
   }
-  const [x, y] = [from.x * innerWidth, from.y * innerHeight];
+  const { x, y } = from;
   const slide = (v: number): number => {
     const box = document.querySelector('.peak-home')!.getBoundingClientRect();
     const [a, b] = ridgeAt(v, isWide());
@@ -48,19 +51,23 @@ export function takeRelay(): Relay | null {
     const done = () => {
       cover?.remove();
       delete root.dataset.relay;
-      for (const k of ['x', 'y', 'd']) root.style.removeProperty(`--relay-${k}`);
+      delete root.dataset.relayWhite;
+      delete root.dataset.relayBreath;
+      for (const k of ['x', 'y', 'd', 'b']) root.style.removeProperty(`--relay-${k}`);
     };
     const stone = home.querySelector<HTMLElement>('.ridge-stone');
     if (!stone || !cover) return done();
     const to = stone.getBoundingClientRect();
+    // 正呼吸到多大就从多大接，不跳回原样
+    const size = cover.querySelector('.relay-dot')?.getBoundingClientRect().width || from.r * 2;
     const [dx, dy] = [x - (to.left + to.width / 2), y - (to.top + to.height / 2)];
     const far = Math.hypot(dx, dy) >= 3;
     const ms = far ? SLIDE : 260;
-    const dot = h('i', { class: from.t === 'dark' ? 'relay-dot dark in' : 'relay-dot in' });
+    const dot = h('i', { class: `relay-dot in${from.t === 'dark' ? ' dark' : ''}${from.white ? ' white' : ''}` });
     // 描边的粗细按那边的大小算
     dot.style.setProperty('--relay-d', `${to.width}px`);
     stone.append(dot);
-    stone.animate([{ transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${(from.r * 2) / to.width})` }, { transform: 'translate(-50%, -50%) scale(1)' }], { duration: ms, easing: EASE });
+    stone.animate([{ transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${size / to.width})` }, { transform: 'translate(-50%, -50%) scale(1)' }], { duration: ms, easing: EASE });
     // 带墨边的子图好了，纯色的才淡掉；一直没好（网断了）就由它撑着，山脊上不会空一块
     void from.img.decode().then(
       () => dot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms * 0.8, delay: 40, easing: 'linear', fill: 'both' }).finished.then(() => dot.remove(), () => dot.remove()),

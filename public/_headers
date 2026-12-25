@@ -1,0 +1,14 @@
+# 带指纹的文件换了内容名字就变，放心存着；其余的存短一些。各条不要重叠，重叠时 Cloudflare 会把值拼在一起
+/
+  Cache-Control: public, max-age=60
+/go
+  Cache-Control: public, max-age=60
+/assets/*
+  Cache-Control: public, max-age=604800
+/ink/*
+  Cache-Control: public, max-age=86400
+/fonts/*
+  Cache-Control: public, max-age=3600
+/relay
+  Cache-Control: public, max-age=300
+  Content-Security-Policy: frame-ancestors https://mostone.net https://www.mostone.net http://localhost:* http://127.0.0.1:*

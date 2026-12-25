@@ -381,7 +381,7 @@ export class AIMode implements Screen {
       actions: r ? [] : actions,
       endActions: [
         { id: 'again', label: t('rematch'), primary: true, onClick: () => this.newGame() },
-        ...(step ? [{ id: 'level-step', label: t(step > this.level ? 'levelUpTo' : 'levelDownTo', { l: levelName(step) }), onClick: () => this.newGame(step) }] : []),
+        ...(step ? [{ id: 'level-step', label: t(step > this.level ? 'levelUpTo' : 'levelDownTo', { l: levelName(step) }), icon: step > this.level ? ('up' as const) : ('down' as const), onClick: () => this.newGame(step) }] : []),
         { ...fin.analysis, primary: false },
         fin.share,
         // 输了（或和了）可以只退最后一步；赢了、认输不放

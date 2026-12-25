@@ -35,7 +35,7 @@ function offline(): Plugin {
       };
       walk(outDir);
       const pre = files
-        .filter((f) => !f.endsWith('.map') && !(f in extra) && f !== 'sw.js' && f !== 'og.jpg' && !/^fonts\/.*\.woff2$/.test(f) && f !== 'fonts/OFL.txt' && !f.endsWith('.wasm') && !f.startsWith('models/'))
+        .filter((f) => !f.endsWith('.map') && !(f in extra) && f !== 'sw.js' && f !== 'relay.html' && f !== '_headers' && f !== 'og.jpg' && !/^fonts\/.*\.woff2$/.test(f) && f !== 'fonts/OFL.txt' && !f.endsWith('.wasm') && !f.startsWith('models/'))
         .sort();
       const hash = createHash('sha256');
       for (const f of pre) hash.update(f).update(readFileSync(join(outDir, f)));
@@ -56,7 +56,8 @@ function firstPaint(): Plugin {
     apply: 'build',
     transformIndexHtml: {
       order: 'post',
-      handler(html) {
+      handler(html, { filename }) {
+        if (!filename.endsWith('/index.html')) return html;
         const links = html.match(/^\s*<link rel="stylesheet"[^>]*>\n/gm) ?? [];
         const mark = /^\s*<!-- 样式表放在这里[^\n]*\n/m;
         if (!links.length || !mark.test(html)) throw new Error('index.html 里找不到样式表或放它的位置');
@@ -76,6 +77,7 @@ export default defineConfig({
     },
   },
   worker: { format: 'es' },
-  build: { target: 'es2022', sourcemap: true },
+  // relay.html：Mostone 主页点进来之前先问路的小页面（src/relay-page.ts）
+  build: { target: 'es2022', sourcemap: true, rollupOptions: { input: { index: 'index.html', relay: 'relay.html' } } },
   plugins: [firstPaint(), offline()],
 });

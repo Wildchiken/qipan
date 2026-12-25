@@ -1088,27 +1088,6 @@ p {
   animation: stamp 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) 1.05s both;
 }
 
-.result.anim .end-buttons {
-  animation: rise 0.4s ease-out 1.2s both;
-}
-
-.end-buttons {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 20px;
-}
-
-.end-buttons > .btn {
-  min-height: 52px;
-  font-size: 17px;
-  letter-spacing: 3px;
-}
-
-.end-buttons .btn-row .btn {
-  min-height: 48px;
-}
-
 .review-bar {
   display: flex;
   align-items: center;
@@ -2654,27 +2633,6 @@ a.btn[aria-disabled='true'] {
   animation: wipe 0.42s ease-out 1.15s both;
 }
 
-.result.anim .end-buttons {
-  animation: none;
-}
-
-.result.anim .end-buttons > .btn,
-.result.anim .end-buttons .btn-row .btn {
-  animation: rise 0.38s ease-out 1.2s both;
-}
-
-.result.anim .end-buttons .btn-row .btn:nth-child(1) {
-  animation-delay: 1.27s;
-}
-
-.result.anim .end-buttons .btn-row .btn:nth-child(2) {
-  animation-delay: 1.34s;
-}
-
-.result.anim .end-buttons .btn-row .btn:nth-child(3) {
-  animation-delay: 1.41s;
-}
-
 @keyframes bleed {
   to {
     opacity: 0.16;
@@ -2711,9 +2669,7 @@ a.btn[aria-disabled='true'] {
     opacity: 0.45;
   }
 
-  .result.anim .result-title,
-  .result.anim .end-buttons > .btn,
-  .result.anim .end-buttons .btn-row .btn {
+  .result.anim .result-title {
     animation: none;
   }
 }
@@ -3803,20 +3759,6 @@ a.btn[aria-disabled='true'] {
     font-size: 13px;
   }
 
-  .game .end-buttons {
-    gap: 8px;
-    margin-top: 14px;
-  }
-
-  .game .end-buttons > .btn {
-    min-height: 46px;
-    font-size: 16px;
-  }
-
-  .game .end-buttons .btn-row .btn {
-    min-height: 42px;
-  }
-
   .game .review-bar {
     padding: 2px;
   }
@@ -4388,11 +4330,6 @@ a.btn[aria-disabled='true'] {
 .lv-num {
   text-align: right;
   color: var(--ink-2);
-}
-
-/* 终局四个小按钮：两个一行，不让最后一个单独占一行 */
-.end-buttons .btn-row:has(> .btn:nth-child(4):last-child) > .btn {
-  flex-basis: 40%;
 }
 
 /* ---------- 做题讲解：解开以后一手一手看 ---------- */

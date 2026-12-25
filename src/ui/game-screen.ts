@@ -4,6 +4,7 @@
 import { BoardView, type BoardNote, numbersFromMoves, stonesFromMoves } from './board.ts';
 import { h } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
+import { deeds } from './deeds.ts';
 import { tabBar, type Tab } from './tabbar.ts';
 import { getLang, t, toggleLang } from '../i18n.ts';
 import { onSettingsChange, settings, updateSettings } from '../store/settings.ts';
@@ -733,7 +734,7 @@ export class GameScreen {
             ),
           ),
           vm.coach ?? null,
-          vm.endActions?.length ? this.endButtons(five ? [...vm.endActions, { id: 'see-mountain', label: t('seeMountain'), onClick: () => this.openFinale() }] : vm.endActions) : null,
+          vm.endActions?.length ? deeds(five ? [...vm.endActions, { id: 'see-mountain', label: t('seeMountain'), onClick: () => this.openFinale() }] : vm.endActions) : null,
         ),
       );
     }
@@ -816,21 +817,6 @@ export class GameScreen {
         }),
       ),
     );
-  }
-
-  /** 终局按钮：主按钮占一整行，其余并排 */
-  private endButtons(list: ActionDef[]): HTMLElement {
-    const [first, ...rest] = list;
-    const mk = (a: ActionDef) =>
-      h('button', {
-        class: a.primary ? 'btn seal-btn' : 'btn line-btn',
-        type: 'button',
-        'data-action': a.id,
-        disabled: !!a.disabled,
-        text: a.label,
-        on: { click: () => a.onClick() },
-      });
-    return h('div', { class: 'end-buttons' }, mk(first), rest.length ? h('div', { class: 'btn-row' }, ...rest.map(mk)) : null);
   }
 
   private renderActions(): void {

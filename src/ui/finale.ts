@@ -3,6 +3,7 @@
 
 import { h } from './dom.ts';
 import { t } from '../i18n.ts';
+import { deeds } from './deeds.ts';
 import type { ActionDef } from './game-screen.ts';
 import { placeEnd, ridgeLine, ridgeOf, setPeak, showEnd, textBox, walkPeak } from './peak.ts';
 
@@ -44,8 +45,6 @@ export class Finale {
     this.five = five;
     const src = five.map((i) => o.board.querySelector<HTMLElement>(`.stones .st[data-i="${i}"]`));
     this.stones = src.map((e) => h('span', { class: `st fin-stone ${e?.classList.contains('w') ? 'w' : 'b'}`, style: `--v:${e?.style.getPropertyValue('--v') || 0};--r:${e?.style.getPropertyValue('--r') || '0deg'}` }));
-    const btn = (a: ActionDef, i: number) =>
-      h('button', { type: 'button', class: i === 0 ? 'word strong' : 'word', 'data-action': a.id, disabled: !!a.disabled, text: a.label, on: { click: () => a.onClick() } });
     this.svg.setAttribute('class', 'ridge-track');
     this.svg.setAttribute('aria-hidden', 'true');
     let walked = false;
@@ -67,7 +66,7 @@ export class Finale {
         h('h2', { text: o.title }),
         h('p', { text: o.sub }),
         walked ? null : h('p', { class: 'fin-hint', text: t('ridgeHint') }),
-        h('div', { class: 'fin-acts' }, ...o.actions.map(btn), h('button', { type: 'button', class: 'word', 'data-action': 'see-board', text: t('seeBoard'), on: { click: () => o.onClose() } })),
+        deeds([...o.actions, { id: 'see-board', label: t('seeBoard'), onClick: () => o.onClose() }]),
       ),
     );
     addEventListener('resize', this.place);
@@ -90,6 +89,12 @@ export class Finale {
           return p;
         }),
       );
+      // 山脊上停着一颗小子：看得见，才知道能拖
+      const end = line.filter(([x]) => x < innerWidth - 24).pop() ?? line[line.length - 1];
+      this.walker.classList.toggle('w', this.o.total % 2 === 0);
+      this.walker.classList.toggle('b', this.o.total % 2 === 1);
+      this.walker.style.transform = `translate(-50%, -50%) translate(${end[0]}px, ${end[1]}px)`;
+      this.el.classList.add('ready');
     });
   }
 
@@ -145,6 +150,7 @@ export class Finale {
       if (keep && n < total) return this.o.onStay(n);
       this.o.onWalk(total);
       walkPeak(null);
+      this.track();
     };
     const up = stop(true);
     const cancel = stop(false);

@@ -3,6 +3,7 @@
 
 import { HOME, type EndScene, type Job, type Painting, type Ridge } from '../ink/scene.ts';
 import { startFlow, water } from './flow.ts';
+import { ridge } from './seat.ts';
 
 export type { Ridge };
 export type PeakMode = 'home' | 'ghost' | 'far' | 'end';
@@ -67,13 +68,8 @@ export function startPeak(seat?: { v: number; ready: number }): void {
   wideQuery.addEventListener('change', () => draw(700));
 }
 
-/** 山脊上的一点：v 从 0（入门）到 4（大师），返回在山图里的百分比位置 */
-export function ridgeAt(v: number, wide = isWide()): [number, number] {
-  const s = wide ? HOME.wide.stops : HOME.tall.stops;
-  const i = Math.max(0, Math.min(3, Math.floor(v)));
-  const t = v - i;
-  return [s[i][0] + (s[i + 1][0] - s[i][0]) * t, s[i][1] + (s[i + 1][1] - s[i][1]) * t];
-}
+/** 山脊上的一点，见 seat.ts */
+export const ridgeAt = (v: number, wide = isWide()): [number, number] => ridge(v, wide);
 
 let first = true;
 /** 终局那座山多浓：输了淡一些 */
@@ -148,7 +144,7 @@ function sceneOf(board: HTMLElement, line: readonly number[], size: number): End
 export function textBox(board: DOMRect): [number, number, number, number] {
   const gap = Math.max(28, innerWidth * 0.035);
   if (innerWidth - board.right > 300) return [board.right + gap, innerHeight * 0.6, innerWidth, innerHeight];
-  return [0, innerHeight - 208, innerWidth, innerHeight];
+  return [0, innerHeight - 262, innerWidth, innerHeight];
 }
 
 interface Coming {

@@ -652,7 +652,7 @@ export class LabScreen implements Screen {
   private build(): void {
     this.titleEl.textContent = t('lab');
     const l = this.line;
-    this.importBtn.textContent = t('labImport');
+    this.importBtn.replaceChildren(icon('import'), t('labImport'));
     this.backBtn.textContent = t('labBack');
     this.setEl.hidden = !!l;
     this.curve.el.hidden = !l;

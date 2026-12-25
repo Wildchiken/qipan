@@ -5,10 +5,11 @@
 
 import { playNotch } from './sound.ts';
 import { h } from './dom.ts';
-import { icon } from './icons.ts';
+import { icon, type IconName } from './icons.ts';
 import { tabBar } from './tabbar.ts';
 import { goHome, segmented, store } from './controls.ts';
 import { isWide, ridgeAt } from './peak.ts';
+import { hillAt, stoneAt } from './seat.ts';
 import { Picture, pictureOf, type Place } from './picture.ts';
 import { listRecords } from '../store/records.ts';
 import { getLang, levelName, t, toggleLang } from '../i18n.ts';
@@ -429,7 +430,7 @@ export class HomeScreen implements Screen {
     const fill = () => fields.replaceChildren(...rows().filter((e): e is HTMLElement => !!e));
     fill();
     const btn = h('button', { type: 'button', class: 'btn seal-btn wide', 'data-action': go.id, text: go.text, on: { click: go.onClick } });
-    this.beside = h('section', { class: now ? 'by-pic still' : 'by-pic', role: 'group', 'aria-label': title }, h('h2', { text: title }), fields, btn, more ? h('div', { class: 'by-more' }, ...more) : null);
+    this.beside = h('section', { class: now ? 'by-pic still' : 'by-pic', role: 'group', 'aria-label': title }, h('h2', { text: title }), fields, btn, more ? h('div', { class: 'by-more tools' }, ...more) : null);
     this.el.append(this.beside);
     btn.focus({ preventScroll: true });
   }
@@ -471,7 +472,7 @@ export class HomeScreen implements Screen {
       ];
       return [t('playFriend'), rows, { id: 'create-room', text: t('createLink'), onClick: () => this.invite() }];
     }
-    const word = (text: string, mode: string, onClick: () => void) => h('button', { type: 'button', class: 'word', 'data-mode': mode, text, on: { click: onClick } });
+    const word = (text: string, mode: string, onClick: () => void) => h('button', { type: 'button', class: 'tool', 'data-mode': mode, on: { click: onClick } }, icon(({ resume: 'next', friend: 'people', local: 'play', lessons: 'book', rules: 'list' } as Record<string, IconName>)[mode] ?? 'arrow'), h('span', { text }));
     const u = unfinishedStones(false);
     const rows = () => [
       h('p', { class: 'setup-note', text: t('goHowShort') }),
@@ -504,7 +505,7 @@ export class HomeScreen implements Screen {
 
   /** 接着下没下完的；没有就按来过没有，给一条最该走的路 */
   private aside(): HTMLElement | null {
-    const word = (text: string, action: string, onClick: () => void) => h('button', { type: 'button', class: 'aside', 'data-action': action, text, on: { click: onClick } });
+    const word = (text: string, action: string, onClick: () => void) => h('button', { type: 'button', class: 'aside', 'data-action': action, on: { click: onClick } }, text, icon('arrow'));
     const full = this.kind !== 'gomoku';
     const u = full ? unfinishedStones(true) : unfinishedGomoku();
     if (u) return word(this.resumeText(u.n), 'resume', () => this.nav(u.path));
@@ -569,13 +570,13 @@ export class HomeScreen implements Screen {
     const { W, H, wide, u } = this.pic.layout();
     const en = getLang() !== 'zh';
     // 和 home.css 里 .peak-home 是同一组数
-    this.hill = wide ? { y: 0, w: W, h: H } : { y: H < 700 ? 58 : Math.max(H * 0.055, 48), w: W, h: H * (H < 700 ? 0.49 : 0.55) };
+    this.hill = hillAt(W, H);
     const set = (k: string, v: string) => this.pic.el.style.setProperty(k, v);
     const at = (e: HTMLElement, x: number, y: number) => Object.assign(e.style, { left: `${x.toFixed(1)}px`, top: `${y.toFixed(1)}px` });
     const fl = clamp((wide ? 19 : 16) * u, 14, 23);
     const big = (wide ? 70 : 42) * u;
     const kh = en ? 44 : Math.max(44, big * 1.14);
-    set('--s', `${wide ? clamp(50 * u, 28, 58) : 28}px`);
+    set('--s', `${stoneAt(W, H)}px`);
     set('--fl', `${fl}px`);
     set('--fg', `${clamp((wide ? 50 : 33) * u, 27, 62) * (en && !wide ? 0.86 : 1)}px`);
     set('--fk', `${wide ? clamp(19 * u, 16, 24) : 16}px`);

@@ -234,7 +234,7 @@ export class LessonScreen implements Screen {
         { class: 'learn-body' },
         h('section', { class: 'learn-text' }, h('p', { class: 'learn-kicker', text: tx(l.kicker) }), h('h1', { text: tx(l.title) }), h('p', { text: tx(l.body) })),
         this.boardWrap,
-        h('div', { class: 'learn-side' }, card, h('div', { class: 'btn-row learn-nav' }, prev, this.ok ? null : h('button', { type: 'button', class: 'btn text-btn', text: t('learnReset'), on: { click: () => this.reset() } }), next)),
+        h('div', { class: 'learn-side' }, card, h('div', { class: 'btn-row learn-nav' }, prev, this.ok ? null : h('button', { type: 'button', class: 'btn text-btn', on: { click: () => this.reset() } }, icon('again'), t('learnReset')), next)),
       ),
       tabBar('puzzles', this.nav),
     );

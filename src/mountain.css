@@ -441,10 +441,6 @@
   transition: opacity 0.2s;
 }
 
-.act .ic {
-  display: none;
-}
-
 .act.on {
   font-weight: 600;
 }
@@ -510,13 +506,6 @@
   font-size: 15px;
 }
 
-.fin-acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 26px;
-  margin-top: 12px;
-}
-
 @media (min-aspect-ratio: 6/5) {
   .finale.beside .fin-text {
     left: var(--fin-l);
@@ -529,14 +518,8 @@
     font-size: clamp(30px, 7dvh, 68px);
   }
 
-  .fin-text p,
-  .fin-acts .word {
+  .fin-text p {
     font-size: clamp(14px, 2.15dvh, 22px);
-  }
-
-  .fin-acts {
-    gap: 0 clamp(20px, 2.6vw, 42px);
-    margin-top: 2dvh;
   }
 }
 
@@ -652,8 +635,7 @@
 
 .result.anim .result-head,
 .result.anim .result-title,
-.result.anim .end-buttons > .btn,
-.result.anim .end-buttons .btn-row .btn {
+.result.anim .deeds {
   animation-delay: 0.35s;
 }
 
@@ -740,7 +722,6 @@
 
   .act {
     border: 0;
-    font-size: 18px;
   }
 
   .strip .mv {
@@ -1122,7 +1103,8 @@
   opacity: 0.55;
 }
 
-.finale.walking :is(.walker, .fin-at) {
+.finale:is(.walking, .ready) .walker,
+.finale.walking .fin-at {
   opacity: 1;
 }
 
@@ -1143,4 +1125,219 @@
 
 .game.walking :is(.player, .side-col) {
   opacity: 0;
+}
+
+/* ---------- 能点的样子（规矩写在 src/ui/deeds.ts） ---------- */
+
+:root {
+  --stroke: url('./ink/stroke.webp?inline') center / 100% 100% no-repeat;
+}
+
+.stroke-btn {
+  position: relative;
+  z-index: 0;
+  display: block;
+  width: 224px;
+  max-width: 100%;
+  height: 64px;
+  padding: 0 24px 0 0;
+  border: 0;
+  background: none;
+  color: var(--paper);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-align: center;
+  transition: transform 0.35s var(--walk);
+}
+
+.stroke-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ink);
+  -webkit-mask: var(--stroke);
+  mask: var(--stroke);
+}
+
+:is(.finale.grown, .result.anim) .stroke-btn::before {
+  animation: sweep 0.7s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+}
+
+.stroke-btn:active {
+  transform: scale(0.96);
+  transition-duration: 0.08s;
+}
+
+:root[lang='en'] .stroke-btn {
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+.deeds {
+  margin-top: 14px;
+}
+
+.tools {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 72px);
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-height: 56px;
+  padding: 8px 2px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
+  transition: opacity 0.2s;
+}
+
+.tool:active {
+  opacity: 0.4;
+}
+
+:is(.tool, .act) .ic svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.act {
+  gap: 2px;
+  padding: 2px 0;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.act .ic {
+  height: 22px;
+}
+
+.fin-text p {
+  text-wrap: balance;
+}
+
+@media (max-width: 899px) {
+  .actions {
+    padding: 6px 0 8px;
+  }
+}
+
+/* 夹在字里的：小图标紧挨着字 */
+.text-btn,
+.btn.text-btn,
+.lab-import,
+.home .aside {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+}
+
+:is(.text-btn, .lab-import, .home .aside) .ic {
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+
+:is(.text-btn, .lab-import, .home .aside) .ic svg {
+  display: block;
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.chips {
+  gap: 8px;
+}
+
+.chips .chip {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px var(--rule-2);
+  font-size: 15px;
+}
+
+.chips .chip.on {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: none;
+}
+
+.result-head {
+  padding-inline: 0;
+}
+
+@media (max-height: 700px) and (not (min-aspect-ratio: 6/5)) {
+  .fin-hint {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .act,
+  .tool {
+    flex-direction: row;
+    gap: 7px;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0 26px;
+  }
+
+  /* 右栏窄，一排三个，竖着也对齐 */
+  :is(.result, .by) .tools {
+    display: grid;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, max-content);
+    gap: 0 30px;
+  }
+
+  .lab .actions {
+    gap: 4px 16px;
+  }
+
+  .tool {
+    min-height: 44px;
+    padding: 0;
+  }
+
+  :is(.tool, .act) .ic svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+@media (hover: hover) {
+  .stroke-btn:hover {
+    transform: translateX(4px);
+  }
+
+  .tool .ic,
+  .act .ic {
+    transition: transform 0.3s var(--walk);
+  }
+
+  .tool:hover .ic,
+  .act:not(:disabled):hover .ic {
+    transform: translateY(-2px);
+  }
 }
