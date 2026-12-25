@@ -2,12 +2,12 @@
 // 所以关掉页面再打开同一个链接，还是原来的座位。
 // 规则、计时、Swap2 都由服务器判定（src/shared/room-logic.ts），这里只负责显示和发操作。
 
+import { Pulse } from './pulse.ts';
 import { goHomePath } from '../go/go-mode.ts';
 import { t, type Key } from '../i18n.ts';
 import { BLACK, WHITE, colorOfMove, forbiddenPoints, legalFor, replay, type Color, type Rule } from '../game/rules.ts';
 import {
   PHRASES,
-  PING,
   MATCH_ROOM_LEN,
   tcMs,
   type ClientMsg,
@@ -88,9 +88,12 @@ export class OnlineMode implements Screen {
   /** 收到 view 的本机时间（时钟从这里往下走） */
   private receivedAt = 0;
   private pendingMove = false;
+  /** 最后发出去的一手；断线时没送到的话，连回来补发一次 */
+  private sent: { idx: number; n: number; game: number } | null = null;
+  private dropped = false;
   private retry = 0;
   private retryTimer = 0;
-  private pingTimer = 0;
+  private pulse: Pulse | null = null;
   private tickTimer = 0;
   private disposed = false;
   /** 每一盘第一次看到它在进行中的时间（算用时） */
@@ -227,13 +230,13 @@ export class OnlineMode implements Screen {
         go: this.setup.go ?? null,
         match: this.isMatch || undefined,
       });
-      clearInterval(this.pingTimer);
-      this.pingTimer = window.setInterval(() => {
-        if (ws.readyState === WebSocket.OPEN) ws.send(PING);
-      }, 25_000);
+      this.pulse?.stop();
+      this.pulse = new Pulse(ws, gone);
       this.render();
     };
     ws.onmessage = (e) => {
+      if (this.ws !== ws) return;
+      this.pulse?.heard();
       if (typeof e.data !== 'string' || e.data === 'pong') return;
       let msg: RoomView | SayMsg | { t: string };
       try {
@@ -254,14 +257,19 @@ export class OnlineMode implements Screen {
         this.callBack(this.view);
         void this.judge(this.view);
         this.render();
+        this.resend();
       } else if (msg.t === 'say') {
         this.showBubble(msg as SayMsg);
       }
     };
-    ws.onclose = () => {
-      clearInterval(this.pingTimer);
+    ws.onclose = () => gone();
+    const gone = () => {
       if (this.disposed || this.ws !== ws) return;
+      this.pulse?.stop();
+      this.ws = null;
+      ws.close();
       this.conn = 'retrying';
+      this.dropped = this.pendingMove;
       this.pendingMove = false;
       // 估计结果可能没送出去：重新连上以后再算一次
       this.judging = '';
@@ -323,12 +331,24 @@ export class OnlineMode implements Screen {
   }
 
   private send(msg: ClientMsg): void {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+    if (this.ws?.readyState !== WebSocket.OPEN) return;
+    this.ws.send(JSON.stringify(msg));
+    this.pulse?.check();
   }
 
   private get mySeat(): Seat | null {
     const you = this.view?.you;
     return you === 'black' || you === 'white' ? you : null;
+  }
+
+  private resend(): void {
+    const m = this.sent;
+    const v = this.view;
+    if (!this.dropped || !m || !v) return;
+    this.dropped = false;
+    if (v.game !== m.game || v.moves.length !== m.n) return;
+    if (m.idx === PASS) this.pass();
+    else this.play(m.idx);
   }
 
   private canMove(): boolean {
@@ -373,6 +393,7 @@ export class OnlineMode implements Screen {
     // 开局摆子时一方会连着摆几颗，轮到谁由服务器说；平时落完就轮到对方
     this.view = { ...v, moves: [...v.moves, idx], actor: v.opening ? v.actor : otherSeat(v.actor!) };
     this.render();
+    this.sent = { idx, n: v.moves.length, game: v.game };
     this.send({ t: 'move', idx, n: v.moves.length });
   }
 
@@ -380,6 +401,7 @@ export class OnlineMode implements Screen {
     const v = this.view;
     if (!v || !this.canMove()) return;
     this.pendingMove = true;
+    this.sent = { idx: PASS, n: v.moves.length, game: v.game };
     this.send({ t: 'move', idx: PASS, n: v.moves.length });
     this.render();
   }
@@ -659,7 +681,7 @@ export class OnlineMode implements Screen {
           id: 'draw',
           label: t('offerDraw'),
           icon: 'draw',
-          onClick: () => this.screen.ask(t('offerDraw'), t('offerDraw'), () => this.send({ t: 'draw' })),
+          onClick: () => this.screen.ask(t('drawConfirm'), t('offerDraw'), () => this.send({ t: 'draw' })),
           disabled: !!v.draw || !!v.opening,
         },
         resign,
@@ -737,7 +759,7 @@ export class OnlineMode implements Screen {
   dispose(): void {
     this.disposed = true;
     clearTimeout(this.retryTimer);
-    clearInterval(this.pingTimer);
+    this.pulse?.stop();
     clearInterval(this.tickTimer);
     for (const [target, ev] of this.backEvents) target.removeEventListener(ev, this.onBack);
     this.kata?.dispose();

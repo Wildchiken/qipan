@@ -53,6 +53,9 @@ interface TTEntry {
   move: number;
 }
 
+/** 走神的一手：凭感觉在前几个像样的点里挑，自己的五和对方的冲四不会漏 */
+const SLIP: LevelConfig = { level: 0, mode: 'greedy', top: 5, temp: 1.4, attack: 1, defense: 0.8, combos: false, missWin: 0, missBlock4: 0, minDelayMs: 0 };
+
 /** 可复现的伪随机数（测试和置换表用） */
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -390,7 +393,8 @@ export class Engine {
     const n = this.history.length;
     if (n === 0) return this.pad(Math.floor((this.size * this.size) / 2));
     if (n === 1) return this.openingReply(rng);
-    const p = cfg.mode === 'greedy' ? this.greedy(c, cfg, rng) : this.search(c, cfg, rng);
+    const slip = cfg.mode === 'search' && !!cfg.slip && rng() < cfg.slip;
+    const p = cfg.mode === 'greedy' ? this.greedy(c, cfg, rng) : slip ? this.greedy(c, { ...SLIP, missBlock3: cfg.slipBlock3 ?? 0 }, rng) : this.search(c, cfg, rng);
     return p >= 0 ? p : this.anyEmpty();
   }
 

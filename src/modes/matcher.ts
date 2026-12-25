@@ -1,7 +1,8 @@
 // 快速匹配的排队：全站只有一份，不跟着页面走。
 // 在等待页排队时可以先去和电脑下（/ai）、看规则，排队不断；配上了由 main.ts 直接带进对局。
 
-import { PING, isTimeControl, type LobbyServerMsg, type TimeControl } from '../shared/protocol.ts';
+import { isTimeControl, type LobbyServerMsg, type TimeControl } from '../shared/protocol.ts';
+import { Pulse } from './pulse.ts';
 import { loadRating, playerId, saveRating, type LocalRating } from '../store/player.ts';
 import { settings } from '../store/settings.ts';
 
@@ -28,7 +29,7 @@ class Matcher {
   private ws: WebSocket | null = null;
   private retry = 0;
   private retryTimer = 0;
-  private pingTimer = 0;
+  private pulse: Pulse | null = null;
 
   subscribe(f: () => void): () => void {
     this.subs.add(f);
@@ -71,7 +72,7 @@ class Matcher {
 
   private close(): void {
     clearTimeout(this.retryTimer);
-    clearInterval(this.pingTimer);
+    this.pulse?.stop();
     const ws = this.ws;
     this.ws = null;
     ws?.close();
@@ -86,14 +87,14 @@ class Matcher {
       this.retry = 0;
       this.error = '';
       ws.send(JSON.stringify({ t: 'seek', pid: playerId(), tc: tcOf(this.tc), name: settings().nickname ?? undefined }));
-      clearInterval(this.pingTimer);
-      this.pingTimer = window.setInterval(() => {
-        if (ws.readyState === WebSocket.OPEN) ws.send(PING);
-      }, 25_000);
+      this.pulse?.stop();
+      this.pulse = new Pulse(ws, gone);
       this.emit();
     };
     ws.onmessage = (e) => {
-      if (this.ws !== ws || typeof e.data !== 'string' || e.data === 'pong') return;
+      if (this.ws !== ws) return;
+      this.pulse?.heard();
+      if (typeof e.data !== 'string' || e.data === 'pong') return;
       let msg: LobbyServerMsg;
       try {
         msg = JSON.parse(e.data) as LobbyServerMsg;
@@ -118,9 +119,12 @@ class Matcher {
         this.emit();
       }
     };
-    ws.onclose = () => {
+    ws.onclose = () => gone();
+    const gone = () => {
       if (this.ws !== ws) return;
-      clearInterval(this.pingTimer);
+      this.pulse?.stop();
+      this.ws = null;
+      ws.close();
       this.error = 'lobby';
       this.waiting = null;
       this.others = [];

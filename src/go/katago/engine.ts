@@ -1,4 +1,4 @@
-// 围棋电脑的几档：前三档凭网络的第一感（按概率抽），越低档掺的新手下法越多；后两档再往下算。
+// 围棋电脑的几档：前四档凭网络的第一感（按概率抽），越低档掺的新手下法越多；大师再往下算。
 // 也负责终局时估计死子。
 
 import { BLACK, type Color } from '../../game/rules.ts';
@@ -11,19 +11,20 @@ import { goHistory, type LabResult, type Ply } from '../../lab/state.ts';
 export type FullLevel = 1 | 2 | 3 | 4 | 5;
 export const FULL_LEVELS: readonly FullLevel[] = [1, 2, 3, 4, 5];
 export const isFullLevel = (v: unknown): v is FullLevel => FULL_LEVELS.includes(v as FullLevel);
-/** "提示"用哪一档 */
-export const HINT_LEVEL: FullLevel = 4;
+/** "提示"不用给人挑的档，单独一个稳当又快的 */
+export const HINT_LEVEL = 0;
 
 /**
  * slip：有多大机会不看网络，像刚学会规则的人那样下（只看眼前的提子和逃跑）。
  * 网络的第一感就有业余高手的水平，不这样新手一盘也赢不了：
  * 会提子、会逃跑的模拟新手对第 1 档约五五开，往上每一档都明显更强。
  */
-export const LEVELS: Record<FullLevel, { kind: 'sample'; temperature: number; minProb: number; slip: number } | { kind: 'search'; visits: number; timeMs: number }> = {
+export const LEVELS: Record<FullLevel | typeof HINT_LEVEL, { kind: 'sample'; temperature: number; minProb: number; slip: number } | { kind: 'search'; visits: number; timeMs: number }> = {
+  0: { kind: 'search', visits: 40, timeMs: 1500 },
   1: { kind: 'sample', temperature: 1.6, minProb: 0.004, slip: 0.93 },
   2: { kind: 'sample', temperature: 1.6, minProb: 0.004, slip: 0.6 },
   3: { kind: 'sample', temperature: 1.2, minProb: 0.01, slip: 0.35 },
-  4: { kind: 'search', visits: 40, timeMs: 1500 },
+  4: { kind: 'sample', temperature: 0.9, minProb: 0.015, slip: 0.07 },
   5: { kind: 'search', visits: 400, timeMs: 3500 },
 };
 
@@ -46,7 +47,7 @@ export interface Move {
   resign?: boolean;
 }
 
-export async function chooseMove(net: Net, moves: readonly number[], size: number, level: FullLevel, random: () => number, cancelled?: () => boolean): Promise<Move> {
+export async function chooseMove(net: Net, moves: readonly number[], size: number, level: FullLevel | typeof HINT_LEVEL, random: () => number, cancelled?: () => boolean): Promise<Move> {
   const states = statesOf(moves, size);
   const area = size * size;
   // 下得太久了（打劫打不完之类）：停一手收场

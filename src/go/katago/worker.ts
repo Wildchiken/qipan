@@ -7,12 +7,12 @@ import { Net, type RunModel } from './nn.ts';
 import type { Color } from '../../game/rules.ts';
 import type { LabResult, Ply } from '../../lab/state.ts';
 import { goHistory, nextColor } from '../../lab/state.ts';
-import { analyzeLabGo, analyzeStep, chooseMove, estimate, statesOf, type Estimate, type FullLevel, type GoStep } from './engine.ts';
+import { analyzeLabGo, analyzeStep, chooseMove, estimate, statesOf, type Estimate, type FullLevel, type GoStep, type HINT_LEVEL } from './engine.ts';
 
 export const MODEL_URL = '/models/kata-b6c96.onnx';
 
 export type KataRequest =
-  | { id: number; type: 'move'; moves: number[]; size: number; level: FullLevel }
+  | { id: number; type: 'move'; moves: number[]; size: number; level: FullLevel | typeof HINT_LEVEL }
   | { id: number; type: 'estimate'; moves: number[]; size: number }
   /** 复盘：从第 from 手之后的局面一直估到终局，每估完一个送回一个 */
   | { id: number; type: 'analyze'; moves: number[]; size: number; from: number }

@@ -1,6 +1,6 @@
 // 和完整围棋的电脑线程通信。线程一直留着（模型只加载一次），取消只是通知它停下。
 
-import type { Estimate, FullLevel, GoStep } from './engine.ts';
+import type { Estimate, FullLevel, GoStep, HINT_LEVEL } from './engine.ts';
 import type { Color } from '../../game/rules.ts';
 import type { LabResult, Ply } from '../../lab/state.ts';
 import type { KataRequest, KataResponse } from './worker.ts';
@@ -58,7 +58,7 @@ export class KataClient {
   }
 
   /** 想一手；被取消返回 null，出错抛出 */
-  async move(moves: readonly number[], size: number, level: FullLevel, progress?: Progress): Promise<MoveReply | null> {
+  async move(moves: readonly number[], size: number, level: FullLevel | typeof HINT_LEVEL, progress?: Progress): Promise<MoveReply | null> {
     const id = this.nextId();
     this.alive.add(id);
     const r = await this.send({ id, type: 'move', moves: [...moves], size, level }, progress);

@@ -4,7 +4,7 @@
 // 用法：node scripts/puzzles/gen-gomoku.ts <盘数> <输出.json> [最少手数] [随机种子]
 import { writeFileSync } from 'node:fs';
 import { Engine, mulberry32 } from '../../src/ai/engine.ts';
-import { LEVELS } from '../../src/ai/levels.ts';
+import { LEVELS, STEADY } from '../../src/ai/levels.ts';
 
 const GAMES = Number(process.argv[2] ?? 200);
 const OUT = process.argv[3] ?? 'src/puzzles/gomoku.json';
@@ -51,7 +51,7 @@ for (let g = 0; g < GAMES; g++) {
   // 开局随机摆几手，让对局各不相同
   const c0 = 7 + Math.floor(rng() * 3) - 1;
   moves.push(c0 * N + 7 + Math.floor(rng() * 3) - 1);
-  const lv = [LEVELS[1], LEVELS[2], LEVELS[2], LEVELS[3]];
+  const lv = [LEVELS[1], LEVELS[2], LEVELS[2], STEADY];
   for (let ply = 1; ply < 120; ply++) {
     e.setPosition(moves);
     const c = (ply % 2 === 0 ? 1 : 2) as 1 | 2;

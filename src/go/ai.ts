@@ -1,7 +1,7 @@
 // 吃子围棋的电脑：看气、征子、简单的搜索。
 //   入门：能吃就吃、被打吃会逃，其余随便下，偶尔犯错；
-//   普通：每一手都看对方怎么应（两层），会算征子；
-//   进阶：六层搜索（限时 1.5 秒），候选点集中在气紧的块周围。
+//   普通：有子被叫吃时看对方怎么应（两层），会算征子；平时多半随手下；
+//   进阶：六层搜索（限时 1.5 秒），候选点集中在气紧的块周围；平时也会随手下，只是少一些。
 
 import { type Color } from '../game/rules.ts';
 import { allGroups, cloneGo, groupAt, isLegal, legalPoints, neighbors, playGo, type GoState } from './rules.ts';
@@ -236,10 +236,13 @@ function easyMove(s: GoState, target: number, rng: () => number): number {
   return pool[Math.floor(rng() * pool.length)];
 }
 
+/** 有多大机会随手下一手 */
+export const SLIP: Record<2 | 3, number> = { 2: 0.85, 3: 0.7 };
+
 export function chooseGoMove(s: GoState, target: number, level: GoLevel, rng: () => number = Math.random): number {
   if (level === 1) return easyMove(s, target, rng);
-  // 普通：没有谁被叫吃时，多半随手下，不然比入门一下子难太多
-  if (level === 2 && rng() < 0.75 && !allGroups(s.board, s.size).some((g) => g.libs.length === 1)) return easyMove(s, target, rng);
+  // 没有谁被叫吃时，有时随手下：不然每升一档都一下子难太多
+  if (rng() < SLIP[level] && !allGroups(s.board, s.size).some((g) => g.libs.length === 1)) return easyMove(s, target, rng);
   if (level === 2) return searchMove(s, target, 2, 10, 400, rng);
   return searchMove(s, target, 6, 10, 1500, rng);
 }

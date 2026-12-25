@@ -5,7 +5,7 @@
 // 五子棋用引擎的连续冲四求解，吃子题用 capture-search；都在主线程上算，几毫秒。
 
 import { Engine } from '../ai/engine.ts';
-import { LEVELS } from '../ai/levels.ts';
+import { STEADY } from '../ai/levels.ts';
 import { Prover } from './prover.ts';
 import { bestDefense, captureFirstMoves, captureSteps, defenderLoses } from '../go/capture-search.ts';
 import { cloneGo, groupAt, isLegal, newGo, playGo, type GoState } from '../go/rules.ts';
@@ -41,7 +41,7 @@ const LIVE_NODES = 150_000;
 const LIVE_MS = 120;
 const LIVE_VCF = 10_000;
 /** 没算出必胜时替白棋应手 */
-const DEFENDER = { ...LEVELS[3], timeMs: 150, rootNoise: 0 };
+const DEFENDER = { ...STEADY, timeMs: 150, rootNoise: 0 };
 /** 下错时给玩家看一手化解的应法：够用就行，别让落子卡住 */
 const REFUTER = { ...DEFENDER, timeMs: 60 };
 

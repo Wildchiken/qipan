@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Engine, F_WIN, mulberry32 } from '../src/ai/engine.ts';
-import { LEVELS } from '../src/ai/levels.ts';
+import { LEVELS as SETTINGS } from '../src/ai/levels.ts';
 import { BLACK, WHITE, SIZE, colorOfMove, replay, toIndex, type Color } from '../src/game/rules.ts';
 
+// 走神是故意的，考基本功时先关掉
+const LEVELS = SETTINGS.map((l) => ({ ...l, slip: 0 }));
 const at = (x: number, y: number) => toIndex(x, y);
 const CORNERS = [at(0, 0), at(14, 0), at(0, 14), at(14, 14), at(0, 7), at(14, 7)];
 

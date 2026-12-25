@@ -1233,6 +1233,11 @@
   .actions {
     padding: 6px 0 8px;
   }
+
+  /* 下面正问着一句话（求和、认输、悔棋）：先答话，快捷短语让位 */
+  .game:has(.notice .btn-row, .card.ask) .phrases {
+    display: none;
+  }
 }
 
 /* 夹在字里的：小图标紧挨着字 */

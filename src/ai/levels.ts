@@ -1,5 +1,6 @@
 // 五档难度。前两档是"看一步、会犯错"的贪心走法，给新手赢的机会；
-// 后三档是 alpha-beta 搜索，高级和大师还会算连续冲四（VCF）并检查对方的冲四杀。
+// 后三档是 alpha-beta 搜索。中级、高级像人一样偶尔走神（slip），大师每一手都认真算。
+// 各档的强弱是用四种水平的模拟玩家量出来的：node scripts/level-check.ts，数字见 docs/开发说明.md。
 
 export interface LevelConfig {
   level: number;
@@ -30,6 +31,10 @@ export interface LevelConfig {
   /** 走之前检查对方有没有冲四杀 */
   safety?: boolean;
   safetyTries?: number;
+  /** 搜索：有多大机会这一手不往下算，像人走神一样凭感觉下（冲四还是一定挡） */
+  slip?: number;
+  /** 走神时看漏对方活三的概率 */
+  slipBlock3?: number;
   /** 分数相差不大时随机挑，让棋路有变化 */
   rootNoise?: number;
   /** 界面上至少"想"这么久，避免秒下显得突兀 */
@@ -41,13 +46,13 @@ export const LEVELS: readonly LevelConfig[] = [
     level: 1,
     mode: 'greedy',
     top: 8,
-    temp: 2.2,
+    temp: 1.8,
     attack: 1,
     defense: 0.7,
     combos: false,
-    missWin: 0.2,
-    missBlock4: 0.35,
-    missBlock3: 0.5,
+    missWin: 0.08,
+    missBlock4: 0.12,
+    missBlock3: 0.4,
     minDelayMs: 450,
   },
   {
@@ -71,19 +76,22 @@ export const LEVELS: readonly LevelConfig[] = [
     timeMs: 600,
     vcf: 0,
     safety: false,
+    slip: 0.45,
+    slipBlock3: 0.1,
     rootNoise: 300,
     minDelayMs: 350,
   },
   {
     level: 4,
     mode: 'search',
-    depth: 6,
+    depth: 4,
     width: 11,
     timeMs: 1200,
-    vcf: 12,
+    vcf: 4,
     vcfNodes: 6000,
-    safety: true,
-    safetyTries: 6,
+    safety: false,
+    slip: 0.22,
+    slipBlock3: 0.15,
     minDelayMs: 250,
   },
   {
@@ -100,8 +108,10 @@ export const LEVELS: readonly LevelConfig[] = [
   },
 ];
 
-/** 给玩家的"提示"用高级的算法，但不带随机 */
-export const HINT_LEVEL: LevelConfig = { ...LEVELS[3], timeMs: 1000, minDelayMs: 0 };
+/** 不是给人挑的档：每一手都算到底、不走神，又比大师快。给"提示"、做题的防守方和出题用 */
+export const STEADY: LevelConfig = { level: 4, mode: 'search', depth: 6, width: 11, timeMs: 1200, vcf: 12, vcfNodes: 6000, safety: true, safetyTries: 6, minDelayMs: 0 };
+
+export const HINT_LEVEL: LevelConfig = { ...STEADY, timeMs: 1000 };
 
 export function levelConfig(level: number): LevelConfig {
   return LEVELS[Math.min(Math.max(Math.round(level), 1), LEVELS.length) - 1];
