@@ -36,6 +36,26 @@
         document.documentElement.dataset.peak = /^\/(go(\/capture)?)?\/?$/.test(location.pathname) ? 'home' : 'far';
       })();
     </script>
+    <!-- 首页的字和画也提前取，不等主脚本来点名。清单和 src/ui/picture.ts、public/fonts/fonts.css 对应（tests/preload.test.ts 会查） -->
+    <script>
+      (function () {
+        var root = document.documentElement;
+        if (root.dataset.peak !== 'home') return;
+        var add = function (as, href) {
+          var l = document.createElement('link');
+          l.rel = 'preload';
+          l.as = as;
+          l.href = href;
+          if (as === 'font') l.crossOrigin = 'anonymous';
+          else l.fetchPriority = 'low';
+          document.head.appendChild(l);
+        };
+        ['400', '600'].forEach(function (w) { add('font', '/fonts/notoserifsc-' + w + '-home.woff2'); });
+        add('image', root.dataset.theme === 'dark' ? '/ink/stones-night.webp' : '/ink/stones.webp');
+        var go = /^\/go/.test(location.pathname);
+        ('far water ' + (go ? 'cut desk-go mirror-go' : 'boat boat2 desk mirror') + ' pav slope-d guest jar1 lid1 jar2 lid2').split(' ').forEach(function (n) { add('image', '/ink/home/' + n + '.webp'); });
+      })();
+    </script>
     <!-- 山是现场画的：后台线程现在就开，和主脚本同时下载，不排在它后面（src/ui/peak.ts 接手）。文件名由 vite.config.ts 填 -->
     <script>
       (function () {

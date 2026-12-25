@@ -79,6 +79,8 @@ export interface Notice {
   actions?: ActionDef[];
   /** 不打断对局的小提示：文字和按钮排一行 */
   slim?: boolean;
+  /** 这盘棋根本不在了：棋盘也不摆，只留这一句 */
+  lost?: boolean;
   /** 出错（链接打不开、连不上）：画成统一的空状态，带一句毛笔字 */
   error?: string;
 }
@@ -562,6 +564,7 @@ export class GameScreen {
   private renderPanels(): void {
     const vm = this.vm;
     if (!vm) return;
+    this.el.classList.toggle('lost', !!vm?.notice?.lost);
     const parts: HTMLElement[] = [];
 
     if (vm.share) {

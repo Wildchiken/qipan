@@ -376,6 +376,19 @@
   --man: 10px;
 }
 
+/* 两种棋的画叠在一起，晚到的那张也先占好位置 */
+.world .two img {
+  height: 100%;
+}
+
+.world .c0 .two {
+  aspect-ratio: 2100 / 1200;
+}
+
+.world .d0 .two {
+  aspect-ratio: 2100 / 990;
+}
+
 .world .d0 .two {
   opacity: 0.7;
   transition: opacity 0.4s;

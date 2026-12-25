@@ -553,10 +553,11 @@ export class OnlineMode implements Screen {
     else if (this.conn === 'retrying')
       notice =
         this.retry > 4
-          ? { text: t('roomError'), error: t('errBrushNet'), actions: [{ id: 'retry', label: t('retry'), primary: true, onClick: () => location.reload() }, { id: 'home', label: t('home'), onClick: () => this.nav(this.homePath) }] }
+          ? { lost: !v, text: t('roomError'), error: t('errBrushNet'), actions: [{ id: 'retry', label: t('retry'), primary: true, onClick: () => location.reload() }, { id: 'home', label: t('home'), onClick: () => this.nav(this.homePath) }] }
           : { text: t('reconnecting') };
     else if (gone)
       notice = {
+        lost: true,
         text: t('matchGone'),
         error: t('errBrushGone'),
         actions: [

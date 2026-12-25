@@ -23,7 +23,10 @@ const GOOD19 = [[11, 9], [15, 9], [3, 9]] as const;
 /** 吃子：白子三面被围，第四颗黑子（最后一个）落下来就提走 */
 const TAKE: Men = [[3, 2, 1], [2, 2, 0], [3, 1, 0], [4, 2, 0], [3, 3, 0]];
 
-const img = (name: string) => h('img', { src: `/ink/home/${name}.webp`, alt: '', draggable: 'false' });
+const src = (name: string) => `/ink/home/${name}.webp`;
+/** 只有一种棋才用得到的画：先不下载，轮到它或者闲下来再取（Picture.need） */
+const ONLY: Record<string, 'gomoku' | 'go'> = { boat: 'gomoku', boat2: 'gomoku', desk: 'gomoku', mirror: 'gomoku', cut: 'go', 'desk-go': 'go', 'mirror-go': 'go' };
+const img = (name: string) => h('img', { ...(ONLY[name] ? { 'data-name': name } : { src: src(name) }), alt: '', draggable: 'false' });
 const man = (cls = '') => h('i', { class: `pst ${cls}` });
 const span = (cls: string, ...kids: (Node | null)[]) => h('span', { class: cls }, ...kids);
 
@@ -106,14 +109,29 @@ export class Picture {
       this.el.append(b);
     }
     this.layout();
+    if (only) this.need(only === 'match' ? 'gomoku' : 'go');
+  }
+
+  /** 这种棋要用的画现在就取，另一种的等页面闲下来再取 */
+  private need(kind: 'gomoku' | 'go'): void {
+    const load = (k: 'gomoku' | 'go') => {
+      for (const i of this.el.querySelectorAll<HTMLImageElement>('img[data-name]')) {
+        if (ONLY[i.dataset.name!] !== k) continue;
+        i.src = src(i.dataset.name!);
+        delete i.dataset.name;
+      }
+    };
+    load(kind);
     if (first) this.whenDrawn();
     first = false;
+    const rest = () => setTimeout(() => load(kind === 'go' ? 'gomoku' : 'go'), 1200);
+    document.readyState === 'complete' ? rest() : addEventListener('load', rest, { once: true });
   }
 
   /** 第一次打开、图还在路上：每处等自己的图齐了再淡进来，不一张张突然冒出来。名字不等，照样能点 */
   private whenDrawn(): void {
     for (const e of this.el.querySelectorAll<HTMLElement>('.far, .river, .pic')) {
-      const imgs = e instanceof HTMLImageElement ? [e] : [...e.querySelectorAll('img')];
+      const imgs = (e instanceof HTMLImageElement ? [e] : [...e.querySelectorAll('img')]).filter((i) => i.src);
       if (!imgs.length || imgs.every((i) => i.complete)) continue;
       const a = e.animate([{ opacity: 0, offset: 0 }], { duration: 420, easing: 'ease-out', fill: 'backwards', id: 'late' });
       a.pause();
@@ -161,6 +179,7 @@ export class Picture {
   /** 五子棋、围棋：画里的棋盘跟着换，旧子一颗颗提走，新子一颗颗落下 */
   setGo(go: boolean): void {
     this.el.classList.toggle('weiqi', go);
+    this.need(go ? 'go' : 'gomoku');
   }
 
   layout(): PictureLayout {

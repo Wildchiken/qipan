@@ -2296,7 +2296,7 @@ a.btn[aria-disabled='true'] {
 
 .phrases {
   display: flex;
-  gap: 8px;
+  gap: 5px;
   overflow-x: auto;
   scrollbar-width: none;
   padding-bottom: 2px;
@@ -2305,12 +2305,12 @@ a.btn[aria-disabled='true'] {
 .phrase {
   flex: none;
   height: 34px;
-  padding: 0 14px;
+  padding: 0 9px;
   border: 1px solid var(--rule-2);
   border-radius: 17px;
   background: transparent;
   font-family: var(--serif);
-  font-size: 14px;
+  font-size: 13px;
   color: var(--ink);
 }
 
@@ -2320,6 +2320,24 @@ a.btn[aria-disabled='true'] {
 
 .phrase:disabled {
   opacity: 0.45;
+}
+
+/* 电脑上不好横着滑：放不下就换行 */
+@media (min-width: 900px) {
+  .phrases {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
+
+/* 这盘棋不在了：不摆一张假棋盘 */
+.game.lost :is(.board-col, .side-col > :not(.panel-stack), .menu-wrap) {
+  display: none;
+}
+
+.game.lost .game-body {
+  display: block;
+  padding-top: 18vh;
 }
 
 /* 快速匹配等待页（画和摆法在 home.css） */
@@ -2484,6 +2502,11 @@ a.btn[aria-disabled='true'] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 40px;
+  }
+
+  /* 只有一盘：占满一行，和上面那条线对齐 */
+  .records .rec-list > :only-child {
+    grid-column: 1 / -1;
   }
 
   .rec:hover .rec-title {
@@ -3600,7 +3623,7 @@ a.btn[aria-disabled='true'] {
   position: absolute;
   top: 3px;
   right: 4px;
-  font-size: 10px;
+  font-size: 11px;
   font-style: normal;
   color: var(--seal);
 }
