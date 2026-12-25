@@ -43,7 +43,7 @@ const men = (list: Men, m: number, cls: string, up: number, high: number) =>
     const e = h('i', { class: `man ${cls}`, style: `--i:${i}` }, man(w ? 'w' : ''));
     return spot(e, x, y, m, up, high);
   });
-const good = (list: readonly (readonly [number, number])[], m: number, cls: string) => list.map(([x, y], i) => spot(h('i', { class: `good ${cls}`, style: `--i:${i}` }, h('b', { text: String(i + 1) })), x, y, m, 66, 330));
+const good = (list: readonly (readonly [number, number])[], m: number, cls: string) => list.map(([x, y], i) => spot(h('i', { class: `good ${cls}${i ? '' : ' best'}`, style: `--i:${i}` }, h('b', { text: String(i + 1) })), x, y, m, 66, 330));
 
 const DRAW: Record<Slot, (part?: Place) => HTMLElement[]> = {
   water: (only) => [
@@ -59,13 +59,15 @@ const DRAW: Record<Slot, (part?: Place) => HTMLElement[]> = {
   lab: () => [span('d0', span('two', img('mirror'), img('mirror-go'), ...men(LAB5, 14, 'five', 66, 330), ...men(LAB19, 18, 'nineteen', 66, 330)), ...good(GOOD5, 14, 'five'), ...good(GOOD19, 18, 'nineteen'))],
 };
 
-/** 四处各在屏幕哪里（宽、高的比例） */
+/** 四处各在屏幕哪里（宽、高的比例）。竖屏排成岸边一线：横的是第几格，竖的是画的底边，名字都在它下面同一条线上 */
 const AT = {
   wide: { friend: [0.315, 0.335], water: [0.17, 0.56], lab: [0.335, 0.72], local: [0.15, 0.845] },
-  tall: { water: [0.255, 0.612], friend: [0.755, 0.6], local: [0.255, 0.815], lab: [0.755, 0.812] },
+  tall: { water: [0, 0.8], friend: [1, 0.8], local: [2, 0.8], lab: [3, 0.8] },
 } satisfies Record<string, Record<Slot, [number, number]>>;
-/** 走近时放大几倍 */
-const NEAR = { wide: 1.9, tall: 1.7 };
+/** 走近时放大几倍。竖屏平时画得小，走近后和以前一样大 */
+const near = ({ W, wide, u }: PictureLayout, k: number) => (wide ? 1.9 : (Math.min(180 * u, W * 0.465) * 1.7) / (k * 200));
+/** 竖屏一格多宽 */
+const cell = (W: number) => (W - 20) / 4;
 
 /** 页面 → 它上面的画，换页过渡（transition.ts）要用 */
 export const pictureOf = new WeakMap<HTMLElement, Picture>();
@@ -185,18 +187,19 @@ export class Picture {
   layout(): PictureLayout {
     const L = measure();
     const { W, H, wide, u } = L;
-    const w = wide ? Math.min(265 * u, W * 0.2) : Math.min(180 * u, W * 0.465);
+    const w = wide ? Math.min(265 * u, W * 0.2) : Math.min(120 * u, W * 0.31);
     this.k = w / 200;
     const set = (k: string, v: string | number) => this.el.style.setProperty(k, String(v));
     set('--w', `${w}px`);
+    set('--cw', `${wide ? w : cell(W)}px`);
     set('--k', this.k);
-    set('--z', this.k * NEAR[wide ? 'wide' : 'tall']);
-    set('--fn', `${clamp((wide ? 21 : 17) * u, 15, 26)}px`);
+    set('--z', this.k * near(L, this.k));
+    set('--fn', `${clamp((wide ? 21 : 16) * u, wide ? 15 : 14, 26)}px`);
     for (const [slot, b] of this.spots) {
       const [x, y] = this.at(slot, L);
       Object.assign(b.style, { left: `${x}px`, top: `${y}px` });
     }
-    Object.assign(this.far.style, { width: `${W * (wide ? 1.05 : 2)}px`, left: `${W * (wide ? -0.42 : -0.5)}px`, top: `${H * (wide ? 0.26 : 0.52)}px`, opacity: wide ? '.55' : '.3' });
+    Object.assign(this.far.style, { width: `${W * (wide ? 1.05 : 2)}px`, left: `${W * (wide ? -0.42 : -0.5)}px`, top: `${H * (wide ? 0.26 : 0.8) - (wide ? 0 : W * 0.27)}px`, opacity: wide ? '.55' : '.22' });
     Object.assign(this.river.style, { width: `${W * (wide ? 0.62 : 1.3)}px`, left: `${W * (wide ? -0.06 : -0.2)}px`, top: `${H * (wide ? 0.5 : 0.6)}px` });
     if (this.near) this.quietly(() => this.aim(L));
     return L;
@@ -204,15 +207,13 @@ export class Picture {
 
   private at(slot: Slot, { W, H, wide }: PictureLayout): [number, number] {
     const [x, y] = AT[wide ? 'wide' : 'tall'][slot];
-    // 矮屏手机：上面那一排往下让一点，亭子尖不碰到字
-    const low = !wide && H < 700 ? (slot === 'water' ? 0.013 : slot === 'friend' ? 0.02 : 0) : 0;
-    return [x * W, (y + low) * H];
+    return wide ? [x * W, y * H] : [10 + cell(W) * (x + 0.5), y * H - this.k * 63 + 23];
   }
 
   private aim(L: PictureLayout): void {
     const { at, panel } = this.near!;
     const [x, y] = this.at(slotOf(at), L);
-    const k = NEAR[L.wide ? 'wide' : 'tall'];
+    const k = near(L, this.k);
     // 边上要放几行选项：横屏画在左、字在右，竖屏画在上、字在下
     const tx = L.W * (panel && L.wide ? 0.34 : 0.5);
     const ty = L.H * (panel && !L.wide ? 0.23 : 0.42);

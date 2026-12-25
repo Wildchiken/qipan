@@ -5,7 +5,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, unlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { stone } from '../../src/ink/brush.mjs';
+import { fbm, stone } from '../../src/ink/brush.mjs';
 import { paint } from '../../src/ink/worker.ts';
 
 const OUT = fileURLToPath(new URL('../../public/ink/', import.meta.url));
@@ -48,7 +48,32 @@ function stones(name, night) {
   save(name, W, n * V, px, 'rgba', ['-q', '82', '-alpha_q', '90']);
 }
 
-const jobs = { stones: () => stones('stones', false), 'stones-night': () => stones('stones-night', true) };
+/** 手机首页「和电脑下」底下那一笔：横着一抹，圆头起笔，越走越干，收笔一丝丝散开。只存浓淡（透明度），颜色由样式给，深色模式直接换色 */
+function stroke() {
+  const q = 3, W = 280 * q, H = 84 * q, px = Buffer.alloc(W * H * 4);
+  const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let j = 0; j < H; j++)
+    for (let i = 0; i < W; i++) {
+      const x = i / q, t = (x - 8) / 266;
+      // 笔走的路微微上扬，中间宽两头窄
+      const mid = 43 - 3 * t + 2.2 * Math.sin(t * 5.2 + 0.4);
+      const half = 31 * (0.86 + 0.14 * Math.sin(Math.min(1, t * 1.25) * Math.PI)) + (fbm(x * 0.035, 3, 3) - 0.5) * 7;
+      const v = (j / q - mid) / half;
+      if (Math.abs(v) > 1.15) continue;
+      // 每根毛起得早晚、走得远近都不一样；顺着笔的方向断续
+      const hair = fbm(v * 13 + 40, x * 0.006, 4), fine = fbm(v * 46 + 9, x * 0.02, 3);
+      const from = 8 + 17 * v * v + (fbm(v * 5 + 2, 7, 3) - 0.5) * 12;
+      const to = 276 - 30 * Math.abs(v + 0.15) ** 1.6 - 46 * smooth(0.42, 0.7, hair) - 18 * (fine - 0.35);
+      const dry = smooth(0.66, 1.02, t) * 0.75 + smooth(0.72, 1, Math.abs(v)) * 0.32;
+      let a = smooth(from - 1.4, from + 1.6, x) * (1 - smooth(to - 9, to + 3, x)) * (1 - smooth(0.93, 1.03, Math.abs(v) + (fine - 0.5) * 0.12));
+      a *= smooth(dry - 0.2, dry + 0.06, 0.62 * fine + 0.38 * hair);
+      a *= 0.93 + 0.07 * fbm(x * 0.03, j / q * 0.08, 3);
+      px[(j * W + i) * 4 + 3] = Math.round(255 * a);
+    }
+  save('../../src/ink/stroke', W, H, px, 'rgba', ['-q', '60', '-alpha_q', '60']);
+}
+
+const jobs = { stroke, stones: () => stones('stones', false), 'stones-night': () => stones('stones-night', true) };
 jobs['m-home'] = () => home('m-home', false, 2.6);
 jobs['d-home'] = () => home('d-home', true, 1.7);
 

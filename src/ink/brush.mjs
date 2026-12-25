@@ -98,4 +98,4 @@ function hill(w,h,q,five,seed,o={}){const S=Sheet(w,h,q),{W,H,D}=S,R=rng(seed||7
  let pts=[],si=1;for(let x=0;x<W;x+=Math.max(3,Math.round((o.bold?6:3)*q))){const pr=fbm(x/u*1.3+40,1+V*4.1,3),fade=fdOf(x);if(pr*fade<.27){if(pts.length>4)brush(S,pts,{w:u/q*(o.bold?.09:.06),d:o.bold?1.5:.9,den:o.bold?1.7:1.1,load:1.05,use:.7,dry:.12,seed:70+si++});pts=[];continue}pts.push([x/q,Yr[x]/q+.6,clamp((pr-.2)*2.1,.15,1.15)*fade])}
  if(pts.length>4)brush(S,pts,{w:u/q*(o.bold?.09:.06),d:o.bold?1.5:.9,den:o.bold?1.7:1.1,load:1.05,use:.7,dry:.12,seed:99});
  S.Y=Yr;return out(S)}
-export { stone, hill, brush, Sheet as sheet };
+export { fbm, stone, hill, brush, Sheet as sheet };

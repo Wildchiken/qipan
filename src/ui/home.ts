@@ -569,7 +569,7 @@ export class HomeScreen implements Screen {
     const { W, H, wide, u } = this.pic.layout();
     const en = getLang() !== 'zh';
     // 和 home.css 里 .peak-home 是同一组数
-    this.hill = wide ? { y: 0, w: W, h: H } : { y: H < 700 ? 58 : Math.max(H * 0.055, 48), w: W, h: H * 0.455 };
+    this.hill = wide ? { y: 0, w: W, h: H } : { y: H < 700 ? 58 : Math.max(H * 0.055, 48), w: W, h: H * (H < 700 ? 0.49 : 0.55) };
     const set = (k: string, v: string) => this.pic.el.style.setProperty(k, v);
     const at = (e: HTMLElement, x: number, y: number) => Object.assign(e.style, { left: `${x.toFixed(1)}px`, top: `${y.toFixed(1)}px` });
     const fl = clamp((wide ? 19 : 16) * u, 14, 23);
@@ -584,7 +584,7 @@ export class HomeScreen implements Screen {
     this.levelBtns.forEach((_, i) => {
       const [x, y] = this.xy(i);
       at(this.dots[i], x, y);
-      at(this.lanes[i], 4, y + (wide ? -4 * u : 4));
+      at(this.lanes[i], 4, y + (wide ? -4 * u : en ? -6 : 4));
       this.lanes[i].style.width = `${Math.max(0, x - (wide ? 20 * u : 8) - 4)}px`;
     });
     const p = [0, 1, 2, 3, 4].map((v) => this.xy(v));
@@ -592,12 +592,15 @@ export class HomeScreen implements Screen {
     const foot = this.hill.y + this.hill.h * (wide ? 0.8 : 0.86);
     const line = [...p.map(([x, y]) => [x + g, y + g]), [W, p[4][1] + g], [W, foot], [p[0][0] + g * 2, foot]];
     this.slope.style.clipPath = `polygon(${line.map(([x, y]) => `${x.toFixed(0)}px ${y.toFixed(0)}px`).join(', ')})`;
-    // 英文标题长：小屏上往左让，不出右边
-    const gx = wide ? Math.min(W * 0.74, en ? W - clamp(50 * u, 27, 62) * 6.8 - 12 : W) : W * (en ? 0.45 : 0.47);
+    // 英文标题长：往左让，不出右边
+    const gx = Math.min(W * 0.74, en ? W - clamp(50 * u, 27, 62) * 6.8 - 12 : W);
     // 横过来的手机矮：往上让一点，下面几行才放得下
     const tall = clamp(50 * u, 27, 62) * 1.25 + fl * 3.2 + 12 + (this.kind !== 'gomoku' && this.needDownload ? 21 : 0);
-    at(this.begin, gx, wide ? Math.min(H * 0.785, H - tall - 12) : H * 0.425);
-    set('--left', `${((W < 350 ? 10 : 24) - gx).toFixed(1)}px`);
+    // 竖屏：「和电脑下」是一笔墨，靠右压在山脚，拇指正好够到
+    const inkW = Math.min(252 * u, W * 0.66);
+    set('--bw', `${inkW.toFixed(1)}px`);
+    at(this.begin, wide ? gx : W - inkW - 14 * u, wide ? Math.min(H * 0.785, H - tall - 12) : this.xy(0)[1] - 13 * u);
+    set('--left', `${((W < 350 ? 10 : 24) - (W - inkW - 14 * u)).toFixed(1)}px`);
     const left = wide ? W * 0.045 : 24;
     const top = wide ? H * 0.06 : 20;
     at(this.brand, left, top);

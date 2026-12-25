@@ -15,12 +15,13 @@
 /* 竖屏的山：上边让出站名，下边让出四处画。和 home.ts 的 mountain() 是同一组数 */
 .peak-home {
   top: max(5.5dvh, 48px);
-  height: 45.5dvh;
+  height: 55dvh;
 }
 
 @media (max-height: 699px) {
   .peak-home {
     top: 58px;
+    height: 49dvh;
   }
 }
 
@@ -90,7 +91,7 @@
 
 /* 画和名字是同一个按钮 */
 .world .spot {
-  width: var(--w);
+  width: var(--cw);
   height: calc(var(--k) * 126px + 46px);
   padding: 0;
   border: 0;
@@ -109,7 +110,7 @@
 /* 画按走近后的大小备好，平时缩着看；走近时是还原，不是拉大，所以一直是清楚的 */
 .world .pic {
   position: absolute;
-  left: 0;
+  left: calc((var(--cw) - var(--w)) / 2);
   top: 0;
   width: 200px;
   height: 150px;
@@ -182,6 +183,81 @@
 
 .world .spot.pressed .name {
   transform: translateX(-50%) scale(0.95);
+}
+
+/* 竖屏：四处在岸边排成一线，名字同一条线。每处只留最要紧的一样，别的走近了才看见 */
+@media not all and (min-aspect-ratio: 6/5) {
+  .world .spot .name,
+  .world [data-slot] .name {
+    --u: 126;
+    line-height: 26px;
+  }
+
+  .world .river,
+  .world:not(.near) :is(.a2, .c1, .c2, .good:not(.best)) {
+    opacity: 0;
+  }
+
+  .world .pic > * {
+    transition:
+      transform 0.55s var(--walk),
+      scale 0.8s cubic-bezier(0.5, 0, 0.3, 1),
+      translate 0.8s cubic-bezier(0.5, 0, 0.3, 1),
+      opacity 0.4s;
+  }
+
+  .world:not(.near) .a1 {
+    translate: 19px 4px;
+  }
+
+  .world:not(.near) .b0 {
+    scale: 0.6;
+    translate: -4px -10px;
+  }
+
+  .world:not(.near) .b1,
+  .world:not(.near) :is(.b2, .b3) {
+    translate: 0 2px;
+  }
+
+  .world:not(.near) .d0 {
+    scale: 0.76;
+    translate: 0 12px;
+  }
+
+  .world:not(.near) .d0 .two {
+    opacity: 1;
+  }
+
+  .world:not(.near) .e0 {
+    scale: 0.72;
+  }
+
+  .world:not(.near) .good {
+    scale: 1.9;
+  }
+}
+
+/* 英文名字长：窄屏上折成两行 */
+@media not all and (min-aspect-ratio: 6/5) {
+  :root[lang='en'] .world .spot .name {
+    width: calc(var(--cw) - 4px);
+    margin-top: 4px;
+    font-size: calc(var(--fn) * 0.92);
+    line-height: 18px;
+    text-align: center;
+    text-wrap: balance;
+    white-space: normal;
+  }
+
+  .world .spot .name::before {
+    content: none;
+  }
+
+  :root[lang='en'] .home-start {
+    font-size: calc(var(--fg) * 0.78);
+    letter-spacing: 0;
+  }
 }
 
 /* 船 */
@@ -879,13 +955,75 @@
   line-height: 1.6;
 }
 
-/* 竖屏：接着下、去哪学放在左边，和难度那一行平齐 */
+/* 竖屏：山下最重的一笔就是「和电脑下」，一看就能按；难度在山上已经写着，不再说一遍 */
 @media not all and (min-aspect-ratio: 6/5) {
+  .world .begin {
+    width: var(--bw);
+  }
+
+  .home-start {
+    position: relative;
+    width: 100%;
+    height: calc(var(--bw) * 0.3);
+    padding-right: 13%;
+    color: var(--paper);
+    font-size: calc(var(--fg) * 0.86);
+    line-height: 1;
+    text-align: center;
+    transition: transform 0.35s var(--walk);
+  }
+
+  .home-start::before {
+    --m: url('./ink/stroke.webp?inline') center / 100% 100% no-repeat;
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--ink);
+    -webkit-mask: var(--m);
+    mask: var(--m);
+    animation: sweep 0.7s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+  }
+
+  .home-start:active {
+    transform: scale(0.96);
+    transition-duration: 0.08s;
+  }
+
+  .world .begin-row {
+    justify-content: center;
+    gap: 22px;
+    font-size: 15px;
+  }
+
+  .world .begin-row > span {
+    display: none;
+  }
+
+  /* 接着下、去哪学放在左边，和执黑那一行平齐 */
   .world .begin-more {
     position: absolute;
     left: var(--left);
-    top: calc(var(--fg) * 1.25);
+    top: calc(var(--bw) * 0.3);
     margin: 0;
+  }
+
+  /* 平时只标两头和现在这一级；按住棋子时五级都出来 */
+  .world .ridge .level {
+    transition: opacity 0.25s;
+  }
+
+  .world:not(:has(.ridge-stone.held)) .ridge .lane:not(:nth-last-child(1), :nth-last-child(5)) .level:not([aria-checked='true'], .close, :focus-visible) {
+    opacity: 0;
+  }
+}
+
+@keyframes sweep {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
   }
 }
 
