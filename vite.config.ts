@@ -15,6 +15,11 @@ function offline(): Plugin {
       outDir = c.build.outDir;
     },
     closeBundle() {
+      // 画山的后台线程：index.html 里一打开就启动它，这里填上带指纹的文件名
+      const ink = readdirSync(join(outDir, 'assets')).filter((f) => /^worker-.*\.js$/.test(f) && readFileSync(join(outDir, 'assets', `${f}.map`), 'utf8').includes('ink/worker.ts'));
+      const home = readFileSync(join(outDir, 'index.html'), 'utf8');
+      if (ink.length !== 1 || !home.includes('%INK_WORKER%')) throw new Error('找不到画山的线程，或 index.html 里放它的位置');
+      writeFileSync(join(outDir, 'index.html'), home.replace('%INK_WORKER%', `/assets/${ink[0]}`));
       const extra = extraFiles(readFileSync(join(outDir, 'index.html'), 'utf8'));
       for (const [f, text] of Object.entries(extra)) {
         mkdirSync(dirname(join(outDir, f)), { recursive: true });

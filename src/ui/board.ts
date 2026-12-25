@@ -4,7 +4,7 @@
 
 import { water } from './flow.ts';
 import { s } from './dom.ts';
-import { playStone } from './sound.ts';
+import { playLift, playStone } from './sound.ts';
 import { settings } from '../store/settings.ts';
 import { BLACK, type Color } from '../game/rules.ts';
 
@@ -237,7 +237,10 @@ export class BoardView {
         ? (this.state.fresh !== this.prevLast ? this.state.fresh : -1)
         : this.prevCount >= 0 && count === this.prevCount + 1 && last !== this.prevLast ? last : -1;
     if (count !== this.prevCount || last !== this.prevLast) {
-      if (fresh >= 0 && !this.opts.still) playStone();
+      if (!this.opts.still) {
+        if (fresh >= 0) playStone(stones[fresh] === BLACK, (fresh % n) / (n - 1), Math.floor(fresh / n) / (n - 1));
+        else if (last !== this.prevLast && count < this.prevCount && this.prevCount - count <= 2) playLift(this.prevLast >= 0 ? (this.prevLast % n) / (n - 1) : 0.5);
+      }
       this.prevCount = count;
       this.prevLast = last;
     }
@@ -268,7 +271,7 @@ export class BoardView {
 
     this.el.classList.toggle('over', !!winLine?.length);
     if (winLine?.length) {
-      // 一笔墨走在棋子下面，只在子与子之间露出；五颗子中心各点一粒
+      // 一笔墨走在棋子下面，只在子与子之间露出；五颗子中心各点一粒，和五个琴音对上（sound.ts）
       const a = winLine[0];
       const b = winLine[winLine.length - 1];
       const ax = a % n, ay = Math.floor(a / n), bx = b % n, by = Math.floor(b / n);
@@ -284,7 +287,7 @@ export class BoardView {
       winLine.forEach((i, k) => {
         const dot = document.createElement('span');
         dot.className = `win-dot ${stones[i] === BLACK ? 'on-b' : 'on-w'}`;
-        dot.setAttribute('style', `${this.pos(i)};animation-delay:${(0.75 + k * 0.06).toFixed(2)}s`);
+        dot.setAttribute('style', `${this.pos(i)};animation-delay:${(0.3 + Math.min(k, 5) * 0.16).toFixed(2)}s`);
         this.marksEl.append(dot);
       });
     }

@@ -711,7 +711,8 @@ export class GameScreen {
       if (anim) {
         const r = vm.result;
         const kind = r.winner === 0 ? 'draw' : vm.perspective === undefined || r.winner === vm.perspective ? 'win' : 'loss';
-        setTimeout(() => playResult(kind), 1050);
+        // 连成五子：琴跟着那一笔墨走，低弦落在山长出来的那一刻（1150 毫秒）。终局那手的落子声先响完
+        setTimeout(() => playResult(kind), kind === 'win' && r.line?.length ? 300 : 500);
       }
       parts.push(
         h(

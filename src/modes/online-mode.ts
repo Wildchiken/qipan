@@ -33,7 +33,7 @@ import { SIZE } from '../game/rules.ts';
 import { KOMI, PASS, groupAt, countArea, isFull, isLegal, type GoCfg } from '../go/rules.ts';
 import { GoTimeline, ghostHint, goGameTitle, goWinText, marginText, takeStampText } from '../go/view.ts';
 import { KataClient } from '../go/katago/client.ts';
-import { playJoin } from '../ui/sound.ts';
+import { playCall } from '../ui/sound.ts';
 
 /** 给朋友的房间号：去掉容易看错的字符 */
 export function newRoomId(): string {
@@ -143,7 +143,7 @@ export class OnlineMode implements Screen {
     this.call = '';
     if (!key || (!document.hidden && document.hasFocus())) return;
     this.call = t(key.startsWith('turn') ? 'callTurn' : 'callAsk');
-    playJoin();
+    playCall();
   }
 
   /** 完整围棋双方都停了一手：由最后停的那一方的电脑估计死子，发给两边（只要一边下载模型） */

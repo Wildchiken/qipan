@@ -6,7 +6,7 @@ import { icon } from './icons.ts';
 import { BoardView, type BoardNote } from './board.ts';
 import { tabBar } from './tabbar.ts';
 import { emptyState } from './empty.ts';
-import { playCapture, playResult } from './sound.ts';
+import { playCapture, playSolved } from './sound.ts';
 import { getLang, t } from '../i18n.ts';
 import { fiveThrough } from '../game/rules.ts';
 import { settings } from '../store/settings.ts';
@@ -266,7 +266,7 @@ export class PuzzleScreen implements Screen {
     this.status = '';
     this.render();
     if (this.taken.length) playCapture(this.taken.length);
-    this.later(380, () => playResult(this.revealed ? 'draw' : 'win'));
+    if (!this.revealed) this.later(380, playSolved);
   }
 
   /** 翻到讲解的第 n 手 */

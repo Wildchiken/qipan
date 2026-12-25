@@ -5,7 +5,7 @@ import { icon } from './icons.ts';
 import { BoardView, miniBoard, type BoardNote } from './board.ts';
 import { goHome } from './controls.ts';
 import { tabBar } from './tabbar.ts';
-import { playCapture, playResult } from './sound.ts';
+import { playCapture, playSolved } from './sound.ts';
 import { getLang, t } from '../i18n.ts';
 import { LESSONS, at, type Lesson, type Text } from '../puzzles/lessons.ts';
 import { RULES } from '../puzzles/rules-text.ts';
@@ -128,7 +128,7 @@ export class LessonScreen implements Screen {
       this.ok = true;
       this.msg = '';
       this.render();
-      this.timers.push(window.setTimeout(() => playResult('win'), 300));
+      this.timers.push(window.setTimeout(() => playSolved(), 300));
       return;
     }
     const s = this.session!;
@@ -142,7 +142,7 @@ export class LessonScreen implements Screen {
     if (r.kind === 'solved') {
       this.ok = true;
       this.msg = '';
-      this.timers.push(window.setTimeout(() => playResult('win'), 300));
+      this.timers.push(window.setTimeout(() => playSolved(), 300));
     } else this.msg = t('learnGood');
     this.render();
   }
@@ -168,7 +168,7 @@ export class LessonScreen implements Screen {
     this.ok = true;
     this.msg = '';
     this.render();
-    playResult('win');
+    playSolved();
   }
 
   /** 数地盘的课：说明下面的按钮 */

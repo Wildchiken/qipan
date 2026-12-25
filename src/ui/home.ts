@@ -3,6 +3,7 @@
 // 点哪处就走近哪处：要先选几样的，在画旁边选（/?at=match、/?at=friend、/go/capture），不用选的直接进去。
 // 五子棋（/）和围棋（/go）是同一页，换棋种、走近、退回都不重建页面（main.ts 直接叫 turn）。
 
+import { playNotch } from './sound.ts';
 import { h } from './dom.ts';
 import { icon } from './icons.ts';
 import { tabBar } from './tabbar.ts';
@@ -226,12 +227,14 @@ export class HomeScreen implements Screen {
   private setLevel(n: number): void {
     if (this.kind === 'gomoku') this.setAI({ level: n });
     else this.setGo({ fullLevel: n as FullLevel });
-    this.mark(n);
+    this.mark(n, true);
     this.levelText.textContent = t('homeLevel', { name: this.name(n) });
     this.glide(n - 1);
   }
 
-  private mark(n: number): void {
+  /** tap：是人在换，出一声 */
+  private mark(n: number, tap = false): void {
+    if (tap && this.levelBtns[n - 1].getAttribute('aria-checked') !== 'true') playNotch(n - 1);
     this.levelBtns.forEach((b, i) => {
       const on = i === n - 1;
       b.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -337,7 +340,7 @@ export class HomeScreen implements Screen {
       held.moved = true;
       const [v] = nearest(e.clientX, e.clientY);
       this.put(v);
-      this.mark(Math.round(v) + 1);
+      this.mark(Math.round(v) + 1, true);
     });
     const drop = () => {
       if (!held) return;

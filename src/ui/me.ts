@@ -1,5 +1,6 @@
 // "我的"：昵称和本机设置。不注册，全部存在这台设备上。
 
+import { playStone } from './sound.ts';
 import { FULL_LEVELS } from '../go/katago/engine.ts';
 import { h } from './dom.ts';
 import { selectSeg } from './controls.ts';
@@ -87,6 +88,7 @@ export class MeScreen implements Screen {
               btn.classList.toggle('on', next);
               btn.setAttribute('aria-checked', next ? 'true' : 'false');
               this.set({ [key]: next });
+              if (key === 'sound' && next) playStone();
             },
           },
         },

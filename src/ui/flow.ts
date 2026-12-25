@@ -181,40 +181,68 @@ class Flow {
   ambient = false;
 
   constructor(
-    private readonly el: HTMLCanvasElement,
+    private el: HTMLCanvasElement,
     home: HTMLElement,
     end: HTMLElement,
   ) {
     this.home = new Slot(home);
     this.end = new Slot(end);
-    const gl = el.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
-    if (gl && (gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) this.gl = gl;
-    if (!this.gl) {
-      // 太旧的浏览器：山还在，只是不会流
-      el.parentElement?.classList.add('flat');
-      el.remove();
-      return;
-    }
-    this.build();
-    this.look();
-    this.resize();
+    if (!this.open()) return;
     addEventListener('resize', () => this.resize());
     new MutationObserver(() => this.look()).observe(document.documentElement, { attributeFilter: ['data-theme'] });
-    // 手机切到后台再回来，显卡里的东西可能被系统清空：重来一遍
-    el.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
-      cancelAnimationFrame(this.raf);
-      this.raf = 0;
-    });
-    el.addEventListener('webglcontextrestored', () => {
-      this.build();
-      for (const s of [this.home, this.end]) if (s.art) this.upload(s, s.art);
-      this.resize();
-    });
     document.addEventListener('visibilitychange', () => {
       this.last = 0;
       this.wake();
     });
+  }
+
+  /** 在画布上开工。显卡用不了就不流，山直接放上去：无论如何山都在 */
+  private open(): boolean {
+    const { el } = this;
+    const gl = el.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
+    this.gl = gl && !gl.isContextLost() ? gl : null;
+    if (!this.gl || !this.ready()) {
+      this.gl = null;
+      el.parentElement?.classList.add('flat');
+      el.remove();
+      for (const s of [this.home, this.end]) if (s.art) flat(s.el, s.art);
+      return false;
+    }
+    // 手机切到后台再回来、电脑睡醒、网页开得太多，显卡里的东西都可能被系统收走。
+    // 先等它还回来；不还就换一张新画布重来，不能让山从此不见
+    let wait = 0;
+    el.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+      wait = window.setTimeout(() => {
+        if (this.el !== el || !this.gl?.isContextLost()) return;
+        this.el = el.cloneNode() as HTMLCanvasElement;
+        el.replaceWith(this.el);
+        this.vel = this.dye = this.prs = this.div = null;
+        this.open();
+      }, 500);
+    });
+    el.addEventListener('webglcontextrestored', () => {
+      clearTimeout(wait);
+      if (this.el !== el) return;
+      this.ready();
+    });
+    return true;
+  }
+
+  /** 把要用的都送进显卡。显卡收走又还回来时也从头来一遍，连扩展都要重新要 */
+  private ready(): boolean {
+    const gl = this.gl!;
+    if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return false;
+    if (!this.build()) return false;
+    for (const s of [this.home, this.end]) {
+      s.ink = s.when = null;
+      if (s.art) this.upload(s, s.art);
+    }
+    this.look();
+    this.resize();
+    return true;
   }
 
   get alive(): boolean {
@@ -459,9 +487,11 @@ class Flow {
 
   // ---------- 显卡里的准备 ----------
 
-  private build(): void {
+  /** 返回：都准备好了没有 */
+  private build(): boolean {
     const gl = this.gl!;
-    this.vel = this.dye = this.prs = null;
+    let ok = true;
+    this.vel = this.dye = this.prs = this.div = null;
     const shader = (type: number, src: string) => {
       const s = gl.createShader(type)!;
       gl.shaderSource(s, src);
@@ -476,7 +506,10 @@ class Flow {
       gl.attachShader(p, fs);
       gl.bindAttribLocation(p, 0, 'a');
       gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) console.error('ink shader', name, gl.getShaderInfoLog(fs), gl.getProgramInfoLog(p));
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
+        console.error('ink shader', name, gl.getShaderInfoLog(fs), gl.getProgramInfoLog(p));
+        ok = false;
+      }
       const u: Prog['u'] = {};
       const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number;
       for (let i = 0; i < n; i++) {
@@ -492,6 +525,7 @@ class Flow {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     this.noise = this.texture(256, 256, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, fibre(), gl.REPEAT);
     this.blank = this.texture(1, 1, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4), gl.CLAMP_TO_EDGE);
+    return ok;
   }
 
   private bind(p: Prog, name: string, t: WebGLTexture, unit: number): void {
@@ -576,12 +610,14 @@ class Flow {
 
   private look(): void {
     const css = getComputedStyle(document.documentElement);
-    const rgb = (name: string) => {
-      const m = css.getPropertyValue(name).trim().replace('#', '');
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const rgb = (name: string, spare: string) => {
+      const v = css.getPropertyValue(name).trim();
+      const m = (/^#[\da-f]{6}$/i.test(v) ? v : spare).slice(1);
       return [0, 2, 4].map((i) => parseInt(m.slice(i, i + 2), 16) / 255);
     };
-    this.paper = rgb('--paper');
-    this.tint = rgb('--flow-ink');
+    this.paper = rgb('--paper', dark ? '#101315' : '#f3f5f5');
+    this.tint = rgb('--flow-ink', dark ? '#f4f7f8' : '#0c1011');
     this.wake();
   }
 }

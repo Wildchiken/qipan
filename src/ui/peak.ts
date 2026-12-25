@@ -16,10 +16,12 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** 画布放大几倍：够清楚就行，不跟着大屏无限放大 */
 const scale = (w: number, lo: number, hi: number) => clamp((innerWidth * devicePixelRatio) / w, lo, hi);
 
-/** 开一个后台线程画一张，画完就关 */
+/** 开一个后台线程画一张，画完就关。第一张用 index.html 里早早开好的那个 */
 function paint(job: Job): Promise<Painting> {
   return new Promise((ok, no) => {
-    const w = new Worker(new URL('../ink/worker.ts', import.meta.url), { type: 'module' });
+    const page = window as { __ink?: Worker };
+    const w = page.__ink ?? new Worker(new URL('../ink/worker.ts', import.meta.url), { type: 'module' });
+    delete page.__ink;
     const end = (f: () => void) => {
       w.terminate();
       f();
@@ -42,14 +44,17 @@ export function startPeak(seat?: { v: number; ready: number }): void {
     const mine = ++turn;
     const wide = isWide();
     // 很旧的手机画得慢，或者浏览器开不了后台线程：先用备好的一张顶上，不让首页空着
-    const spare = window.setTimeout(() => el.classList.add('spare'), 2500);
+    const spare = window.setTimeout(() => el.classList.add('spare'), 1400);
     void paint({ kind: 'home', wide, q: wide ? scale(HOME.wide.w, 1.1, 1.7) : scale(HOME.tall.w, 1.6, 2.6), vary, from: on && ridgeAt(on.v, wide) }).then(
       (art) => {
         clearTimeout(spare);
         if (mine !== turn) return;
         const late = el.classList.contains('spare');
-        el.classList.remove('spare');
         flow.bloom(flow.home, art, calm() || late ? 0 : ms, on ? Math.max(0, on.ready - performance.now()) : 0);
+        // 备好的那张淡掉，露出底下现画的这张
+        if (!late) return;
+        const gone = () => el.classList.remove('spare');
+        el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: calm() ? 0 : 600, easing: 'ease-out' }).finished.then(gone, gone);
       },
       () => {
         clearTimeout(spare);

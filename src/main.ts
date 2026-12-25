@@ -234,6 +234,14 @@ setPullHost({
   },
 });
 trackTaps();
+// 样式表和主脚本是同时下载的，Safari 不会替我们等它：样式没到就开场，画布量不到颜色和大小，山就出不来
+const css = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].find((l) => l.href.includes('/assets/'));
+if (css && !css.sheet) {
+  await new Promise((ok) => {
+    css.addEventListener('load', ok);
+    css.addEventListener('error', ok);
+  });
+}
 // 从 Mostone 主页过来的：那边最后一帧是一颗黑子，这里接住它，落到山脊上，山从它脚下洇开
 const relay = takeRelay();
 const first = homeKind(homeOf(location.pathname.replace(/\/+$/, '') || '/', location.search));
@@ -250,7 +258,6 @@ if (relay && first) {
 
 // 离线缓存：线上版本注册 Service Worker（开发时不注册，免得缓存住热更新）
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => undefined);
-  });
+  // 等画面都出来了再存：第一次来时不和山、船、亭子抢网速
+  window.addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('/sw.js').catch(() => undefined), 4000));
 }

@@ -36,6 +36,16 @@
         document.documentElement.dataset.peak = /^\/(go(\/capture)?)?\/?$/.test(location.pathname) ? 'home' : 'far';
       })();
     </script>
+    <!-- 山是现场画的：后台线程现在就开，和主脚本同时下载，不排在它后面（src/ui/peak.ts 接手）。文件名由 vite.config.ts 填 -->
+    <script>
+      (function () {
+        var file = '%INK_WORKER%';
+        if (file[0] !== '/' || document.documentElement.dataset.peak !== 'home') return;
+        try {
+          window.__ink = new Worker(file, { type: 'module' });
+        } catch (e) {}
+      })();
+    </script>
     <!-- 从 Mostone 主页点过来（#from=mostone&x=&y=&r=&t=）：主页最后一帧是纸色和一颗黑子，这里第一帧照着画，
          主脚本到了再交给山脊上那颗真的（src/ui/relay.ts）。有一项不对就当没这回事 -->
     <script>
@@ -59,10 +69,11 @@
         root.style.setProperty('--relay-d', r * 2 + 'px');
       })();
     </script>
-    <!-- 主脚本没载入（网站刚更新，手里还是旧页面；或者断网）：自动刷新一次，还不行就给一个重试按钮，不停在启动画面 -->
+    <!-- 主脚本或样式没载入（网站刚更新，手里还是旧页面；或者断网）：自动刷新一次，还不行就给一个重试按钮，不停在启动画面 -->
     <script>
       window.addEventListener('error', function (e) {
-        if (!e.target || e.target.tagName !== 'SCRIPT') return;
+        var el = e.target;
+        if (!el || (el.tagName !== 'SCRIPT' && !(el.tagName === 'LINK' && /\/assets\//.test(el.href) && el.rel === 'stylesheet'))) return;
         var last = 0;
         try {
           last = Number(sessionStorage.getItem('qipan.reloadedAt') || 0);
