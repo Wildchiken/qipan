@@ -706,13 +706,14 @@ export class OnlineMode implements Screen {
     };
     if (seat && v?.scoring) actions.push(resign);
     else if (seat && playing && v) {
-      if (!v.cfg.tc && !v.cfg.rated) {
+      // 计等级分的局不能悔棋（找真人下那一页写明了）
+      if (!v.cfg.rated) {
         actions.push({
           id: 'undo',
           label: t('requestUndo'),
           icon: 'undo',
           onClick: () => this.request('undo'),
-          disabled: offline || !!v.undo || !!v.opening || !moves.some((_, i) => colorOfMove(i) === seatColor(seat)),
+          disabled: offline || !!v.undo || !!v.opening || !moves.some((_, i) => i >= (v.openEnd ?? 0) && colorOfMove(i) === seatColor(seat)),
         });
       }
       if (full) actions.push({ id: 'pass', label: t('goPass'), icon: 'pass', onClick: () => this.pass(), disabled: !this.canMove() });

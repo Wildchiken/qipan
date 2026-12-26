@@ -445,7 +445,7 @@ export class HomeScreen implements Screen {
           this.matchTc = v;
           store(MATCH_TC_KEY, v);
         }),
-        h('p', { class: 'setup-note', text: t('renjuNote') }),
+        h('p', { class: 'setup-note', text: `${t('renjuNote')}${getLang() === 'zh' ? '' : ' '}${t('ratedNote')}` }),
         h(
           'button',
           {

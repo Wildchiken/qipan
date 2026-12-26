@@ -63,7 +63,7 @@ describe('房间：自由规则', () => {
     expect(v.score).toEqual({ black: 0, white: 1 });
   });
 
-  it('不是自己的回合不能下；悔棋只在不计时的局里', () => {
+  it('不是自己的回合不能下；朋友局能悔棋，计等级分的局不能', () => {
     const s = friendRoom();
     expect(apply(s, B, { t: 'move', idx: at(7, 7), n: 0 }, 0)).toBe(false);
     play(s, at(7, 7));
@@ -71,9 +71,31 @@ describe('房间：自由规则', () => {
     expect(apply(s, B, { t: 'undo-reply', ok: true }, 0)).toBe(true);
     expect(s.moves).toEqual([]);
 
-    const timed = friendRoom({ tc: '3+2' });
-    play(timed, at(7, 7));
-    expect(apply(timed, A, { t: 'undo' }, 0)).toBe(false);
+    const rated = friendRoom();
+    rated.cfg.rated = true;
+    play(rated, at(7, 7));
+    expect(apply(rated, A, { t: 'undo' }, 0)).toBe(false);
+  });
+
+  it('计时的朋友局：提了悔棋就停表，答复或收回以后接着走', () => {
+    const left = (s: RoomState, p: string, now: number) => viewFor(s, A, new Set([A, B]), 0, now).clock!.left[seatOf(s, p)!];
+    const s = friendRoom({ tc: '3+2' });
+    play(s, at(7, 7), 1000);
+    const b0 = left(s, B, 1000);
+    // 轮到 B，过了 5 秒 A 才提：这 5 秒算 B 的，之后等多久都不算
+    expect(apply(s, A, { t: 'undo' }, 6000)).toBe(true);
+    expect(left(s, B, 60_000)).toBe(b0 - 5000);
+    expect(viewFor(s, A, new Set([A, B]), 0, 60_000).clock!.running).toBeNull();
+    // 收回：接着走 B 的表
+    expect(apply(s, A, { t: 'undo' }, 60_000)).toBe(true);
+    expect(left(s, B, 61_000)).toBe(b0 - 6000);
+    // 再提、同意：退回去，走 A 的表
+    apply(s, A, { t: 'undo' }, 61_000);
+    const a0 = left(s, A, 61_000);
+    expect(apply(s, B, { t: 'undo-reply', ok: true }, 90_000)).toBe(true);
+    expect(s.moves).toEqual([]);
+    expect(left(s, A, 92_000)).toBe(a0 - 2000);
+    expect(left(s, B, 92_000)).toBe(b0 - 6000);
   });
 
   it('悔棋、求和提了以后，对方没回之前可以收回', () => {

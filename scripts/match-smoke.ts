@@ -186,7 +186,7 @@ await check('求和：对方拒绝后继续下', async () => {
   assert(v.status === 'playing', '不该结束');
 });
 
-await check('计时局不能悔棋', async () => {
+await check('计等级分的局不能悔棋', async () => {
   const before = JSON.stringify(other.last!.moves);
   other.send({ t: 'undo' });
   await new Promise((r) => setTimeout(r, 300));

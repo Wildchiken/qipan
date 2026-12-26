@@ -200,6 +200,15 @@ function passTurn(s: RoomState, mover: string, now: number, inc: boolean): void 
   c.since = now;
 }
 
+/** 有人提了悔棋：等对方答应的这段时间两边都不走表。收回、答复以后用 passTurn 接着走 */
+function holdClock(s: RoomState, now: number): void {
+  const c = s.clock;
+  if (!c?.actor) return;
+  c.left[c.actor] = Math.max(0, (c.left[c.actor] ?? 0) - (now - c.since));
+  c.actor = null;
+  c.since = now;
+}
+
 /** 一盘结束 */
 export function endGame(s: RoomState, result: GameResult, now: number): void {
   const c = s.clock;
@@ -312,8 +321,9 @@ export function takeSeat(s: RoomState, pid: string, online: ReadonlySet<string>,
     if (s.clock && s.cfg.tc) {
       delete s.clock.left[old];
       s.clock.left[pid] = tcMs(s.cfg.tc)[0];
-      if (s.clock.actor === old) {
-        s.clock.actor = pid;
+      // 停着表等悔棋答复时换了人：悔棋作废，表接着走
+      if (s.clock.actor === old || !s.clock.actor) {
+        s.clock.actor = actorPid(s);
         s.clock.since = now;
       }
     }
@@ -428,9 +438,9 @@ export function nextDeadline(s: RoomState): number | null {
   return times.length ? Math.min(...times) : null;
 }
 
-/** 能不能悔棋：只在不计时、不计分的局里，而且不能退进 Swap2 开局 */
+/** 能不能悔棋：计等级分的局不行，也不能退进 Swap2 开局 */
 function undoAllowed(s: RoomState, seat: Seat): boolean {
-  if (s.cfg.tc || s.cfg.rated || s.opening || s.scoring) return false;
+  if (s.cfg.rated || s.opening || s.scoring) return false;
   const mine = seatColor(seat);
   for (let i = s.openEnd; i < s.moves.length; i++) if (colorOfMove(i) === mine) return true;
   return false;
@@ -534,10 +544,12 @@ function act(s: RoomState, pid: string, msg: ClientMsg, now: number): boolean {
     case 'undo': {
       if (s.status === 'playing' && s.undo === seat) {
         s.undo = null;
+        passTurn(s, pid, now, false);
         return true;
       }
       if (s.status !== 'playing' || s.undo || !undoAllowed(s, seat)) return false;
       s.undo = seat;
+      holdClock(s, now);
       return true;
     }
     case 'undo-reply': {
@@ -552,6 +564,7 @@ function act(s: RoomState, pid: string, msg: ClientMsg, now: number): boolean {
         }
       }
       s.undo = null;
+      passTurn(s, pid, now, false);
       return true;
     }
     case 'draw': {
