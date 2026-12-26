@@ -1511,3 +1511,27 @@
     display: none;
   }
 }
+
+/* 矮屏手机联机对局多一行短语：各行收紧，棋盘最多窄一点点，整页不用滚 */
+@media (max-width: 767px) and (max-height: 720px) {
+  .game:has(.phrases) .strip {
+    margin-top: 2px;
+  }
+
+  .game:has(.phrases) :is(.strip-list, .mv) {
+    height: 40px;
+  }
+
+  .game .phrases {
+    margin-top: -6px;
+  }
+
+  .game:has(.phrases) .actions {
+    padding: 0 0 4px;
+  }
+
+  .game:has(.phrases) .board-wrap {
+    width: min(100%, 100dvh - 286px);
+    margin-inline: auto;
+  }
+}

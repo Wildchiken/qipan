@@ -43,9 +43,12 @@ export function newRoomId(): string {
 /** 规则和时限的一行说明 */
 export function cfgText(rule: Rule, tc: TimeControl | null): string {
   const r = rule === 'renju' ? t('ruleRenju') : t('ruleFree');
-  if (!tc) return `${r} · ${t('untimed')}`;
+  return `${r} · ${tc ? tcWords(tc) : t('untimed')}`;
+}
+
+function tcWords(tc: TimeControl): string {
   const [base, inc] = tcMs(tc);
-  return `${r} · ${t('tcText', { m: base / 60_000, s: inc / 1000 })}`;
+  return t('tcText', { m: base / 60_000, s: inc / 1000 });
 }
 
 type Conn = 'connecting' | 'open' | 'retrying';
@@ -766,9 +769,11 @@ export class OnlineMode implements Screen {
     const score = v && (v.game > 1 || v.score.black || v.score.white) ? `${v.score[bottomSeat]} : ${v.score[topSeat]}` : undefined;
     const rule = v?.cfg.rule ?? this.setup.rule ?? 'free';
 
+    const tc = v ? v.cfg.tc : (this.setup.tc ?? null);
+
     const vm: GameViewModel = {
       title,
-      subtitle: gone ? undefined : go ? goWinText(go.target) : cfgText(rule, v ? v.cfg.tc : (this.setup.tc ?? null)),
+      subtitle: gone ? undefined : go ? (full && tc ? t('goTimed', { tc: tcWords(tc) }) : goWinText(go.target)) : cfgText(rule, tc),
       docTitle: `${this.call ? `【${this.call}】` : ''}${title} · ${t('siteName')}`,
       startTip: go ? t(full ? 'goFullTip' : 'goTip') : undefined,
       positionAt: tl

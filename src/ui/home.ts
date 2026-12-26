@@ -1,6 +1,6 @@
 // 首页：一幅画。山是和电脑下：山脊上六处落脚点是电脑的六级，棋子停在哪一级就是哪一级，点山或点"和电脑下"开局；
 // 江上的船是快速匹配，亭子是约朋友，棋墩是同屏双人，水里的棋盘是 AI 分析（画在 src/ui/picture.ts）。
-// 点哪处就走近哪处：要先选几样的，在画旁边选（/?at=match、/?at=friend、/go/capture），不用选的直接进去。
+// 点哪处就走近哪处：要先选几样的，在画旁边选（/?at=match、/?at=friend、/go?at=friend、/go/capture），不用选的直接进去。
 // 五子棋（/）和围棋（/go）是同一页，换棋种、走近、退回都不重建页面（main.ts 直接叫 turn）。
 
 import { playNotch } from './sound.ts';
@@ -29,7 +29,6 @@ import { fullLevelName, goLevelName } from '../go/view.ts';
 
 export type HomeKind = 'gomoku' | 'go' | 'capture';
 
-const FRIEND_COLOR_KEY = 'qipan.friend.color';
 const FRIEND_CFG_KEY = 'qipan.friend.cfg';
 const MATCH_TC_KEY = 'qipan.match.tc';
 /** 不用先选什么的几处：走到跟前就进去，走这么久 */
@@ -86,11 +85,18 @@ export function homeKind(path: string): HomeKind | null {
 /** 棋子停在山脊的第几处（从 0 起）：上次选的难度 */
 export const savedSeat = (kind: HomeKind): number => (kind === 'gomoku' ? loadAISettings().level : loadGoSettings().fullLevel) - 1;
 
+interface FriendCfg {
+  tc: MatchTc;
+  goTc: MatchTc;
+  rule: Rule;
+  color: ColorChoice;
+}
+
 export class HomeScreen implements Screen {
   private ai: AISettings = loadAISettings();
   private go: GoSettings = loadGoSettings();
-  private friendColor: ColorChoice = (readJSON<ColorChoice>(FRIEND_COLOR_KEY) as ColorChoice) ?? 'random';
-  private friendCfg: { tc: MatchTc; rule: Rule } = { tc: 'none', rule: 'free', ...readJSON<{ tc: MatchTc; rule: Rule }>(FRIEND_CFG_KEY) };
+  /** 五子棋和围棋各记各的时限 */
+  private friendCfg: FriendCfg = { tc: 'none', goTc: 'none', rule: 'free', color: 'random', ...readJSON<FriendCfg>(FRIEND_CFG_KEY) };
   private matchTc: MatchTc = savedMatchTc();
   private kind: HomeKind = 'gomoku';
   /** 围棋电脑还没下载过：第一次点之前先说清要下多少 */
@@ -177,7 +183,7 @@ export class HomeScreen implements Screen {
     this.kind = kind;
     store('qipan.lastGame', kind === 'gomoku' ? 'gomoku' : 'go');
     const want = new URLSearchParams(search).get('at');
-    const at: Place | null = kind === 'capture' ? 'capture' : kind === 'gomoku' && (want === 'match' || want === 'friend') ? want : null;
+    const at: Place | null = kind === 'capture' ? 'capture' : want === 'friend' || (want === 'match' && kind === 'gomoku') ? want : null;
     if (now) this.pic.el.classList.add('still');
     this.pic.setGo(kind !== 'gomoku');
     this.words();
@@ -398,24 +404,25 @@ export class HomeScreen implements Screen {
     if (this.kind === 'gomoku') {
       const cfg = this.friendCfg;
       const q = new URLSearchParams({ tc: cfg.tc, rule: cfg.rule });
-      if (cfg.rule === 'free') q.set('c', this.friendColor);
+      if (cfg.rule === 'free') q.set('c', this.friendCfg.color);
       // 顶替"走近亭子"那一步：从房间返回就是整幅画
       return this.nav(`/r/${newRoomId()}?${q.toString()}`, true);
     }
     const full = this.kind === 'go';
     if (full) this.setGo({ played: true });
-    const q = new URLSearchParams({ game: 'go', size: String(full ? this.go.fullSize : this.go.size), target: String(full ? 0 : this.go.target), c: 'random' });
-    this.nav(`/r/${newRoomId()}?${q.toString()}`);
+    // 吃子练习几分钟就完，不设时限
+    const q = new URLSearchParams({ game: 'go', size: String(full ? this.go.fullSize : this.go.size), target: String(full ? 0 : this.go.target), c: full ? this.friendCfg.color : 'random', tc: full ? this.friendCfg.goTc : 'none' });
+    this.nav(`/r/${newRoomId()}?${q.toString()}`, full);
   }
 
   /** 点了画里的一处 */
   private pick(p: Place): void {
     if (this.el.classList.contains('in')) return;
     if (p === 'capture') return this.nav('/go/capture');
-    if (this.kind === 'gomoku' && (p === 'match' || p === 'friend')) return this.nav(`/?at=${p}`);
+    if (p === 'match' || p === 'friend') return this.nav(`${this.kind === 'gomoku' ? '/' : '/go'}?at=${p}`);
     this.approach(p, false);
     this.onPeak(false);
-    const enter = () => (p === 'friend' ? this.invite() : p === 'local' ? this.startLocal() : this.nav(this.kind === 'gomoku' ? '/analyze' : '/go/analyze'));
+    const enter = () => (p === 'local' ? this.startLocal() : this.nav(this.kind === 'gomoku' ? '/analyze' : '/go/analyze'));
     this.walking = window.setTimeout(enter, calm() ? 0 : WALK_MS);
   }
 
@@ -475,7 +482,17 @@ export class HomeScreen implements Screen {
         { value: 'black', text: t('blackFirst') },
         { value: 'white', text: t('white') },
       ];
-      const rows = () => [
+      const color = () =>
+        segmented(t('yourColor'), 'colors', colors, this.friendCfg.color, (v) => setCfg({ color: v }));
+      const go = () => [
+        segmented(t('goBoardSize'), 'sizes', FULL_SIZES.map((n) => ({ value: n as number, text: t('goSizeName', { n }) })), this.go.fullSize as number, (v) => {
+          this.setGo({ fullSize: v as GoSettings['fullSize'] });
+          this.words();
+        }),
+        segmented(t('timeControl'), 'tcs', this.tcOptions(true), this.friendCfg.goTc, (v) => setCfg({ goTc: v })),
+        color(),
+      ];
+      const gomoku = () => [
         segmented<Rule>(t('ruleLabel'), 'rules', [{ value: 'free', text: t('ruleFree') }, { value: 'renju', text: t('ruleRenju') }], this.friendCfg.rule, (v) => {
           setCfg({ rule: v });
           // 换规则：执黑执白那一行跟着换（禁手规则不能选颜色）
@@ -483,13 +500,10 @@ export class HomeScreen implements Screen {
         }),
         segmented(t('timeControl'), 'tcs', this.tcOptions(true), this.friendCfg.tc, (v) => setCfg({ tc: v })),
         this.friendCfg.rule === 'free'
-          ? segmented(t('yourColor'), 'colors', colors, this.friendColor, (v) => {
-              this.friendColor = v;
-              store(FRIEND_COLOR_KEY, v);
-            })
+          ? color()
           : h('p', { class: 'setup-note', text: t('renjuNote') }),
       ];
-      return [t('playFriend'), rows, { id: 'create-room', text: t('createLink'), onClick: () => this.invite() }];
+      return [t('playFriend'), this.kind === 'gomoku' ? gomoku : go, { id: 'create-room', text: t('createLink'), onClick: () => this.invite() }];
     }
     const word = (text: string, mode: string, onClick: () => void) => h('button', { type: 'button', class: 'tool', 'data-mode': mode, on: { click: onClick } }, icon(({ resume: 'next', friend: 'people', local: 'play', lessons: 'book', rules: 'list' } as Record<string, IconName>)[mode] ?? 'arrow'), h('span', { text }));
     const u = unfinishedStones(false);

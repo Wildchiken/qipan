@@ -424,6 +424,23 @@ describe('完整围棋房间：停一手、点死子、数子', () => {
   }
   const agree = (s: RoomState, pid: string, rev = s.scoring!.rev, now = 0) => apply(s, pid, { t: 'agree', rev }, now);
 
+  it('计时：数子时停表，继续下就走该下的那一方，时间到判负', () => {
+    const s = friendRoom({ go: { size: 9, target: 0 }, tc: '3+2' });
+    const left = (pid: string, now: number) => viewFor(s, A, new Set([A, B]), 0, now).clock!.left[seatOf(s, pid)!];
+    expect(play(s, -1, 1000)).toBe(true);
+    expect(play(s, -1, 2000)).toBe(true);
+    expect(s.scoring).not.toBeNull();
+    const b0 = left(B, 2000);
+    expect(viewFor(s, A, new Set([A, B]), 0, 2000).clock!.running).toBeNull();
+    expect(left(A, 90_000)).toBe(left(A, 2000));
+    const a0 = left(A, 90_000);
+    expect(apply(s, B, { t: 'resume' }, 90_000)).toBe(true);
+    expect(left(A, 95_000)).toBe(a0 - 5000);
+    expect(left(B, 95_000)).toBe(b0);
+    expect(tick(s, 90_000 + a0 + 1)).toBe(true);
+    expect(s.result).toMatchObject({ winner: WHITE, reason: 'timeout' });
+  });
+
   it('吃子围棋不能停一手，路数不对的设置不收', () => {
     const s = friendRoom({ go: { size: 9, target: 5 } });
     expect(play(s, -1)).toBe(false);

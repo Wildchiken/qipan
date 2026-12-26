@@ -90,7 +90,7 @@ function build(path: string): Screen {
   const rules = path.match(/^\/rules\/(gomoku|go)$/);
   const home = homeKind(path);
   if (home) {
-    const screen = new HomeScreen(navigate, home, path === '/' ? location.search : '');
+    const screen = new HomeScreen(navigate, home, path === location.pathname ? location.search : '');
     screen.onPeak = (on) => setPeak(on ? 'home' : 'far');
     return screen;
   }
