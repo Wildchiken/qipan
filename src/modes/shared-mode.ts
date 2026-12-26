@@ -45,7 +45,7 @@ export class SharedMode implements Screen {
         top: { label: '', color: WHITE },
         bottom: { label: '', color: BLACK },
         actions: [],
-        notice: { text: t('badLink'), error: t('errBrushLink'), actions: [{ id: 'home', label: t('playToo'), primary: true, onClick: () => this.nav('/') }] },
+        notice: { lost: true, text: t('badLink'), error: t('errBrushLink'), actions: [{ id: 'home', label: t('playToo'), primary: true, onClick: () => this.nav('/') }] },
       });
       return;
     }

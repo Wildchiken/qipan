@@ -176,6 +176,7 @@ export class GameScreen {
 
   private readonly size: number;
   private shownHint = -1;
+  private invite: HTMLElement | null = null;
 
   constructor(private readonly opts: { onPlay: (idx: number) => void; onBack: () => void; nav?: (path: string) => void; tab?: Tab | null; size?: number }) {
     this.size = opts.size ?? SIZE;
@@ -624,16 +625,23 @@ export class GameScreen {
           }),
         );
       }
-      parts.push(
-        h(
-          'div',
-          { class: 'card share' },
-          h('p', { class: 'card-title', text: t('shareTitle') }),
-          row,
-          // 当面下：对方手机扫一下就进来
-          h('div', { class: 'share-qr' }, qrSvg(url), h('span', { class: 'muted', text: t('scanToJoin') })),
-        ),
+      // 朋友还没来，棋盘是空的：邀请就写在棋盘上，手机上不用往下翻才看见二维码
+      const card = h(
+        'div',
+        { class: 'invite' },
+        h('p', { class: 'card-title', text: t('shareTitle') }),
+        row,
+        // 当面下：对方手机扫一下就进来
+        h('div', { class: 'share-qr' }, qrSvg(url), h('span', { class: 'muted', text: t('scanToJoin') })),
       );
+      if (this.invite) this.invite.replaceWith(card);
+      else this.boardWrap.append(card);
+      this.invite = card;
+    } else if (this.invite) {
+      const card = this.invite;
+      this.invite = null;
+      card.classList.add('gone');
+      setTimeout(() => card.remove(), 420);
     }
     // 等的人进来了：响一声、说一句
     if (this.sharing && !vm.share && !vm.result) {
@@ -844,7 +852,7 @@ export class GameScreen {
   private renderActions(): void {
     const vm = this.vm;
     if (!vm) return;
-    const numbers: ActionDef[] = vm.positionAt ? [] : [
+    const numbers: ActionDef[] = vm.positionAt || vm.share ? [] : [
       {
         id: 'numbers',
         label: t('showNumbers'),

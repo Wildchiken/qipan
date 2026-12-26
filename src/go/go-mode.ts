@@ -590,7 +590,8 @@ export class GoMode implements Screen {
 
   /** 完整围棋：信息栏里"执黑 · 提 3 子" */
   private sideSub(c: Color): string {
-    const base = c === BLACK ? t('playsBlack') : t('playsWhite');
+    // 同屏的名字已经是黑方、白方，下面不再重复一遍
+    const base = this.kind === 'local' ? t(c === BLACK ? 'movesFirst' : 'movesSecond') : t(c === BLACK ? 'playsBlack' : 'playsWhite');
     if (!this.full) return base;
     const n = this.tl.last.captures[c];
     return n ? `${base} · ${t('goCapturedN', { n })}` : base;
