@@ -83,6 +83,10 @@ export class AnalysisScreen extends ReviewScreen<MoveNote> {
     return !result && legalFor(board, idx, colorOfMove(moves.length), this.src.rule);
   }
 
+  protected whyNot(): string {
+    return t('banNope');
+  }
+
   protected drawTrial(trial: readonly number[]): void {
     const { moves, board, result } = this.position(trial);
     const turn = result ? null : colorOfMove(moves.length);

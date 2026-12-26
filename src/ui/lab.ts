@@ -6,6 +6,7 @@ import { BoardView, type BoardNote } from './board.ts';
 import { h } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 import { selectSeg } from './controls.ts';
+import { boardToast, goWhy, nope } from './nope.ts';
 import { tabBar } from './tabbar.ts';
 import { t } from '../i18n.ts';
 import { BLACK, SIZE, WHITE, coordName, forbiddenAt, type Color } from '../game/rules.ts';
@@ -233,7 +234,7 @@ export class LabScreen implements Screen {
   }
 
   private newBoard(): void {
-    this.board = new BoardView(this.size, { onPlay: (i) => this.play(i), confirm: () => false });
+    this.board = new BoardView(this.size, { onPlay: (i) => this.play(i), onReject: (i) => nope(this.wrap, goWhy(goNow(this.plies, this.size, this.color), i)), confirm: () => false });
     this.boardKey = '';
     this.wrap.replaceChildren(this.board.el);
   }
@@ -295,6 +296,8 @@ export class LabScreen implements Screen {
 
   private stateText(): string {
     if (this.busy && this.result) return t('labRefining');
+    // 深度分析只会自由规则：这里不出现那个按钮，说一句为什么
+    if (this.deep && this.line?.rule === 'renju') return t('labNoDeep');
     return this.deepOn && this.result ? t('labDeep') : '';
   }
 
@@ -352,10 +355,7 @@ export class LabScreen implements Screen {
   }
 
   private toast(text: string): void {
-    this.wrap.querySelector('.board-toast')?.remove();
-    const el = h('span', { class: 'board-toast', role: 'status', text });
-    this.wrap.append(el);
-    setTimeout(() => el.remove(), 2200);
+    boardToast(this.wrap, text);
   }
 
   /** 收起棋谱：回到导入以前自己摆的局面 */
@@ -545,7 +545,7 @@ export class LabScreen implements Screen {
     } else if (i !== PASS && !isLegal(goNow(this.plies, this.size, c), i)) return;
     const l = this.line;
     if (!l) return this.change([...this.plies, { i, c }]);
-    if (l.rule === 'renju' && c === BLACK && forbiddenAt(gomokuBoard(this.plies), i)) return this.toast(t('labBanned'));
+    if (l.rule === 'renju' && c === BLACK && forbiddenAt(gomokuBoard(this.plies), i)) return nope(this.wrap, t('labBanned'));
     // 正好下在原谱的下一手：顺着原谱往前走，不算另外试下
     if (!this.branch.length && l.plies[l.base + this.at]?.i === i) return this.goTo(this.at + 1);
     this.branchRedo = [];

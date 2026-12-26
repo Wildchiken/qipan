@@ -4,6 +4,7 @@
 import { h } from './dom.ts';
 import { icon } from './icons.ts';
 import { BoardView, type BoardNote } from './board.ts';
+import { goWhy, nope } from './nope.ts';
 import { tabBar } from './tabbar.ts';
 import { emptyState } from './empty.ts';
 import { playCapture, playSolved } from './sound.ts';
@@ -171,7 +172,7 @@ export class PuzzleScreen implements Screen {
     this.busy = false;
     this.taken = [];
     if (!this.board || this.board.el.dataset.size !== String(p.size)) {
-      this.board = new BoardView(p.size, { onPlay: (i) => this.onPlay(i), confirm: () => false /* 做题、教程下错了可以重来，点一下就落子，不用确认 */ });
+      this.board = new BoardView(p.size, { onPlay: (i) => this.onPlay(i), onReject: (i) => nope(this.boardWrap, goWhy(this.session!.goState!, i)), confirm: () => false /* 做题、教程下错了可以重来，点一下就落子，不用确认 */ });
       this.boardWrap.replaceChildren(this.board.el);
     }
     this.board.focus(puzzleWindow(p));
@@ -302,7 +303,12 @@ export class PuzzleScreen implements Screen {
         return;
       }
       const m = s.hint();
-      if (m < 0) return this.render();
+      if (m < 0) {
+        // 从这里演示不下去：把按钮还给人，不留一个全灰的页面
+        this.revealed = false;
+        this.status = t('pzNoHint');
+        return this.render();
+      }
       const r = s.play(m);
       this.taken = r.taken;
       this.render();
@@ -350,6 +356,7 @@ export class PuzzleScreen implements Screen {
       fresh: last,
       turn: live && !s.done && !this.busy && !this.revealed ? 1 : null,
       notes,
+      illegal: s.illegal(),
       atari: s.puzzle.game === 'go' ? s.targetStones() : null,
       taken: this.taken,
       winLine: null,
@@ -435,7 +442,7 @@ export class PuzzleScreen implements Screen {
           'div',
           { class: 'btn-row' },
           h('button', { type: 'button', class: 'btn line-btn', text: t('pzRetry'), on: { click: () => this.start(p) } }),
-          next ? h('button', { type: 'button', class: 'btn seal-btn', text: nextLabel, on: { click: () => (this.missed ? ((this.tainted = false), this.start(next)) : this.nav(`/puzzles/${next.id}`)) } }) : null,
+          next ? h('button', { type: 'button', class: 'btn seal-btn', text: nextLabel, on: { click: () => (this.missed ? ((this.tainted = false), this.start(next)) : this.nav(`/puzzles/${next.id}`)) } }) : h('button', { type: 'button', class: 'btn seal-btn', text: t('pzBackList'), on: { click: () => this.nav('/puzzles') } }),
         ),
       );
     } else {
@@ -444,7 +451,7 @@ export class PuzzleScreen implements Screen {
         { class: 'btn-row pz-actions' },
         h('button', { type: 'button', class: 'btn text-btn', disabled: this.busy || this.revealed, on: { click: () => this.showHint() } }, icon('hint'), t('pzHint')),
         h('button', { type: 'button', class: 'btn text-btn', disabled: this.busy || this.revealed, on: { click: () => this.reveal() } }, icon('eye'), t('pzAnswer')),
-        s.slow ? h('button', { type: 'button', class: 'btn text-btn', disabled: this.busy || this.revealed, on: { click: () => this.start(p) } }, icon('again'), t('pzRestart')) : null,
+        s.moves.length ? h('button', { type: 'button', class: 'btn text-btn', disabled: this.busy || this.revealed, on: { click: () => this.start(p) } }, icon('again'), t('pzRestart')) : null,
       );
     }
 
@@ -476,7 +483,7 @@ export class PuzzleScreen implements Screen {
               on: {
                 click: (e: MouseEvent) => {
                   e.preventDefault();
-                  if (x.id !== p.id && !this.busy) this.nav(`/puzzles/${x.id}`);
+                  if (x.id !== p.id) this.nav(`/puzzles/${x.id}`);
                 },
               },
             }),

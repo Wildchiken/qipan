@@ -10,7 +10,14 @@ import { durationText } from './format.ts';
 
 const GAME_KEY = 'qipan.local.game';
 
-export function startNewLocalGame(): void {
+/** 从首页进来：没下完的接着下，不悄悄丢掉（要重来，里面有"新局"）；下完了的开新的一盘 */
+export function keepOrNewLocalGame(): void {
+  const s = readJSON<{ moves: number[] }>(GAME_KEY);
+  try {
+    if (s?.moves?.length && !replay(s.moves).result) return;
+  } catch {
+    // 存档坏了就开新的
+  }
   removeKey(GAME_KEY);
 }
 
@@ -119,7 +126,7 @@ export class LocalMode implements Screen {
       },
       actions: [
         { id: 'undo', label: t('undo'), icon: 'undo', onClick: () => this.undo(), disabled: !this.moves.length },
-        { id: 'new', label: t('newGame'), icon: 'newGame', onClick: () => this.askNewGame() },
+        { id: 'new', label: t('newGame'), icon: 'newGame', onClick: () => this.askNewGame(), disabled: !this.moves.length },
       ],
       endActions: [
         fin.analysis,

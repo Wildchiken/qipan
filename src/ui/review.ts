@@ -11,6 +11,7 @@ import { BLACK, WHITE, colorOfMove, coordName, type Color } from '../game/rules.
 import { onSettingsChange } from '../store/settings.ts';
 import type { GameSource } from '../modes/game-source.ts';
 import type { Navigate, Screen } from '../modes/types.ts';
+import { nope } from './nope.ts';
 import { openShareSheet } from './share-sheet.ts';
 import { tabBar } from './tabbar.ts';
 
@@ -61,6 +62,7 @@ export abstract class ReviewScreen<N extends ReviewNote> implements Screen {
         this.trial.push(i);
         this.render();
       },
+      onReject: (i) => nope(this.board.el.parentElement!, this.whyNot(i)),
       confirm: () => false,
     });
     const iconBtn = (name: 'back' | 'share', label: string, click: () => void) =>
@@ -98,6 +100,8 @@ export abstract class ReviewScreen<N extends ReviewNote> implements Screen {
   protected abstract docTitle(): string;
   /** 试下时这个点能不能下 */
   protected abstract canTry(idx: number): boolean;
+  /** 试下时这个空点为什么不能下 */
+  protected abstract whyNot(idx: number): string;
   /** 画棋盘：trial 不为空时画试下的局面 */
   protected abstract drawTrial(trial: readonly number[]): void;
   protected abstract drawGame(notes: BoardNote[]): void;

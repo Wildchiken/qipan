@@ -15,7 +15,7 @@ import { listRecords } from '../store/records.ts';
 import { getLang, levelName, t, toggleLang } from '../i18n.ts';
 import { SIZE, replay, type Rule } from '../game/rules.ts';
 import { loadAISettings, saveAISettings, startNewAIGame, type AISettings, type ColorChoice } from '../modes/ai-mode.ts';
-import { startNewLocalGame } from '../modes/local-mode.ts';
+import { keepOrNewLocalGame } from '../modes/local-mode.ts';
 import { newRoomId } from '../modes/online-mode.ts';
 import { readJSON, type Navigate, type Screen } from '../modes/types.ts';
 import { savedMatchTc, tcLabel } from './match.ts';
@@ -24,7 +24,7 @@ import { TIME_CONTROLS } from '../shared/protocol.ts';
 import { DEFAULT_GO, FULL_SIZES, GO_SIZES, GO_TARGETS } from '../go/rules.ts';
 import type { GoLevel } from '../go/ai.ts';
 import type { FullLevel } from '../go/katago/engine.ts';
-import { loadGoSettings, saveGoSettings, startNewGoGame, unfinishedGo, type GoSettings } from '../go/go-mode.ts';
+import { loadGoSettings, saveGoSettings, keepOrNewGoLocal, startNewGoGame, unfinishedGo, type GoSettings } from '../go/go-mode.ts';
 import { fullLevelName, goLevelName } from '../go/view.ts';
 
 export type HomeKind = 'gomoku' | 'go' | 'capture';
@@ -386,11 +386,11 @@ export class HomeScreen implements Screen {
 
   private startLocal(): void {
     if (this.kind === 'gomoku') {
-      startNewLocalGame();
+      keepOrNewLocalGame();
       return this.nav('/local');
     }
     const full = this.kind === 'go';
-    startNewGoGame('local', this.go, full);
+    keepOrNewGoLocal(this.go, full);
     this.nav(full ? '/go/full/local' : '/go/local');
   }
 

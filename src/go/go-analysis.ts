@@ -1,6 +1,7 @@
 // 完整围棋的复盘分析：用 KataGo 给每个局面估一次胜率、目差和首选点，边算边画；算完存在本机。
 // 页面骨架在 ui/review.ts，和五子棋的复盘共用。
 
+import { goWhy } from '../ui/nope.ts';
 import type { BoardNote } from '../ui/board.ts';
 import { BOTH, ReviewScreen } from '../ui/review.ts';
 import { t } from '../i18n.ts';
@@ -109,6 +110,10 @@ export class GoAnalysisScreen extends ReviewScreen<GoNote> {
 
   protected canTry(idx: number): boolean {
     return isLegal(this.trialState(this.trial ?? []), idx);
+  }
+
+  protected whyNot(idx: number): string {
+    return goWhy(this.trialState(this.trial ?? []), idx);
   }
 
   protected drawTrial(trial: readonly number[]): void {

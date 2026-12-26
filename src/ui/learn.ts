@@ -4,6 +4,7 @@ import { h } from './dom.ts';
 import { icon } from './icons.ts';
 import { BoardView, miniBoard, type BoardNote } from './board.ts';
 import { goHome } from './controls.ts';
+import { goWhy, nope } from './nope.ts';
 import { tabBar } from './tabbar.ts';
 import { playCapture, playSolved } from './sound.ts';
 import { getLang, t } from '../i18n.ts';
@@ -69,7 +70,7 @@ export class LessonScreen implements Screen {
   ) {
     this.lessons = LESSONS[game];
     this.lesson = this.lessons[Math.min(Math.max(n, 1), this.lessons.length) - 1];
-    this.board = new BoardView(this.lesson.size, { onPlay: (i) => this.onPlay(i), confirm: () => false /* 做题、教程下错了可以重来，点一下就落子，不用确认 */ });
+    this.board = new BoardView(this.lesson.size, { onPlay: (i) => this.onPlay(i), onReject: (i) => nope(this.boardWrap, goWhy(this.session!.goState!, i)), confirm: () => false /* 做题、教程下错了可以重来，点一下就落子，不用确认 */ });
     this.boardWrap.append(this.board.el);
     this.stones = lessonStones(this.lesson);
     this.reset();
@@ -197,6 +198,7 @@ export class LessonScreen implements Screen {
       fresh: this.wrongAt >= 0 ? this.wrongAt : this.last,
       turn: this.ok || this.counted ? null : 1,
       notes,
+      illegal: this.session?.illegal() ?? null,
       territory: area?.owner ?? null,
       dead: this.counted ? (l.dead ?? []).map((x) => at(x, l.size)) : null,
       atari: this.session && this.game === 'go' ? this.session.targetStones() : null,

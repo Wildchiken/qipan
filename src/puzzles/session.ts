@@ -134,6 +134,17 @@ export class PuzzleSession {
     return groupAt(this.go.board, this.go.size, this.puzzle.target).stones;
   }
 
+  /** 围棋：现在的局面（问"这里为什么不能下"用） */
+  get goState(): GoState | null {
+    return this.go;
+  }
+
+  /** 空着却不能下的点（围棋的自杀、打劫） */
+  illegal(): number[] {
+    const s = this.go;
+    return s ? [...s.board.keys()].filter((i) => !s.board[i] && !isLegal(s, i)) : [];
+  }
+
   canPlay(idx: number): boolean {
     if (this.go) return isLegal(this.go, idx);
     return this.stones()[idx] === 0;

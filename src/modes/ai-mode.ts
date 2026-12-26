@@ -357,8 +357,8 @@ export class AIMode implements Screen {
         onClick: () => void this.hint(),
         disabled: this.hinting || !this.humanToMove(),
       },
-      { id: 'resign', label: t('resign'), icon: 'resign', onClick: () => this.resign() },
-      { id: 'new', label: t('newGame'), icon: 'newGame', onClick: () => this.askNewGame() },
+      { id: 'resign', label: t('resign'), icon: 'resign', onClick: () => this.resign(), disabled: !this.moves.length },
+      { id: 'new', label: t('newGame'), icon: 'newGame', onClick: () => this.askNewGame(), disabled: !this.moves.length },
     ];
     let resultText: string | undefined;
     let resultSub: string | undefined;

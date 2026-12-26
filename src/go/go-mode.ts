@@ -97,15 +97,22 @@ export function startNewGoGame(kind: GoKind, s: GoSettings, full: boolean): void
   removeKey(gameKey(kind, full));
 }
 
+/** 同屏两个人下：同样大小的棋盘上有没下完的就接着下，不悄悄丢掉；要重来，里面有"新局" */
+export function keepOrNewGoLocal(s: GoSettings, full: boolean): void {
+  const u = unfinishedGo('local', full);
+  const cfg = full ? { size: s.fullSize, target: 0 } : { size: s.size, target: s.target };
+  if (!u || u.size !== cfg.size || u.target !== cfg.target) startNewGoGame('local', s, full);
+}
+
 /** 首页"继续对局"用：本机有没有没下完的围棋 */
-export function unfinishedGo(kind: GoKind, full: boolean): { moves: number[]; size: number; level: number; yourTurn: boolean } | null {
+export function unfinishedGo(kind: GoKind, full: boolean): { moves: number[]; size: number; target: number; level: number; yourTurn: boolean } | null {
   const g = readJSON<SavedGoGame>(gameKey(kind, full));
   if (g?.v !== 1 || !g.moves?.length || g.resigned || g.endedAt || g.dead || !isGoCfg(g.cfg) || (g.cfg.target === 0) !== full) return null;
   const tl = new GoTimeline(g.cfg.size);
   try {
     tl.setMoves(g.moves);
     if (!full && captureResult(tl.last, g.cfg.target)) return null;
-    return { moves: g.moves, size: g.cfg.size, level: g.level, yourTurn: kind === 'ai' && tl.last.toMove === g.human };
+    return { moves: g.moves, size: g.cfg.size, target: g.cfg.target, level: g.level, yourTurn: kind === 'ai' && tl.last.toMove === g.human };
   } catch {
     return null;
   }
@@ -136,6 +143,8 @@ export class GoMode implements Screen {
   /** 完整围棋终局后：正在点的死子；null 表示没在点 */
   private picking: Set<number> | null = null;
   private estimating = false;
+  /** 没能自动判断死子：得说清楚要自己点 */
+  private judgeFailed = false;
   private dead: number[] | undefined;
   private hinting = false;
   private hintMove = -1;
@@ -214,7 +223,8 @@ export class GoMode implements Screen {
       resigned: this.resigned,
       libs: this.libs,
       dead: this.dead,
-      picking: this.picking ? [...this.picking] : undefined,
+      // 死子还没判断完就关了页面：不存，回来重新判断
+      picking: this.picking && !this.estimating ? [...this.picking] : undefined,
       retry: this.retry ?? undefined,
       id: this.id,
       startedAt: this.startedAt,
@@ -304,6 +314,7 @@ export class GoMode implements Screen {
   private startPicking(): void {
     this.picking = new Set();
     this.estimating = true;
+    this.judgeFailed = false;
     const my = ++this.token;
     void (async () => {
       try {
@@ -312,6 +323,7 @@ export class GoMode implements Screen {
         this.picking = new Set(est.dead);
       } catch {
         // 离线又没下载过模型：不自动标，玩家自己点
+        if (my === this.token) this.judgeFailed = true;
       }
       if (my !== this.token || this.disposed) return;
       this.estimating = false;
@@ -350,6 +362,7 @@ export class GoMode implements Screen {
   private resumePlay(): void {
     if (!this.picking) return;
     this.token++;
+    this.kata?.cancel();
     this.picking = null;
     this.estimating = false;
     this.loading = null;
@@ -602,7 +615,7 @@ export class GoMode implements Screen {
     if (this.full) actions.push({ id: 'pass', label: t('goPass'), icon: 'pass', onClick: () => this.pass(), disabled: !this.canPlayNow() });
     else actions.push({ id: 'libs', label: t('seeLibs'), icon: 'libs', onClick: () => this.toggleLibs(), pressed: this.libs });
     if (ai) actions.push({ id: 'hint', label: this.hinting ? t('thinking') : t('hint'), icon: 'hint', onClick: () => void this.hint(), disabled: this.hinting || !this.canPlayNow() });
-    actions.push({ id: 'resign', label: t('resign'), icon: 'resign', onClick: () => this.resign() }, { id: 'new', label: t('newGame'), icon: 'newGame', onClick: () => this.askNewGame() });
+    actions.push({ id: 'resign', label: t('resign'), icon: 'resign', onClick: () => this.resign(), disabled: !this.moves.length }, { id: 'new', label: t('newGame'), icon: 'newGame', onClick: () => this.askNewGame(), disabled: !this.moves.length });
     let resultText: string | undefined;
     if (r) {
       const base = r.winner === 0 ? t('draw') : ai ? (r.winner === this.human ? t('youWin') : t('youLose')) : r.winner === BLACK ? t('blackWins') : t('whiteWins');
@@ -641,9 +654,9 @@ export class GoMode implements Screen {
       const c = countArea(s.board, this.cfg.size, picking, KOMI);
       const lead = c.margin > 0 ? t('goBlackAhead', { n: marginText(c.margin) }) : c.margin < 0 ? t('goWhiteAhead', { n: marginText(-c.margin) }) : t('draw');
       notice = {
-        text: this.estimating ? t('goJudging') : `${t('goPickHelp')} ${t('goAreaLine', { b: c.black, w: c.white, k: KOMI })} · ${lead}`,
+        text: this.estimating ? (this.loading !== null ? t('kataLoading', { p: Math.round(this.loading * 100) }) : t('goJudging')) : `${t(this.judgeFailed && !picking.size ? 'goJudgeFailed' : 'goPickHelp')} ${t('goAreaLine', { b: c.black, w: c.white, k: KOMI })} · ${lead}`,
         actions: this.estimating
-          ? []
+          ? [{ id: 'resume', label: t('goResume'), onClick: () => this.resumePlay() }]
           : [
               { id: 'confirm-score', label: t('goConfirmScore'), primary: true, onClick: () => this.confirmScore() },
               { id: 'resume', label: t('goResume'), onClick: () => this.resumePlay() },

@@ -120,7 +120,7 @@ export class RecordsScreen implements Screen {
       h('div', { class: 'chips' }, chip('all', t('filterAll')), chip('ai', t('computerShort')), chip('online', t('onlineShort')), chip('local', t('localShort')), chip('go', t('gameGo'))),
       rows.length
         ? h('div', { class: 'rec-list' }, ...rows)
-        : h('div', { class: 'empty' }, emptyState({ brush: t('emptyBrush'), text: t('recordsEmpty'), actions: [{ label: t('goPlay'), onClick: () => this.nav('/') }] })),
+        : h('div', { class: 'empty' }, emptyState({ brush: t('emptyBrush'), text: t(all.length ? 'recordsNone' : 'recordsEmpty'), actions: [{ label: t('goPlay'), onClick: () => this.nav('/') }] })),
       tabBar('records', this.nav),
     );
     document.title = `${t('tabRecords')} · ${t('siteName')}`;

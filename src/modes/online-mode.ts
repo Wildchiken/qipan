@@ -153,6 +153,8 @@ export class OnlineMode implements Screen {
   }
 
   /** 完整围棋双方都停了一手：由最后停的那一方的电脑估计死子，发给两边（只要一边下载模型） */
+  private judgeFailed = false;
+
   private async judge(v: RoomView): Promise<void> {
     const seat = this.mySeat;
     const key = v.scoring && !v.scoring.rev ? `${v.game}:${v.moves.length}` : '';
@@ -167,6 +169,7 @@ export class OnlineMode implements Screen {
     if (this.judging !== key || this.disposed) return;
     this.kata ??= new KataClient();
     let dead: number[] = [];
+    this.judgeFailed = false;
     try {
       const est = await this.kata.estimate(v.moves, v.cfg.go.size, (a, b) => {
         if (this.judging !== key) return;
@@ -176,6 +179,7 @@ export class OnlineMode implements Screen {
       dead = est.dead;
     } catch {
       // 模型没下载下来：从空的开始，两个人自己点
+      this.judgeFailed = true;
     }
     if (this.judging !== key || this.disposed) return;
     this.loading = null;
@@ -278,6 +282,7 @@ export class OnlineMode implements Screen {
       this.pendingMove = false;
       // 估计结果可能没送出去：重新连上以后再算一次
       this.judging = '';
+      this.screen.unask();
       this.render();
       const wait = Math.min(8000, 500 * 2 ** this.retry++);
       this.retryTimer = window.setTimeout(() => this.connect(), wait);
@@ -455,7 +460,7 @@ export class OnlineMode implements Screen {
     const s = sc.left === null ? 0 : Math.max(0, Math.ceil((sc.left - (Date.now() - this.receivedAt)) / 1000));
     if (sc.agreed[seat]) return { text: `${line}。${t('goAgreedMe', { s })}`, actions: [resume] };
     return {
-      text: `${sc.agreed[otherSeat(seat)] ? t('goAgreedThem', { s }) : t('goPickHelp')} ${line}`,
+      text: `${sc.agreed[otherSeat(seat)] ? t('goAgreedThem', { s }) : t(this.judgeFailed && !sc.dead.length ? 'goJudgeFailed' : 'goPickHelp')} ${line}`,
       actions: [{ id: 'confirm-score', label: t('goConfirmScore'), primary: true, onClick: () => this.send({ t: 'agree', rev: sc.rev }) }, resume],
     };
   }

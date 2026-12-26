@@ -2,6 +2,7 @@
 // 各模式只负责提供"现在是什么状态、有哪些按钮"（GameViewModel）。
 
 import { BoardView, type BoardNote, numbersFromMoves, stonesFromMoves } from './board.ts';
+import { nope } from './nope.ts';
 import { h } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 import { deeds } from './deeds.ts';
@@ -174,6 +175,7 @@ export class GameScreen {
   private readonly boardWrap = h('div', { class: 'board-wrap' });
 
   private readonly size: number;
+  private shownHint = -1;
 
   constructor(private readonly opts: { onPlay: (idx: number) => void; onBack: () => void; nav?: (path: string) => void; tab?: Tab | null; size?: number }) {
     this.size = opts.size ?? SIZE;
@@ -185,6 +187,8 @@ export class GameScreen {
       onPick: (idx) => this.vm?.onPick?.(idx),
     });
     this.boardWrap.append(this.board.el);
+    // 下到一半翻看前面几手时点棋盘：先回到现在，不当成落子（否则点了像坏了一样）
+    this.boardWrap.addEventListener('click', () => this.vm && !this.vm.result && this.reviewing && this.showMove(this.vm.moves.length));
     const back = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('back'), on: { click: () => opts.onBack() } }, icon('back'));
     this.menuBtn.append(icon('more'));
     this.menuBtn.addEventListener('click', () => {
@@ -298,19 +302,17 @@ export class GameScreen {
     this.renderPanels();
   }
 
+  /** 断线了：刚才问的那句收掉，这时候点"确定"也送不出去 */
+  unask(): void {
+    if (!this.asking) return;
+    this.asking = null;
+    this.renderPanels();
+  }
+
   /** 点到不能下的地方：棋盘轻轻一晃，棋盘上方说一句为什么 */
   private reject(idx: number, why: 'banned' | 'illegal'): void {
     const msg = why === 'banned' ? t('banNope') : this.vm?.ghostHint?.(idx) === t('goKo') ? t('goKo') : t('goSuicide');
-    this.boardWrap.querySelector('.board-toast')?.remove();
-    const toast = h('span', { class: 'board-toast', role: 'status', text: msg });
-    this.boardWrap.append(toast);
-    setTimeout(() => toast.remove(), 2200);
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.boardWrap.classList.remove('nope');
-      void this.boardWrap.offsetWidth;
-      this.boardWrap.classList.add('nope');
-    }
-    if (settings().vibrate) navigator.vibrate?.([12, 40, 12]);
+    nope(this.boardWrap, msg);
   }
 
   render(vm: GameViewModel): void {
@@ -329,6 +331,10 @@ export class GameScreen {
       this.reviewAt = null;
       this.reviewMoves = vm.moves.length;
     }
+    // 新标出来的提示在现在的局面上：正翻看前面几手的话先回来，不然看不到
+    const ghost = vm.ghost ?? -1;
+    if (ghost >= 0 && ghost !== this.shownHint) this.reviewAt = null;
+    this.shownHint = ghost;
     this.boardWrap.classList.toggle('thinking', !vm.result && !!(vm.top.thinking || vm.bottom.thinking));
     this.titleEl.textContent = vm.title;
     this.subtitleEl.textContent = vm.subtitle ?? '';
